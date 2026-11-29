@@ -91,8 +91,8 @@ export const gallery: GalleryItem[] = [
   },
   {
     id: "g2",
-    spec: { template: "swiss", format: "4:5", palette: "tomato", photo: p("pizzaTop"), brand: "Forno Nomad", headline: "Пицца вторника", sub: "Любая 30 см · с 15 до 18", badge: "−40%", meta: "Мәңгілік Ел, 24" },
-    tags: ["viral", "gastro"], uses: 24200, credits: 100, popular: true, result: "+62% загрузки во вторник", author: "Forno Nomad",
+    spec: { template: "swiss", format: "4:5", palette: "tomato", photo: p("pizzaTop"), brand: "Pech Nomad", headline: "Пицца вторника", sub: "Любая 30 см · с 15 до 18", badge: "−40%", meta: "Мәңгілік Ел, 24" },
+    tags: ["viral", "gastro"], uses: 24200, credits: 100, popular: true, result: "+62% загрузки во вторник", author: "Pech Nomad",
   },
   {
     id: "g3",

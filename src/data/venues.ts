@@ -211,8 +211,8 @@ export const seedVenues: Venue[] = [
     accent: "#ef4444",
   },
   {
-    id: "forno",
-    name: "Forno",
+    id: "pech",
+    name: "Pech",
     category: "food",
     cuisine: "Итальянская · печь на дровах",
     districtId: "embankment",
@@ -228,7 +228,7 @@ export const seedVenues: Venue[] = [
     why: "Терраса у реки и пицца за 90 секунд. В будни вторая пицца в подарок.",
     features: ["Дровяная печь", "Терраса у реки", "Мастер-классы"],
     followers: 12100,
-    socials: [ig("hostess.demo.forno"), site("https://example.com/forno"), gis("Forno")],
+    socials: [ig("hostess.demo.pech"), site("https://example.com/pech"), gis("Pech")],
     accent: "#f97316",
   },
   {
