@@ -90,24 +90,38 @@ export default function MapScreen({
   const [H, setH] = useState(800);
   const y = useMotionValue(9999);
   const dragControls = useDragControls();
+  const [sab, setSab] = useState(0);
   const snaps = useMemo(
     () => ({
       full: 54,
       half: Math.round(H * 0.44),
       // Высота peek вмещает заголовок + строку ИИ + полные карточки карусели НАД BottomNav
       peek: Math.round(H - 392),
+      // mini: над BottomNav остаётся только узкая полоска — ручка + заголовок «Акции рядом»
+      mini: Math.round(H - (64 + sab + 10) - 84),
     }),
-    [H],
+    [H, sab],
   );
-  const [snap, setSnap] = useState<"peek" | "half" | "full">("peek");
+  type Snap = keyof typeof snaps;
+  const SNAP_ORDER: Snap[] = ["full", "half", "peek", "mini"];
+  const [snap, setSnap] = useState<Snap>("peek");
 
   const goSnap = useCallback(
-    (s: keyof typeof snaps) => {
+    (s: Snap, velocity = 0) => {
       setSnap(s);
-      animate(y, snaps[s], spring.sheet);
+      animate(y, snaps[s], { ...spring.sheet, velocity });
     },
     [snaps, y],
   );
+
+  // Реальный safe-area-inset-bottom в px (для точной высоты mini над BottomNav)
+  useEffect(() => {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:absolute;visibility:hidden;height:env(safe-area-inset-bottom,0px)";
+    document.body.appendChild(probe);
+    setSab(probe.getBoundingClientRect().height);
+    probe.remove();
+  }, []);
 
   useEffect(() => {
     const ro = new ResizeObserver(([e]) => setH(e.contentRect.height));
@@ -823,25 +837,40 @@ export default function MapScreen({
       {/* Шторка карты */}
       <motion.div
         className="absolute inset-x-0 top-0 z-20 flex flex-col rounded-t-[28px] bg-surface shadow-[0_-1px_0_rgb(18_19_22/0.06),0_-16px_42px_-18px_rgb(18_19_22/0.24)]"
-        style={{ y, height: H - snaps.full }}
+        style={{ y, height: H - snaps.full, willChange: "transform" }}
         drag="y"
         dragListener={false}
         dragControls={dragControls}
-        dragConstraints={{ top: snaps.full, bottom: snaps.peek }}
-        dragElastic={0.07}
+        dragConstraints={{ top: snaps.full, bottom: snaps.mini }}
+        dragElastic={{ top: 0.04, bottom: 0.12 }}
         dragMomentum={false}
         onDragEnd={(_, info) => {
-          const cur = y.get() + info.velocity.y * 0.18;
-          const order: (keyof typeof snaps)[] = ["full", "half", "peek"];
-          const best = order.reduce((a, b) => (Math.abs(snaps[b] - cur) < Math.abs(snaps[a] - cur) ? b : a));
-          goSnap(best);
+          const v = info.velocity.y;
+          const cur = y.get();
+          let best: Snap;
+          if (Math.abs(v) > 420) {
+            // Быстрый флик: следующая точка по направлению жеста (как в Apple Maps)
+            const sorted = SNAP_ORDER.slice().sort((a, b) => snaps[a] - snaps[b]);
+            best =
+              v > 0
+                ? (sorted.find((s) => snaps[s] > cur + 8) ?? sorted[sorted.length - 1])
+                : (sorted
+                    .slice()
+                    .reverse()
+                    .find((s) => snaps[s] < cur - 8) ?? sorted[0]);
+          } else {
+            const proj = cur + v * 0.12;
+            best = SNAP_ORDER.reduce((a, b) => (Math.abs(snaps[b] - proj) < Math.abs(snaps[a] - proj) ? b : a));
+          }
+          goSnap(best, v);
         }}
       >
+        {/* Зона захвата ручки; заголовок панели «Акции рядом» тоже тянет шторку */}
         <div
-          className="shrink-0 cursor-grab touch-none pb-2 pt-2.5"
+          className="flex h-6 shrink-0 cursor-grab touch-none items-start justify-center pt-2.5 active:cursor-grabbing"
           onPointerDown={(e) => dragControls.start(e)}
         >
-          <div className="mx-auto h-[4.5px] w-9 rounded-full bg-stone-2" />
+          <div className="h-[4.5px] w-9 rounded-full bg-stone-2" />
         </div>
 
         <div
@@ -868,7 +897,10 @@ export default function MapScreen({
                     return cat === "date" ? v.moods.includes("date") : v.category === cat;
                   })}
                   mode={mode}
-                  compact={snap === "peek"}
+                  compact={snap === "peek" || snap === "mini"}
+                  mini={snap === "mini"}
+                  onHeaderPointerDown={(e) => dragControls.start(e)}
+                  onHeaderTap={() => goSnap(snap === "mini" ? "peek" : snap === "peek" ? "half" : snap)}
                   onVenue={(id) => {
                     if (cat === "drops" && dropByVenueId[id]) setActiveDrop(dropByVenueId[id]);
                     else selectVenue(id);
@@ -1053,20 +1085,39 @@ function Nearby({
   compact = false,
   onVenue,
   onDistrict,
+  onHeaderPointerDown,
+  onHeaderTap,
+  mini = false,
 }: {
   onAi: () => void;
   list: Venue[];
   mode: Mode;
   compact?: boolean;
+  mini?: boolean;
   onVenue: (id: string) => void;
   onDistrict: (id: string) => void;
+  onHeaderPointerDown?: (e: React.PointerEvent) => void;
+  onHeaderTap?: () => void;
 }) {
+  // Заголовок — тоже зона перетаскивания; короткий тап раскрывает шторку на ступень выше
+  const tapStart = useRef<{ y: number; t: number } | null>(null);
+  const header = {
+    onPointerDown: (e: React.PointerEvent) => {
+      tapStart.current = { y: e.clientY, t: performance.now() };
+      onHeaderPointerDown?.(e);
+    },
+    onPointerUp: (e: React.PointerEvent) => {
+      const s = tapStart.current;
+      tapStart.current = null;
+      if (s && Math.abs(e.clientY - s.y) < 6 && performance.now() - s.t < 300) onHeaderTap?.();
+    },
+  };
   const sorted = [...list].sort((a, b) => distanceKm(a.coords) - distanceKm(b.coords));
 
   if (mode === "districts") {
     return (
-      <div>
-        <div className="px-4 pb-1">
+      <div className={cx("[&>*:not(:first-child)]:transition-opacity [&>*:not(:first-child)]:duration-200", mini && "[&>*:not(:first-child)]:pointer-events-none [&>*:not(:first-child)]:opacity-0")}>
+        <div {...header} className="cursor-grab touch-none select-none px-4 pb-1">
           <h2 className="t-title">Районы Астаны</h2>
           <p className="t-caption mt-0.5">Где закаты и террасы, а где движ до утра</p>
         </div>
@@ -1101,8 +1152,8 @@ function Nearby({
   }
 
   return (
-    <div>
-      <div className="flex items-baseline justify-between px-4 pb-2.5">
+    <div className={cx("[&>*:not(:first-child)]:transition-opacity [&>*:not(:first-child)]:duration-200", mini && "[&>*:not(:first-child)]:pointer-events-none [&>*:not(:first-child)]:opacity-0")}>
+      <div {...header} className="flex cursor-grab touch-none select-none items-baseline justify-between px-4 pb-2.5">
         <div>
           <h2 className="t-title">Акции рядом</h2>
           <p className="t-caption mt-0.5">{plural(sorted.length, ["место", "места", "мест"])} · по расстоянию</p>

@@ -5,6 +5,7 @@ import { realBarVenues, realCoffeeVenues } from "./real/barsAndCoffee";
 import { realClothesVenues } from "./real/clothes";
 import { realAutoVenues, realGamingVenues } from "./real/autoAndGaming";
 import { realFunVenues, realSpaVenues } from "./real/spaAndFun";
+import gisSync from "./real/gis-sync.json";
 
 const ig = (handle: string): Cta => ({
   kind: "instagram",
@@ -475,12 +476,42 @@ const allRawVenues: Venue[] = [
   ...seedVenues,
 ];
 
+/* Данные из каталога 2ГИС (scripts/sync-2gis.mjs): точные координаты, адрес,
+   рейтинг и ссылка на карточку филиала. Без синхронизации файл пустой — venues как есть. */
+type GisSync = {
+  gisId: string;
+  address?: string;
+  coords: { lng: number; lat: number };
+  rating?: number;
+  reviews?: number;
+};
+const gis2: Record<string, GisSync> = gisSync;
+
+function withGis(v: Venue): Venue {
+  const g = gis2[v.id];
+  if (!g) return v;
+  const firmUrl = `https://2gis.kz/astana/firm/${g.gisId}`;
+  const hasGis = v.socials.some((s) => s.kind === "2gis");
+  return {
+    ...v,
+    coords: g.coords,
+    address: g.address ?? v.address,
+    rating: g.rating ? Math.round(g.rating * 10) / 10 : v.rating,
+    reviews: g.reviews ?? v.reviews,
+    socials: hasGis
+      ? v.socials.map((s) => (s.kind === "2gis" ? { ...s, url: firmUrl } : s))
+      : [...v.socials, { kind: "2gis", label: "2ГИС", url: firmUrl }],
+  };
+}
+
 // Дедупликация по id: приоритет у реальных проверенных карточек Астаны
 const seenVenueIds = new Set<string>();
-export const venues: Venue[] = allRawVenues.filter((v) => {
-  if (seenVenueIds.has(v.id)) return false;
-  seenVenueIds.add(v.id);
-  return true;
-});
+export const venues: Venue[] = allRawVenues
+  .filter((v) => {
+    if (seenVenueIds.has(v.id)) return false;
+    seenVenueIds.add(v.id);
+    return true;
+  })
+  .map(withGis);
 
 export const venueById = Object.fromEntries(venues.map((v) => [v.id, v])) as Record<string, Venue>;
