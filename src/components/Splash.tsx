@@ -1,64 +1,43 @@
 import { motion } from "motion/react";
 import { useEffect } from "react";
-import { promos } from "@/data/promos";
-import { sized } from "@/data/images";
 
-/** Заставка: мозаика фото собирается в логотип и раскрывается. */
+/** Чистая галерейная заставка: без коллажа и лишней задержки. */
 export function Splash({ onDone }: { onDone: () => void }) {
   useEffect(() => {
-    const t = setTimeout(onDone, 2300);
+    const t = setTimeout(onDone, 1050);
     return () => clearTimeout(t);
   }, [onDone]);
-  const tiles = promos.filter((p) => p.hot).slice(0, 9);
-  const word = "Hostess".split("");
+
   return (
     <motion.div
-      className="absolute inset-0 z-[300] grid place-items-center overflow-hidden bg-white"
-      exit={{ opacity: 0, scale: 1.08, filter: "blur(10px)" }}
-      transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+      className="absolute inset-0 z-[300] flex flex-col items-center justify-center bg-canvas"
+      initial={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
       onClick={onDone}
     >
-      <div className="absolute inset-0 grid grid-cols-3 gap-1.5 p-1.5 opacity-90">
-        {tiles.map((p, i) => (
-          <motion.img
-            key={p.id}
-            src={sized(p.photo, 300, 420)}
-            alt=""
-            className="size-full rounded-[18px] object-cover"
-            initial={{ opacity: 0, scale: 0.6, rotate: (i % 3) * 6 - 6, y: 40 }}
-            animate={{ opacity: [0, 1, 1, 0], scale: [0.6, 1, 1, 0.9], rotate: 0, y: 0 }}
-            transition={{ duration: 1.9, times: [0, 0.3, 0.7, 1], delay: i * 0.045, ease: [0.22, 1, 0.36, 1] }}
-          />
-        ))}
-      </div>
-      <motion.div
-        className="absolute inset-0 bg-white"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: [0, 0, 0.85, 1] }}
-        transition={{ duration: 1.8, times: [0, 0.4, 0.75, 1] }}
+      <motion.p
+        initial={{ opacity: 0, letterSpacing: "0.46em" }}
+        animate={{ opacity: 1, letterSpacing: "0.3em" }}
+        transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+        className="pl-[0.3em] text-[20px] font-semibold text-ink"
+      >
+        HOSTESS
+      </motion.p>
+      <motion.span
+        initial={{ scaleX: 0 }}
+        animate={{ scaleX: 1 }}
+        transition={{ delay: 0.15, duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+        className="mt-3.5 h-px w-9 origin-center bg-ink/25"
       />
-      <div className="relative flex flex-col items-center">
-        <div className="flex overflow-hidden pb-2 font-[family-name:var(--font-serif)] text-[68px] font-semibold italic leading-none tracking-[-0.02em]">
-          {word.map((ch, i) => (
-            <motion.span
-              key={i}
-              initial={{ y: "110%", rotate: 8 }}
-              animate={{ y: 0, rotate: 0 }}
-              transition={{ type: "spring", stiffness: 260, damping: 20, delay: 0.75 + i * 0.05 }}
-            >
-              {ch}
-            </motion.span>
-          ))}
-        </div>
-        <motion.div
-          className="t-micro mt-2"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 1.3 }}
-        >
-          Акции и места Астаны
-        </motion.div>
-      </div>
+      <motion.p
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.28, duration: 0.4 }}
+        className="t-micro mt-3"
+      >
+        Астана · акции и места
+      </motion.p>
     </motion.div>
   );
 }

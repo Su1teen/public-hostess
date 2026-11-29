@@ -356,7 +356,7 @@ export const promos: Promo[] = [
     schedule: "Четверг, с 18:00",
     hours: [18, 25],
     validUntil: "2026-12-24",
-    photo: p("tapas"),
+    photo: p("wineToast"),
     moods: ["date", "friends", "quiet"],
     conditions: ["Сет от 2 гостей", "18+"],
     cta: ctaIg("tapas-vino"),

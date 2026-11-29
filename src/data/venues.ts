@@ -258,7 +258,7 @@ export const venues: Venue[] = [
     rating: 4.7,
     reviews: 540,
     hours: "16:00–01:00",
-    photos: [p("tapas"), p("wineToast"), p("whisky")],
+    photos: [p("wineToast"), p("tableSpread"), p("barShelves")],
     moods: ["date", "friends", "quiet"],
     about: "200 вин по бокалам, хамон, сыры и маленькие тарелки на всех.",
     why: "Бутылка вина к сету тапас — в подарок по четвергам.",

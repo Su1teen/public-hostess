@@ -74,6 +74,8 @@ export type District = {
   description: string;
   color: string;
   center: LngLat;
+  /** Точка для чистой подписи на карте (разведены без наложений) */
+  labelAt: LngLat;
   /** Полигон [lng, lat][] */
   shape: [number, number][];
   photo: string;
@@ -82,6 +84,7 @@ export type District = {
 export type Friend = {
   id: string;
   name: string;
+  gender: "m" | "f";
   avatar: string;
   savedPromoIds: string[];
 };

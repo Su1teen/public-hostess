@@ -8,6 +8,25 @@ export const tenge = (n: number) => `${Math.round(n).toLocaleString("ru-RU").rep
 export const compact = (n: number) =>
   n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(".", ",")} тыс.` : String(n);
 
+/** Правильное русское склонение: plural(4, ["место", "места", "мест"]) → "4 места" */
+export function plural(n: number, forms: [string, string, string]) {
+  const abs = Math.abs(Math.round(n));
+  const mod10 = abs % 10;
+  const mod100 = abs % 100;
+  const word =
+    mod10 === 1 && mod100 !== 11
+      ? forms[0]
+      : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
+        ? forms[1]
+        : forms[2];
+  return `${abs.toLocaleString("ru-RU")} ${word}`;
+}
+
+export function savedVerb(gender: "m" | "f", count = 1) {
+  if (count > 1) return "сохранили";
+  return gender === "f" ? "сохранила" : "сохранил";
+}
+
 export function distanceKm(c: LngLat, from: LngLat = USER_LOCATION) {
   const rad = Math.PI / 180;
   const dLat = (c.lat - from.lat) * rad;
@@ -20,7 +39,7 @@ export const kmLabel = (km: number) => (km < 1 ? `${Math.round(km * 1000)} м` :
 
 /** Статус акции «сейчас»: действует / начнётся / закончилась сегодня. */
 export function promoNow(p: Promo, now = new Date()) {
-  if (!p.hours) return { live: true, label: "Действует весь день", endsInMin: undefined as number | undefined };
+  if (!p.hours) return { live: true, label: "Весь день", endsInMin: undefined as number | undefined };
   const [from, to] = p.hours;
   const h = now.getHours() + now.getMinutes() / 60;
   const hh = h < 6 && to > 24 ? h + 24 : h;
@@ -45,10 +64,7 @@ export function daysLeft(iso: string, now = new Date()) {
   const d = Math.ceil((new Date(iso + "T23:59:59").getTime() - now.getTime()) / 86400000);
   if (d <= 0) return "последний день";
   if (d === 1) return "остался 1 день";
-  const mod10 = d % 10;
-  const mod100 = d % 100;
-  const word = mod10 === 1 && mod100 !== 11 ? "день" : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? "дня" : "дней";
-  return `ещё ${d} ${word}`;
+  return `ещё ${plural(d, ["день", "дня", "дней"])}`;
 }
 
 export function timeAgo(t: number) {

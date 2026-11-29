@@ -1,134 +1,125 @@
 import { photo as p } from "./images";
 import type { CategoryId, District, Friend, LngLat, Mood, PromoKind } from "./types";
 
-/** Органичный «блоб» вокруг центра: rx/ry в км, детерминированный шум. */
-function blob(c: LngLat, rxKm: number, ryKm: number, seed: number, rot = 0): [number, number][] {
-  const kmLng = 1 / (111.32 * Math.cos((c.lat * Math.PI) / 180));
-  const kmLat = 1 / 110.57;
-  const pts: [number, number][] = [];
-  const n = 28;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2;
-    const wobble =
-      1 + 0.12 * Math.sin(a * 3 + seed) + 0.07 * Math.sin(a * 5 + seed * 2.3) + 0.04 * Math.cos(a * 7 + seed);
-    const x = Math.cos(a) * rxKm * wobble;
-    const y = Math.sin(a) * ryKm * wobble;
-    const xr = x * Math.cos(rot) - y * Math.sin(rot);
-    const yr = x * Math.sin(rot) + y * Math.cos(rot);
-    pts.push([c.lng + xr * kmLng, c.lat + yr * kmLat]);
-  }
-  pts.push(pts[0]);
-  return pts;
-}
-
-const d = (x: Omit<District, "shape">, rx: number, ry: number, seed: number, rot = 0): District => ({
-  ...x,
-  shape: blob(x.center, rx, ry, seed, rot),
-});
-
+/**
+ * Аккуратные районы Астаны — чистые, не залезающие друг на друга зоны,
+ * с разведёнными координатами подписей (как в Авиасейлс «Ары-бері»).
+ */
 export const districts: District[] = [
-  d(
-    {
-      id: "center",
-      name: "Деловой центр",
-      vibe: "Стекло и закаты",
-      description: "Бәйтерек, министерства и рестораны на высоте. Днём — ланчи и встречи, вечером — руфтопы.",
-      color: "#9aa6c4",
-      center: { lng: 71.4318, lat: 51.1245 },
-      photo: p("rooftop"),
-    },
-    1.55,
-    0.95,
-    1.2,
-    0.15,
-  ),
-  d(
-    {
-      id: "expo",
-      name: "Тусовки и движ",
-      vibe: "Ночь до утра",
-      description: "Район EXPO и Мәңгілік Ел: караоке, лаунжи и стритфуд до 2 ночи.",
-      color: "#d8a3a8",
-      center: { lng: 71.4165, lat: 51.0935 },
-      photo: p("neon"),
-    },
-    1.25,
-    0.95,
-    2.7,
-  ),
-  d(
-    {
-      id: "shopping",
-      name: "Шопинг и семьи",
-      vibe: "Выходные с детьми",
-      description: "Хан Шатыр и окрестности: ТРЦ, пекарни и места, где рады детям.",
-      color: "#d9bf86",
-      center: { lng: 71.4015, lat: 51.1335 },
-      photo: p("bread"),
-    },
-    0.85,
-    0.75,
-    0.4,
-  ),
-  d(
-    {
-      id: "embankment",
-      name: "Набережная",
-      vibe: "Прогулки у воды",
-      description: "Есиль, террасы и кино под пледом. Лучше всего — на закате.",
-      color: "#8fbfc4",
-      center: { lng: 71.4355, lat: 51.1445 },
-      photo: p("terraceHall"),
-    },
-    1.6,
-    0.42,
-    3.3,
-    0.05,
-  ),
-  d(
-    {
-      id: "old",
-      name: "Старый город",
-      vibe: "Душевно и местные",
-      description: "Правый берег: живая музыка, гриль, джаз и честные бизнес-ланчи.",
-      color: "#d3a07f",
-      center: { lng: 71.4485, lat: 51.1705 },
-      photo: p("jazz"),
-    },
-    1.75,
-    0.85,
-    5.1,
-    -0.1,
-  ),
-  d(
-    {
-      id: "botanic",
-      name: "Тихо и зелено",
-      vibe: "Выдохнуть",
-      description: "Ботанический сад и спокойные кафе: стекло, деревья, завтраки.",
-      color: "#a3bf95",
-      center: { lng: 71.4172, lat: 51.1112 },
-      photo: p("greenHall"),
-    },
-    0.85,
-    0.55,
-    4.4,
-  ),
+  {
+    id: "old",
+    name: "Старый город",
+    vibe: "Душевно и местные",
+    description: "Правый берег: живая музыка, гриль, джаз и честные бизнес-ланчи.",
+    color: "#F59E56",
+    center: { lng: 71.4485, lat: 51.1705 },
+    labelAt: { lng: 71.452, lat: 51.172 },
+    shape: [
+      [71.425, 51.178],
+      [71.466, 51.181],
+      [71.474, 51.164],
+      [71.458, 51.158],
+      [71.430, 51.162],
+      [71.425, 51.178],
+    ],
+    photo: p("jazz"),
+  },
+  {
+    id: "embankment",
+    name: "Набережная",
+    vibe: "Прогулки у воды",
+    description: "Есиль, террасы, вино и кино под пледом. Лучше всего — на закате.",
+    color: "#38B6C9",
+    center: { lng: 71.4355, lat: 51.1445 },
+    labelAt: { lng: 71.448, lat: 51.148 },
+    shape: [
+      [71.418, 51.149],
+      [71.456, 51.151],
+      [71.458, 51.141],
+      [71.420, 51.139],
+      [71.418, 51.149],
+    ],
+    photo: p("terraceHall"),
+  },
+  {
+    id: "shopping",
+    name: "Хан Шатыр",
+    vibe: "Семьи и пекарни",
+    description: "Хан Шатыр и окрестности: ТРЦ, свежая выпечка и места, где рады детям.",
+    color: "#EBB746",
+    center: { lng: 71.4015, lat: 51.1335 },
+    labelAt: { lng: 71.391, lat: 51.136 },
+    shape: [
+      [71.389, 51.140],
+      [71.412, 51.139],
+      [71.413, 51.126],
+      [71.390, 51.127],
+      [71.389, 51.140],
+    ],
+    photo: p("bread"),
+  },
+  {
+    id: "center",
+    name: "Деловой центр",
+    vibe: "Стекло и закаты",
+    description: "Бәйтерек, небоскрёбы и рестораны на высоте. Днём — ланчи, вечером — руфтопы.",
+    color: "#5B8BF5",
+    center: { lng: 71.4318, lat: 51.1245 },
+    labelAt: { lng: 71.445, lat: 51.124 },
+    shape: [
+      [71.418, 51.133],
+      [71.451, 51.132],
+      [71.452, 51.116],
+      [71.420, 51.116],
+      [71.418, 51.133],
+    ],
+    photo: p("rooftop"),
+  },
+  {
+    id: "botanic",
+    name: "Ботанический",
+    vibe: "Тихо и зелено",
+    description: "Ботанический сад и светлые кафе: стекло, деревья, завтраки и тишина.",
+    color: "#59B879",
+    center: { lng: 71.4172, lat: 51.1112 },
+    labelAt: { lng: 71.398, lat: 51.111 },
+    shape: [
+      [71.404, 51.116],
+      [71.428, 51.115],
+      [71.427, 51.104],
+      [71.405, 51.105],
+      [71.404, 51.116],
+    ],
+    photo: p("greenHall"),
+  },
+  {
+    id: "expo",
+    name: "EXPO и движ",
+    vibe: "Вечер до утра",
+    description: "Район EXPO и Мәңгілік Ел: караоке, лаунжи и стритфуд до 2 ночи.",
+    color: "#E86F8F",
+    center: { lng: 71.4165, lat: 51.0935 },
+    labelAt: { lng: 71.426, lat: 51.091 },
+    shape: [
+      [71.402, 51.101],
+      [71.432, 51.100],
+      [71.431, 51.084],
+      [71.403, 51.085],
+      [71.402, 51.101],
+    ],
+    photo: p("neon"),
+  },
 ];
 
 export const districtById = Object.fromEntries(districts.map((x) => [x.id, x])) as Record<string, District>;
 
-/** Fluent 3D Emoji (Microsoft, MIT). */
-export const emoji3d = (folder: string, file: string) =>
-  `https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/${encodeURIComponent(folder)}/3D/${file}_3d.png`;
-
-export const categories: { id: CategoryId; label: string; icon: string }[] = [
-  { id: "food", label: "Рестораны", icon: emoji3d("Fork and knife with plate", "fork_and_knife_with_plate") },
-  { id: "bar", label: "Бары", icon: emoji3d("Cocktail glass", "cocktail_glass") },
-  { id: "coffee", label: "Кофе", icon: emoji3d("Hot beverage", "hot_beverage") },
-  { id: "karaoke", label: "Караоке", icon: emoji3d("Microphone", "microphone") },
-  { id: "lounge", label: "Лаунж", icon: emoji3d("Bubble tea", "bubble_tea") },
-  { id: "fun", label: "Досуг", icon: emoji3d("Film projector", "film_projector") },
+export const categories: { id: CategoryId; label: string }[] = [
+  { id: "food", label: "Рестораны" },
+  { id: "bar", label: "Бары" },
+  { id: "coffee", label: "Кофе" },
+  { id: "karaoke", label: "Караоке" },
+  { id: "lounge", label: "Лаунж" },
+  { id: "fun", label: "Досуг" },
 ];
 
 export const categoryById = Object.fromEntries(categories.map((x) => [x.id, x])) as Record<
@@ -136,19 +127,20 @@ export const categoryById = Object.fromEntries(categories.map((x) => [x.id, x]))
   (typeof categories)[number]
 >;
 
-export const moodMeta: Record<Mood, { label: string; icon: string }> = {
-  date: { label: "Свидание", icon: emoji3d("Red heart", "red_heart") },
-  friends: { label: "С друзьями", icon: emoji3d("Clinking beer mugs", "clinking_beer_mugs") },
-  family: { label: "С семьёй", icon: emoji3d("House with garden", "house_with_garden") },
-  business: { label: "Деловая встреча", icon: emoji3d("Briefcase", "briefcase") },
-  party: { label: "Вечеринка", icon: emoji3d("Party popper", "party_popper") },
-  view: { label: "С видом", icon: emoji3d("Cityscape at dusk", "cityscape_at_dusk") },
-  quiet: { label: "Тихо", icon: emoji3d("Candle", "candle") },
-  budget: { label: "Бюджетно", icon: emoji3d("Money bag", "money_bag") },
-  breakfast: { label: "Завтрак", icon: emoji3d("Croissant", "croissant") },
-  music: { label: "Живая музыка", icon: emoji3d("Saxophone", "saxophone") },
-  terrace: { label: "Терраса", icon: emoji3d("Potted plant", "potted_plant") },
-  late: { label: "Допоздна", icon: emoji3d("Crescent moon", "crescent_moon") },
+/** Круглые мини-фото для чипов настроений вместо мультяшных эмодзи. */
+export const moodMeta: Record<Mood, { label: string; photo: string }> = {
+  date: { label: "Свидание", photo: p("wineToast") },
+  friends: { label: "С друзьями", photo: p("fireChef") },
+  family: { label: "С семьёй", photo: p("pizza") },
+  business: { label: "Деловая встреча", photo: p("fineDining") },
+  party: { label: "Вечеринка", photo: p("party") },
+  view: { label: "С видом", photo: p("rooftop") },
+  quiet: { label: "Тихо", photo: p("greenHall") },
+  budget: { label: "До 5 000 ₸", photo: p("dumplings") },
+  breakfast: { label: "Завтрак", photo: p("coffeeCookies") },
+  music: { label: "Живая музыка", photo: p("jazz") },
+  terrace: { label: "Терраса", photo: p("terraceHall") },
+  late: { label: "Допоздна", photo: p("cocktailPour") },
 };
 
 export const kindLabel: Record<PromoKind, string> = {
@@ -161,24 +153,24 @@ export const kindLabel: Record<PromoKind, string> = {
   lunch: "Бизнес-ланч",
 };
 
-/** Тематические подборки для ленты и карты. */
-export const collections: { id: string; title: string; subtitle: string; icon: string; moods: Mood[]; maxPrice?: number }[] = [
-  { id: "date-15", title: "Свидание до 15 000 ₸", subtitle: "Красиво, тихо, на двоих", icon: moodMeta.date.icon, moods: ["date"], maxPrice: 7500 },
-  { id: "views", title: "С видом на город", subtitle: "Руфтопы и панорамы", icon: moodMeta.view.icon, moods: ["view"] },
-  { id: "cheap-friends", title: "Компанией недорого", subtitle: "До 5 000 ₸ на человека", icon: moodMeta.friends.icon, moods: ["friends"], maxPrice: 5000 },
-  { id: "night", title: "Когда не хочется домой", subtitle: "Работают после полуночи", icon: moodMeta.late.icon, moods: ["late"] },
-  { id: "morning", title: "Лучшее утро", subtitle: "Завтраки и кофе со скидкой", icon: moodMeta.breakfast.icon, moods: ["breakfast"] },
+/** Тематические подборки для ленты. */
+export const collections: { id: string; title: string; subtitle: string; kicker: string; moods: Mood[]; maxPrice?: number }[] = [
+  { id: "date-15", kicker: "Романтика", title: "Свидание до 15 000 ₸", subtitle: "Красиво, тихо, на двоих", moods: ["date"], maxPrice: 7500 },
+  { id: "views", kicker: "Панорамы", title: "С видом на город", subtitle: "Руфтопы и закаты над Есилем", moods: ["view"] },
+  { id: "cheap-friends", kicker: "Компания", title: "С друзьями до 5 000 ₸", subtitle: "Щедрые сеты и честный чек", moods: ["friends"], maxPrice: 5000 },
+  { id: "night", kicker: "После полуночи", title: "Когда не хочется домой", subtitle: "Бары, лаунжи и караоке до утра", moods: ["late"] },
+  { id: "morning", kicker: "Утро в городе", title: "Завтраки и кофе", subtitle: "Свежая выпечка и спешелти со скидкой", moods: ["breakfast"] },
 ];
 
 export const ME = { name: "Айгерим", avatar: p("p2") };
 
 export const friends: Friend[] = [
-  { id: "f1", name: "Дана", avatar: p("p1"), savedPromoIds: ["orangery-date", "sky-happy", "jazz-two"] },
-  { id: "f2", name: "Арман", avatar: p("p3"), savedPromoIds: ["saray-company", "wings-match", "neon-vip"] },
-  { id: "f3", name: "Тимур", avatar: p("p4"), savedPromoIds: ["prime-lunch", "bao-late"] },
-  { id: "f4", name: "Алина", avatar: p("p5"), savedPromoIds: ["lumiere-date", "forno-second", "khleb-evening"] },
-  { id: "f5", name: "Ерлан", avatar: p("p6"), savedPromoIds: ["kaiten-wednesday", "oblako-ps"] },
-  { id: "f6", name: "Мадина", avatar: p("p8"), savedPromoIds: ["orangery-brunch", "mint-morning"] },
+  { id: "f1", name: "Дана", gender: "f", avatar: p("p1"), savedPromoIds: ["orangery-date", "sky-happy", "jazz-two"] },
+  { id: "f2", name: "Арман", gender: "m", avatar: p("p3"), savedPromoIds: ["saray-company", "wings-match", "neon-vip"] },
+  { id: "f3", name: "Тимур", gender: "m", avatar: p("p4"), savedPromoIds: ["prime-lunch", "bao-late"] },
+  { id: "f4", name: "Алина", gender: "f", avatar: p("p5"), savedPromoIds: ["lumiere-date", "forno-second", "khleb-evening"] },
+  { id: "f5", name: "Ерлан", gender: "m", avatar: p("p6"), savedPromoIds: ["kaiten-wednesday", "oblako-ps"] },
+  { id: "f6", name: "Мадина", gender: "f", avatar: p("p8"), savedPromoIds: ["orangery-brunch", "mint-morning"] },
 ];
 
 export const USER_LOCATION: LngLat = { lng: 71.4232, lat: 51.1226 };

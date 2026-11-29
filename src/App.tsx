@@ -1,7 +1,8 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from "motion/react";
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Route, Routes, useLocation } from "react-router";
 import { BottomNav } from "@/components/BottomNav";
+import { subscribeOverlayDepth } from "@/components/PageShell";
 import { ToastHost } from "@/components/ui";
 import { Splash } from "@/components/Splash";
 import { Feed } from "@/screens/Feed";
@@ -25,6 +26,19 @@ export default function App() {
   const activeTab = lastTab.current;
   const [mounted, setMounted] = useState<string[]>([activeTab]);
   const [splash, setSplash] = useState(() => !sessionStorage.getItem("ph.splash"));
+  const [mapNavHidden, setMapNavHidden] = useState(false);
+
+  // Spatial Depth Dimming: задний экран уходит в scale(0.94) + скругление при открытии оверлея
+  const rawDepth = useMotionValue(0);
+  const depth = useSpring(rawDepth, { stiffness: 360, damping: 36 });
+  const bgScale = useTransform(depth, [0, 1], [1, 0.945]);
+  const bgRadius = useTransform(depth, [0, 1], [0, 26]);
+  const bgDimOpacity = useTransform(depth, [0, 1], [0, 0.22]);
+
+  useEffect(() => subscribeOverlayDepth((p) => rawDepth.set(p)), [rawDepth]);
+  useEffect(() => {
+    if (isTab) rawDepth.set(0);
+  }, [isTab, rawDepth]);
 
   useEffect(() => {
     setMounted((m) => (m.includes(activeTab) ? m : [...m, activeTab]));
@@ -35,35 +49,48 @@ export default function App() {
   }, []);
 
   const overlayKey = isTab ? null : location.pathname;
+  const hideNav = !isTab || (activeTab === "/map" && mapNavHidden);
 
   return (
-    <div className="flex h-[100dvh] w-full items-stretch justify-center md:items-center md:py-6">
+    <div className="flex h-[100dvh] w-full items-stretch justify-center md:items-center md:py-5">
       <div
         id="app-frame"
-        className="relative h-full w-full max-w-[440px] overflow-hidden bg-canvas md:h-[min(920px,100%)] md:rounded-[44px] md:shadow-[0_40px_120px_-40px_rgb(17_18_20/0.45),0_0_0_10px_#111214]"
+        className="relative h-full w-full max-w-[430px] overflow-hidden bg-ink md:h-[min(900px,100%)] md:rounded-[44px] md:shadow-[0_38px_110px_-34px_rgb(18_19_22/0.42),0_0_0_9px_#121316]"
       >
-        {/* Вкладки живут постоянно — карта не пересоздаётся, лента хранит скролл */}
-        {mounted.map((p) => (
-          <motion.div
-            key={p}
-            className={cx("absolute inset-0", p === activeTab ? "z-10" : "pointer-events-none z-0")}
-            initial={false}
-            animate={{ opacity: p === activeTab ? 1 : 0, scale: p === activeTab ? 1 : 0.985 }}
-            transition={{ duration: 0.22 }}
-            aria-hidden={p !== activeTab}
-          >
-            {p === "/" && <Feed />}
-            {p === "/map" && (
-              <Suspense fallback={<div className="skeleton size-full" />}>
-                <MapScreen active={activeTab === "/map" && isTab} />
-              </Suspense>
-            )}
-            {p === "/saved" && <Saved />}
-            {p === "/profile" && <Profile />}
-          </motion.div>
-        ))}
+        {/* Базовый слой вкладок с Spatial Depth Dimming */}
+        <motion.div
+          className="relative size-full overflow-hidden bg-canvas will-change-transform"
+          style={{ scale: bgScale, borderRadius: bgRadius }}
+        >
+          {mounted.map((p) => (
+            <motion.div
+              key={p}
+              className={cx("absolute inset-0 bg-canvas", p === activeTab ? "z-10" : "pointer-events-none z-0")}
+              initial={false}
+              animate={{ opacity: p === activeTab ? 1 : 0 }}
+              transition={{ duration: 0.18 }}
+              aria-hidden={p !== activeTab}
+            >
+              {p === "/" && <Feed />}
+              {p === "/map" && (
+                <Suspense fallback={<div className="skeleton size-full" />}>
+                  <MapScreen active={activeTab === "/map" && isTab} onNavHideChange={setMapNavHidden} />
+                </Suspense>
+              )}
+              {p === "/saved" && <Saved />}
+              {p === "/profile" && <Profile />}
+            </motion.div>
+          ))}
 
-        <BottomNav active={activeTab} />
+          <BottomNav active={activeTab} hidden={hideNav} />
+
+          {/* Мягкое оптическое затемнение при открытом оверлее */}
+          <motion.div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 z-[60] bg-ink"
+            style={{ opacity: bgDimOpacity }}
+          />
+        </motion.div>
 
         <AnimatePresence>
           {overlayKey && (

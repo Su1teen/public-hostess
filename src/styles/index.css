@@ -1,55 +1,89 @@
 @import "tailwindcss";
-@import "@fontsource-variable/geologica/index.css";
-@import "@fontsource-variable/cormorant-garamond/wght.css";
-@import "@fontsource-variable/cormorant-garamond/wght-italic.css";
+@import "@fontsource-variable/jetbrains-mono";
 @import "mapbox-gl/dist/mapbox-gl.css";
 
 /* ─────────────────────────────────────────────────────────────
-   Public Hostess — светлая версия.
-   Белая база · цвет только по смыслу · тепло от фото.
-   Шрифт: Geologica (OFL), кириллица + казахский + ₸.
+   Public Hostess — Warm Alabaster × Liquid Glass × Tactile Craft
+   Шрифты: Clarity City (UI + Display) + JetBrains Mono (телеметрия)
    ───────────────────────────────────────────────────────────── */
 
+@font-face {
+  font-family: "Clarity City";
+  src: url("/fonts/ClarityCity-Light.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 300;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Clarity City";
+  src: url("/fonts/ClarityCity-Regular.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Clarity City";
+  src: url("/fonts/ClarityCity-Medium.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Clarity City";
+  src: url("/fonts/ClarityCity-SemiBold.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 600 700;
+  font-display: swap;
+}
+
 @theme {
-  --font-sans: "Geologica Variable", ui-sans-serif, system-ui, sans-serif;
-  /* Антиква — только для редакционных моментов, никогда в кнопках и цифрах */
-  --font-serif: "Cormorant Garamond Variable", "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Clarity City", ui-sans-serif, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-metal-1: #f4f4f2;
-  --color-metal-2: #d9dadc;
-  --color-metal-3: #a9abb0;
+  --color-canvas: #faf9f6;
+  --color-surface: #ffffff;
+  --color-paper: #f3f1ec;
+  --color-stone: #eeebe5;
+  --color-stone-2: #e3dfd7;
+  --color-ink: #121316;
+  --color-ink-2: #585b63;
+  --color-ink-3: #8c9099;
+  --color-line: rgb(18 19 22 / 0.075);
+  --color-line-strong: rgb(18 19 22 / 0.13);
 
-  --color-canvas: #ffffff;
-  --color-paper: #faf9f7;
-  --color-stone: #f3f4f6;
-  --color-stone-2: #e9ebef;
-  --color-ink: #111214;
-  --color-ink-2: #5f636b;
-  --color-ink-3: #9599a1;
-  --color-line: #ececef;
-  --color-accent: #2f5be0;
-  --color-accent-soft: #edf1fd;
-  /* «Горячее» больше не красное: цвет только по смыслу, бейджи — чернильные */
-  --color-hot: #111214;
-  --color-hot-soft: #f3f4f6;
-  --color-live: #0e9f5f;
-  --color-live-soft: #e8f7ef;
+  --color-accent: #2754d4;
+  --color-accent-soft: #ebf0fc;
+  --color-brass: #a67b43;
+  --color-brass-soft: #f6efe4;
+  --color-live: #0e9a57;
+  --color-live-soft: #e6f5ed;
+  --color-hot: #121316;
+  --color-hot-soft: #eeebe5;
 
-  --radius-card: 22px;
-  --radius-hero: 28px;
+  --radius-card: 24px;
+  --radius-hero: 30px;
 
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
-  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --ease-spring: cubic-bezier(0.32, 1.35, 0.62, 1);
 
-  --shadow-soft: 0 0 0 1px rgb(17 18 20 / 0.05), 0 6px 18px -10px rgb(17 18 20 / 0.18);
-  --shadow-float: 0 0 0 1px rgb(17 18 20 / 0.04), 0 18px 40px -18px rgb(17 18 20 / 0.35);
-  --shadow-pin: 0 0 0 1px rgb(17 18 20 / 0.06), 0 8px 20px -8px rgb(17 18 20 / 0.45);
+  --shadow-hairline: 0 0 0 1px rgb(18 19 22 / 0.065);
+  --shadow-soft: 0 0 0 1px rgb(18 19 22 / 0.055), 0 6px 20px -10px rgb(18 19 22 / 0.14);
+  --shadow-float:
+    0 0 0 0.5px rgb(18 19 22 / 0.07),
+    0 2px 6px -2px rgb(18 19 22 / 0.08),
+    0 18px 38px -16px rgb(18 19 22 / 0.24);
+  --shadow-pin:
+    0 0 0 1px rgb(18 19 22 / 0.06),
+    0 6px 18px -6px rgb(18 19 22 / 0.34);
 }
 
 :root {
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
-  --nav-h: 64px;
+  --nav-h: 62px;
   color-scheme: light;
 }
 
@@ -61,10 +95,12 @@ body,
 
 body {
   margin: 0;
-  background: #eef0f3;
+  background: #eceae4;
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-optical-sizing: auto;
+  font-weight: 400;
+  font-synthesis: none;
+  font-feature-settings: "ss01", "cv01";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   -webkit-tap-highlight-color: transparent;
@@ -80,140 +116,153 @@ body {
     color: inherit;
   }
 
+  input,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+
   img {
     -webkit-user-drag: none;
     user-select: none;
   }
 }
 
-:focus-visible {
-  outline: 2px solid color-mix(in oklab, var(--color-accent) 60%, transparent);
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--color-accent) 55%, transparent);
   outline-offset: 2px;
 }
 
-/* ── Типографика ─────────────────────────────────────────── */
+input:focus,
+input:focus-visible {
+  outline: none;
+}
+
+/* ── Типографика (единая Clarity City + JetBrains Mono) ──── */
 @utility t-hero {
-  font-size: 40px;
-  line-height: 1;
-  font-weight: 700;
-  letter-spacing: -0.035em;
+  font-size: 36px;
+  line-height: 1.04;
+  font-weight: 600;
+  letter-spacing: -0.036em;
 }
 @utility t-display {
-  font-size: 30px;
-  line-height: 1.05;
-  font-weight: 650;
+  font-size: 28px;
+  line-height: 1.08;
+  font-weight: 600;
   letter-spacing: -0.03em;
 }
 @utility t-title {
-  font-size: 22px;
-  line-height: 1.15;
-  font-weight: 620;
+  font-size: 21px;
+  line-height: 1.16;
+  font-weight: 600;
   letter-spacing: -0.022em;
 }
 @utility t-headline {
-  font-size: 17px;
+  font-size: 16.5px;
   line-height: 1.25;
   font-weight: 600;
-  letter-spacing: -0.012em;
+  letter-spacing: -0.015em;
 }
 @utility t-body {
   font-size: 15px;
   line-height: 1.5;
-  font-weight: 380;
+  font-weight: 400;
+  letter-spacing: -0.004em;
 }
 @utility t-caption {
   font-size: 13px;
-  line-height: 1.35;
+  line-height: 1.38;
   font-weight: 400;
   color: var(--color-ink-2);
 }
 @utility t-micro {
-  font-size: 11px;
+  font-size: 10.5px;
   line-height: 1.2;
-  font-weight: 560;
-  letter-spacing: 0.1em;
+  font-weight: 600;
+  letter-spacing: 0.11em;
   text-transform: uppercase;
   color: var(--color-ink-3);
 }
 @utility t-num {
   font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
 }
-/* Редакционная антиква */
-@utility t-editorial {
-  font-family: var(--font-serif);
-  font-variant-numeric: lining-nums;
-  font-size: 40px;
-  line-height: 0.98;
-  font-weight: 560;
-  letter-spacing: -0.015em;
-}
-@utility t-editorial-md {
-  font-family: var(--font-serif);
-  font-variant-numeric: lining-nums;
-  font-size: 28px;
-  line-height: 1.02;
-  font-weight: 580;
-  letter-spacing: -0.01em;
-}
-@utility t-editorial-sm {
-  font-family: var(--font-serif);
-  font-variant-numeric: lining-nums;
-  font-style: italic;
-  font-size: 22px;
-  line-height: 1.22;
-  font-weight: 500;
-}
-/* Крупные цифры как графика (Flighty) */
-@utility t-hero-num {
-  font-size: 84px;
-  line-height: 0.9;
-  font-weight: 650;
-  letter-spacing: -0.06em;
+@utility t-mono {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
-/* Шлифованный металл */
-@utility metal {
-  background:
-    repeating-linear-gradient(90deg, rgb(255 255 255 / 0.05) 0 1px, rgb(0 0 0 / 0.025) 1px 2px),
-    linear-gradient(135deg, var(--color-metal-1) 0%, #ffffff 22%, var(--color-metal-2) 48%, var(--color-metal-1) 70%, var(--color-metal-3) 100%);
+
+/* ── Материалы: Liquid Glass, Progressive Blur, Brushed Titanium ── */
+@utility liquid-glass {
+  background: rgb(255 255 255 / 0.78);
+  backdrop-filter: saturate(190%) blur(24px);
+  -webkit-backdrop-filter: saturate(190%) blur(24px);
+  box-shadow:
+    inset 0 1px 0.5px rgb(255 255 255 / 0.96),
+    inset 0 -0.5px 0 rgb(18 19 22 / 0.06),
+    0 0 0 0.5px rgb(18 19 22 / 0.08),
+    0 14px 34px -14px rgb(18 19 22 / 0.22);
 }
 
-/* ── Материалы ───────────────────────────────────────────── */
+@utility liquid-glass-dark {
+  background: rgb(18 19 22 / 0.62);
+  backdrop-filter: saturate(170%) blur(18px);
+  -webkit-backdrop-filter: saturate(170%) blur(18px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 6px 20px -8px rgb(0 0 0 / 0.35);
+}
+
 @utility frost {
-  background: color-mix(in oklab, #ffffff 74%, transparent);
+  background: rgb(255 255 255 / 0.82);
   backdrop-filter: saturate(180%) blur(20px);
   -webkit-backdrop-filter: saturate(180%) blur(20px);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9),
+    0 0 0 0.5px rgb(18 19 22 / 0.07),
+    0 8px 20px -10px rgb(18 19 22 / 0.16);
 }
+
 @utility frost-dark {
-  background: color-mix(in oklab, #111214 40%, transparent);
-  backdrop-filter: saturate(160%) blur(16px);
-  -webkit-backdrop-filter: saturate(160%) blur(16px);
+  background: rgb(18 19 22 / 0.52);
+  backdrop-filter: saturate(160%) blur(14px);
+  -webkit-backdrop-filter: saturate(160%) blur(14px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.16);
 }
-/* Прогрессивное размытие у верхнего края */
-@utility progressive-top {
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  mask-image: linear-gradient(to bottom, #000 40%, transparent);
-  -webkit-mask-image: linear-gradient(to bottom, #000 40%, transparent);
+
+/* Сатиновый тёплый титан (без дешёвых полос) */
+@utility titanium {
+  background:
+    radial-gradient(120% 90% at 12% 8%, rgb(255 255 255 / 0.88) 0%, transparent 52%),
+    radial-gradient(90% 100% at 92% 95%, rgb(166 123 67 / 0.14) 0%, transparent 55%),
+    linear-gradient(135deg, #f6f4ef 0%, #e7e3da 44%, #f2efe9 70%, #dcd7cc 100%);
+  box-shadow:
+    inset 0 1px 0.5px rgb(255 255 255 / 0.95),
+    inset 0 -1px 0 rgb(18 19 22 / 0.08),
+    0 0 0 0.5px rgb(18 19 22 / 0.09),
+    0 20px 44px -22px rgb(18 19 22 / 0.32);
 }
-/* Плёночное зерно поверх фото */
-@utility grain {
+
+/* Ультра-деликатное микрозерно для физических карточек */
+@utility micro-grain {
   position: relative;
   &::after {
     content: "";
     position: absolute;
     inset: 0;
     pointer-events: none;
-    opacity: 0.07;
+    opacity: 0.04;
     mix-blend-mode: overlay;
-    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+    border-radius: inherit;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
   }
 }
 
 @utility press {
-  transition: transform 220ms var(--ease-out-quint);
+  transition: transform 180ms var(--ease-out-quint), opacity 180ms ease;
   &:active {
-    transform: scale(0.965);
+    transform: scale(0.968);
   }
 }
 
@@ -243,7 +292,7 @@ body {
 }
 
 @utility pb-nav {
-  padding-bottom: calc(var(--nav-h) + var(--sab) + 28px);
+  padding-bottom: calc(var(--nav-h) + var(--sab) + 32px);
 }
 @utility pt-safe {
   padding-top: calc(var(--sat) + 10px);
@@ -259,338 +308,382 @@ body {
   }
 }
 @utility skeleton {
-  background: linear-gradient(90deg, #f1f2f4 0%, #fafafb 50%, #f1f2f4 100%);
+  background: linear-gradient(90deg, #eeebe5 0%, #f7f5f0 50%, #eeebe5 100%);
   background-size: 200% 100%;
-  animation: shimmer 1.4s linear infinite;
+  animation: shimmer 1.5s linear infinite;
 }
 
 @keyframes live-dot {
   0% {
     transform: scale(1);
-    opacity: 0.6;
+    opacity: 0.55;
   }
   80%,
   100% {
-    transform: scale(2.8);
+    transform: scale(2.6);
     opacity: 0;
   }
 }
 
-@keyframes aurora {
-  0% {
-    transform: rotate(0deg) scale(1);
+@keyframes ai-breathe {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 0.92;
   }
   50% {
-    transform: rotate(180deg) scale(1.08);
-  }
-  100% {
-    transform: rotate(360deg) scale(1);
+    transform: scale(1.06) rotate(4deg);
+    opacity: 1;
   }
 }
 
-@keyframes pin-pulse {
-  0% {
-    transform: scale(0.9);
-    opacity: 0.55;
-  }
-  100% {
-    transform: scale(1.9);
-    opacity: 0;
-  }
-}
-
-@keyframes spin-slow {
+@keyframes ai-spin {
   to {
     transform: rotate(360deg);
   }
 }
 
-@layer components {
-/* «Лицо» ИИ — жемчужина из полированного металла, без радуги.
-   Блик медленно обходит сферу; когда ИИ думает — быстрее. */
-.ai-orb {
-  position: relative;
-  border-radius: 999px;
-  overflow: hidden;
-  isolation: isolate;
-  background: radial-gradient(circle at 34% 28%, #ffffff 0%, #eceef1 22%, #b9bdc4 58%, #6f747c 100%);
-  box-shadow:
-    inset 0 -2px 4px rgb(0 0 0 / 0.18),
-    inset 0 1px 1px rgb(255 255 255 / 0.9),
-    0 0 0 0.5px rgb(17 18 20 / 0.18);
-}
-.ai-orb::before {
-  content: "";
-  position: absolute;
-  inset: -30%;
-  background: conic-gradient(from 0deg, transparent 0 30%, rgb(255 255 255 / 0.85) 38%, transparent 46% 78%, rgb(255 255 255 / 0.5) 84%, transparent 90%);
-  filter: blur(3px);
-  mix-blend-mode: soft-light;
-  animation: aurora 7s linear infinite;
-}
-.ai-orb::after {
-  content: "";
-  position: absolute;
-  left: 22%;
-  top: 14%;
-  width: 34%;
-  height: 26%;
-  border-radius: 999px;
-  background: radial-gradient(closest-side, rgb(255 255 255 / 0.95), transparent);
-}
-.ai-orb--thinking::before {
-  animation-duration: 1.4s;
-}
-.ai-orb--dark {
-  background: radial-gradient(circle at 34% 28%, #6c7079 0%, #2a2c31 45%, #0b0c0e 100%);
-}
-
-/* Текст ИИ — чернильный; во время «мыслей» по нему проходит металлический блик */
-.ai-text {
-  color: var(--color-ink);
-}
-.ai-text--shine {
-  background: linear-gradient(100deg, var(--color-ink) 40%, #b9bdc4 50%, var(--color-ink) 60%);
-  background-size: 250% 100%;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  animation: shimmer 2.2s linear infinite;
-}
-
-/* Печать «Выбор Hostess» */
-.stamp-spin {
-  animation: spin-slow 40s linear infinite;
-}
-}
-
-/* ── Карта ───────────────────────────────────────────────── */
-.mapboxgl-ctrl-logo,
-.mapboxgl-ctrl-attrib {
-  opacity: 0.4;
-  transform: scale(0.8);
-  transform-origin: bottom left;
-}
-.mapboxgl-ctrl-bottom-left,
-.mapboxgl-ctrl-bottom-right {
-  bottom: 38%;
-}
-
-/* Метка района (как у Авиасейлс) */
-.ph-district {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 12px 7px 9px;
-  border-radius: 999px;
-  background: #fff;
-  font: 600 13px/1 var(--font-sans);
-  letter-spacing: -0.01em;
-  color: var(--color-ink);
-  white-space: nowrap;
-  box-shadow: var(--shadow-pin);
-  cursor: pointer;
-  transition: transform 300ms var(--ease-spring), opacity 200ms;
-}
-.ph-district::before {
-  content: "";
-  width: 9px;
-  height: 9px;
-  border-radius: 999px;
-  background: var(--c);
-  box-shadow: inset 0 0 0 1px rgb(17 18 20 / 0.12);
-}
-.ph-district:active {
-  transform: scale(0.94);
-}
-
-/* Метка на карте — как у Авиасейлс: выноска «название + суть»,
-   хвостик и точка-якорь ровно в координате. Три уровня: точка / выноска / выбранная. */
-.ph-pin-wrap {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-.ph-pin {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  cursor: pointer;
-  transform-origin: 50% 100%;
-  transition:
-    transform 420ms var(--ease-spring),
-    opacity 260ms var(--ease-out-quint);
-}
-.ph-pin__card {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 11px 4px 4px;
-  border-radius: 14px;
-  background: #fff;
-  color: var(--color-ink);
-  box-shadow: var(--shadow-pin);
-  white-space: nowrap;
-  transform-origin: 50% 100%;
-  transition:
-    transform 420ms var(--ease-spring),
-    opacity 220ms var(--ease-out-quint),
-    background-color 260ms,
-    color 260ms,
-    padding 320ms var(--ease-spring);
-}
-.ph-pin__card::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: -4px;
-  width: 10px;
-  height: 10px;
-  background: inherit;
-  border-radius: 0 0 3px 0;
-  transform: translateX(-50%) rotate(45deg);
-}
-.ph-pin__card img {
-  width: 30px;
-  height: 30px;
-  border-radius: 10px;
-  object-fit: cover;
-  display: block;
-  transition: width 320ms var(--ease-spring), height 320ms var(--ease-spring);
-}
-.ph-pin__name {
-  display: block;
-  font: 650 12.5px/1.15 var(--font-sans);
-  letter-spacing: -0.01em;
-  max-width: 128px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.ph-pin__sub {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin-top: 2px;
-  font: 500 11px/1.1 var(--font-sans);
-  color: var(--color-ink-2);
-  font-variant-numeric: tabular-nums;
-}
-.ph-pin__sub b {
-  font-weight: 700;
-  color: var(--color-ink);
-}
-.ph-pin__sub i {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--color-ink-3);
-}
-.ph-pin__sub i.live {
-  background: var(--color-live);
-}
-/* точка-якорь */
-.ph-pin__dot {
-  width: 10px;
-  height: 10px;
-  margin-top: 7px;
-  border-radius: 999px;
-  background: var(--color-ink);
-  border: 2px solid #fff;
-  box-shadow: 0 1px 4px rgb(17 18 20 / 0.35);
-  transition: transform 300ms var(--ease-spring);
-}
-/* уровень «точка»: выноска свёрнута, остаётся якорь */
-.ph-pin--collapsed .ph-pin__card {
-  opacity: 0;
-  transform: translateY(8px) scale(0.6);
-  pointer-events: none;
-}
-.ph-pin--collapsed .ph-pin__dot {
-  transform: scale(1.15);
-}
-/* выбранная — чернильная инверсия, подъём и фото крупнее */
-.ph-pin--sel {
-  transform: translateY(-3px);
-}
-.ph-pin--sel .ph-pin__card {
-  background: var(--color-ink);
-  color: #fff;
-  padding: 5px 13px 5px 5px;
-  box-shadow: 0 18px 34px -14px rgb(17 18 20 / 0.7);
-}
-.ph-pin--sel .ph-pin__card img {
-  width: 42px;
-  height: 42px;
-  border-radius: 11px;
-}
-.ph-pin--sel .ph-pin__name {
-  font-size: 14px;
-}
-.ph-pin--sel .ph-pin__sub,
-.ph-pin--sel .ph-pin__sub b {
-  color: rgb(255 255 255 / 0.8);
-}
-.ph-pin--dim {
-  opacity: 0.3;
-}
-.ph-pin-wrap--sel,
-.ph-pin-wrap--ai {
-  z-index: 20;
-}
-/* подборка ИИ — номер на выноске */
-.ph-pin__num {
-  position: absolute;
-  top: -8px;
-  left: -8px;
-  width: 21px;
-  height: 21px;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  background: var(--color-ink);
-  color: #fff;
-  font: 700 11px/1 var(--font-sans);
-  border: 2px solid #fff;
-  z-index: 2;
-}
-.ph-pin__pulse {
-  position: absolute;
-  inset: -5px;
-  border-radius: 18px;
-  border: 1.5px solid var(--color-ink);
-  animation: callout-ring 2.2s var(--ease-out-quint) infinite;
-  pointer-events: none;
-}
-@keyframes callout-ring {
+@keyframes pin-halo {
   0% {
     transform: scale(1);
     opacity: 0.5;
   }
   100% {
-    transform: scale(1.06, 1.3);
+    transform: scale(1.22);
     opacity: 0;
   }
 }
 
-.ph-me {
-  display: flex;
+@layer components {
+  .ai-text-shine {
+    background: linear-gradient(100deg, #121316 32%, #7c96e6 50%, #121316 68%);
+    background-size: 240% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: shimmer 1.7s linear infinite;
+  }
+}
+
+/* ── Карта уровня Авиасейлс «Ары-бері» × Corner ──────────── */
+.mapboxgl-ctrl-logo,
+.mapboxgl-ctrl-attrib {
+  opacity: 0.35;
+  transform: scale(0.76);
+  transform-origin: bottom left;
+}
+.mapboxgl-ctrl-bottom-left,
+.mapboxgl-ctrl-bottom-right {
+  bottom: auto !important;
+  top: calc(var(--sat) + 124px);
+  left: 8px;
+}
+
+/* Метка района (как на скрине Авиасейлс: чистая белая таблетка с цветной окантовкой) */
+.av-district {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 10px 6px 6px;
+  padding: 6px 12px 6px 9px;
   border-radius: 999px;
-  background: #fff;
-  box-shadow: var(--shadow-pin);
-  font: 600 12px/1 var(--font-sans);
+  background: rgb(255 255 255 / 0.95);
+  border: 1.5px solid color-mix(in oklab, var(--c) 55%, #ffffff);
+  font: 600 12.5px/1 var(--font-sans);
+  letter-spacing: -0.012em;
+  color: var(--color-ink);
+  white-space: nowrap;
+  box-shadow:
+    0 2px 8px -2px rgb(18 19 22 / 0.16),
+    0 6px 16px -6px color-mix(in oklab, var(--c) 45%, transparent);
+  cursor: pointer;
+  transition: transform 280ms var(--ease-spring), opacity 220ms ease, background-color 200ms ease;
 }
-.ph-me i {
-  width: 14px;
-  height: 14px;
+.av-district::before {
+  content: "";
+  width: 8px;
+  height: 8px;
   border-radius: 999px;
-  background: var(--color-accent);
-  border: 3px solid #dbe4fb;
-  box-sizing: content-box;
+  background: var(--c);
+  flex: none;
+}
+.av-district:active {
+  transform: scale(0.93);
+}
+.av-district--active {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: #ffffff;
+  transform: scale(1.06);
+}
+
+/* Фото-пин-сквиркл как на скрине Авиасейлс (Кайт) */
+.av-pin-wrap {
+  z-index: 2;
+  transition: z-index 0s;
+}
+.av-pin-wrap--sel {
+  z-index: 30 !important;
+}
+.av-pin-wrap--ai {
+  z-index: 20 !important;
+}
+
+.av-pin {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  transform-origin: 50% 100%;
+  transition:
+    transform 380ms var(--ease-spring),
+    opacity 240ms var(--ease-out-quint);
+}
+.av-pin:active {
+  transform: scale(0.92);
+}
+
+.av-pin__frame {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  padding: 2.5px;
+  border-radius: 15px;
+  background: #ffffff;
+  box-shadow:
+    0 0 0 1px rgb(18 19 22 / 0.08),
+    0 6px 16px -5px rgb(18 19 22 / 0.34);
+  transition:
+    width 380ms var(--ease-spring),
+    height 380ms var(--ease-spring),
+    border-radius 380ms var(--ease-spring),
+    box-shadow 260ms ease,
+    padding 320ms var(--ease-spring);
+}
+.av-pin__frame::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -4.5px;
+  width: 9px;
+  height: 9px;
+  background: #ffffff;
+  border-radius: 0 0 2.5px 0;
+  transform: translateX(-50%) rotate(45deg);
+  box-shadow: 2px 2px 3px -1px rgb(18 19 22 / 0.14);
+  z-index: -1;
+  transition: background-color 240ms ease;
+}
+.av-pin__frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+  transition: border-radius 380ms var(--ease-spring);
+}
+
+/* Компактная плашка скидки на угле фото */
+.av-pin__badge {
+  position: absolute;
+  top: -7px;
+  right: -9px;
+  padding: 2.5px 6px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: #ffffff;
+  font: 600 10.5px/1 var(--font-sans);
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  border: 1.5px solid #ffffff;
+  box-shadow: 0 3px 8px -2px rgb(18 19 22 / 0.4);
+  z-index: 3;
+  transition: transform 320ms var(--ease-spring), background-color 220ms ease;
+}
+.av-pin__badge--live {
+  background: var(--color-live);
+}
+
+/* Название появляется чисто под выбранным (или ИИ) пином */
+.av-pin__label {
+  margin-top: 6px;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.94);
+  color: var(--color-ink);
+  font: 600 11.5px/1.15 var(--font-sans);
+  letter-spacing: -0.012em;
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  box-shadow: 0 2px 8px -2px rgb(18 19 22 / 0.18);
+  opacity: 0;
+  transform: translateY(-4px) scale(0.92);
+  pointer-events: none;
+  transition: opacity 220ms ease, transform 300ms var(--ease-spring);
+}
+
+/* Выбранный пин — крупный сквиркл с яркой синей окантовкой (как Кайт в Авиасейлс!) */
+.av-pin--sel .av-pin__frame {
+  width: 84px;
+  height: 84px;
+  padding: 3px;
+  border-radius: 23px;
+  box-shadow:
+    0 0 0 2.5px #2754d4,
+    0 16px 34px -10px rgb(39 84 212 / 0.48),
+    0 6px 14px -4px rgb(18 19 22 / 0.25);
+}
+.av-pin--sel .av-pin__frame::after {
+  background: #2754d4;
+  bottom: -5.5px;
+  width: 10px;
+  height: 10px;
+}
+.av-pin--sel .av-pin__frame img {
+  border-radius: 19px;
+}
+.av-pin--sel .av-pin__badge {
+  top: -8px;
+  right: -8px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  background: #2754d4;
+}
+.av-pin--sel .av-pin__label {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+/* Приглушение остальных пинов при фокусе на одном */
+.av-pin--dim {
+  opacity: 0.48;
+  transform: scale(0.86);
+}
+
+/* Номер ИИ-подборки (1, 2, 3) */
+.av-pin__num {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: #2754d4;
+  color: #ffffff;
+  font: 700 11.5px/1 var(--font-sans);
+  border: 2px solid #ffffff;
+  box-shadow: 0 4px 10px -2px rgb(39 84 212 / 0.55);
+  z-index: 4;
+}
+.av-pin--ai .av-pin__frame {
+  width: 60px;
+  height: 60px;
+  border-radius: 18px;
+  box-shadow:
+    0 0 0 2px #2754d4,
+    0 10px 24px -8px rgb(39 84 212 / 0.42);
+}
+.av-pin--ai .av-pin__frame img {
+  border-radius: 15px;
+}
+.av-pin--ai .av-pin__label {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+.av-pin--ai.av-pin--sel .av-pin__frame {
+  width: 84px;
+  height: 84px;
+  border-radius: 23px;
+}
+.av-pin__halo {
+  position: absolute;
+  inset: -6px;
+  border-radius: 24px;
+  border: 2px solid #2754d4;
+  animation: pin-halo 2.2s var(--ease-out-quint) infinite;
+  pointer-events: none;
+}
+
+/* Веерный фото-кластер вместо уродливых чёрных точек */
+.av-cluster {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  cursor: pointer;
+  transition: transform 300ms var(--ease-spring);
+}
+.av-cluster:active {
+  transform: scale(0.92);
+}
+.av-cluster__back {
+  position: absolute;
+  top: -2px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 2px solid #ffffff;
+  box-shadow: 0 3px 10px -3px rgb(18 19 22 / 0.28);
+  pointer-events: none;
+}
+.av-cluster__back--l {
+  left: -10px;
+  transform: rotate(-12deg);
+}
+.av-cluster__back--r {
+  right: -10px;
+  transform: rotate(12deg);
+}
+.av-cluster__main {
+  position: relative;
+  z-index: 2;
+  width: 48px;
+  height: 48px;
+  margin: 2px auto 0;
+  padding: 2.5px;
+  border-radius: 15px;
+  background: #ffffff;
+  box-shadow: 0 6px 18px -5px rgb(18 19 22 / 0.36);
+}
+.av-cluster__main img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.av-cluster__count {
+  position: absolute;
+  z-index: 3;
+  bottom: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: #ffffff;
+  font: 600 10.5px/1.1 var(--font-sans);
+  border: 1.5px solid #ffffff;
+  white-space: nowrap;
+  box-shadow: 0 3px 8px -2px rgb(18 19 22 / 0.35);
+}
+
+/* Точка пользователя */
+.av-me {
+  position: relative;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #2754d4;
+  border: 3px solid #ffffff;
+  box-shadow:
+    0 0 0 8px rgb(39 84 212 / 0.16),
+    0 3px 8px rgb(18 19 22 / 0.28);
 }
 
 @media (prefers-reduced-motion: reduce) {

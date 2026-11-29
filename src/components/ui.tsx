@@ -1,49 +1,159 @@
 import { AnimatePresence, motion, useSpring, useTransform } from "motion/react";
-import { Bell, BellRing, Bookmark, Heart } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  Bell,
+  BellRing,
+  Bookmark,
+  Check,
+  Coffee,
+  Copy,
+  Film,
+  Mic2,
+  Send,
+  Sofa,
+  Utensils,
+  Wine,
+  X,
+} from "lucide-react";
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import type { Promo, Venue } from "@/data/types";
+import type { CategoryId, Promo, Venue } from "@/data/types";
 import { sized } from "@/data/images";
+import { friends } from "@/data/meta";
 import { actions, userStore } from "@/lib/store";
 import { track } from "@/lib/analytics";
-import { cx, haptic, promoNow } from "@/lib/utils";
+import { cx, haptic, promoNow, shareLink } from "@/lib/utils";
 import { venueById } from "@/data/venues";
 
-/* ─── Пружины ──────────────────────────────────────────── */
+/* ─── Выверенные пружины (Family / iOS feel) ───────────── */
 export const spring = {
-  snappy: { type: "spring", stiffness: 520, damping: 38 } as const,
-  base: { type: "spring", stiffness: 340, damping: 32 } as const,
-  gentle: { type: "spring", stiffness: 200, damping: 28 } as const,
+  snappy: { type: "spring", stiffness: 540, damping: 38, mass: 0.85 } as const,
+  base: { type: "spring", stiffness: 380, damping: 36, mass: 0.9 } as const,
+  sheet: { type: "spring", stiffness: 340, damping: 35, mass: 0.95 } as const,
+  gentle: { type: "spring", stiffness: 240, damping: 30, mass: 1 } as const,
 };
 
-/* ─── Переход «карточка раскрывается в экран» ───────────── */
-let origin: { rect: DOMRect; radius: number } | null = null;
-export function setOrigin(el: Element | null, radius = 22) {
-  origin = el ? { rect: el.getBoundingClientRect(), radius } : null;
-}
-export function consumeOrigin() {
-  const o = origin;
-  origin = null;
-  return o;
+export const ICON_STROKE = 1.75;
+
+/* ─── Иконки категорий (чистый вектор вместо 3D эмодзи) ── */
+const CAT_ICONS: Record<CategoryId, ComponentType<{ className?: string; strokeWidth?: number }>> = {
+  food: Utensils,
+  bar: Wine,
+  coffee: Coffee,
+  karaoke: Mic2,
+  lounge: Sofa,
+  fun: Film,
+};
+
+export function CategoryIcon({ id, className = "size-4" }: { id: CategoryId; className?: string }) {
+  const Icon = CAT_ICONS[id];
+  return <Icon className={className} strokeWidth={ICON_STROKE} />;
 }
 
+/* ─── Живой знак ИИ-консьержа (без серого «глазка») ────── */
+export function AiMark({
+  size = 20,
+  thinking = false,
+  tone = "light",
+  className,
+}: {
+  size?: number;
+  thinking?: boolean;
+  tone?: "light" | "dark" | "accent";
+  className?: string;
+}) {
+  const color = tone === "dark" ? "#FFFFFF" : tone === "accent" ? "#2754D4" : "#121316";
+  return (
+    <span
+      className={cx("relative inline-grid shrink-0 place-items-center", className)}
+      style={{ width: size, height: size }}
+      aria-hidden
+    >
+      <svg
+        viewBox="0 0 24 24"
+        width={size}
+        height={size}
+        fill="none"
+        style={{
+          animation: thinking
+            ? "ai-spin 1.8s cubic-bezier(0.4, 0, 0.2, 1) infinite"
+            : "ai-breathe 4.4s ease-in-out infinite",
+        }}
+      >
+        <path
+          d="M12 2.5C12.55 7.45 16.55 11.45 21.5 12C16.55 12.55 12.55 16.55 12 21.5C11.45 16.55 7.45 12.55 2.5 12C7.45 11.45 11.45 7.45 12 2.5Z"
+          fill={color}
+        />
+        <circle cx="18.8" cy="5.2" r="1.4" fill={tone === "dark" ? "#93B4FF" : "#2754D4"} />
+      </svg>
+    </span>
+  );
+}
+
+/* ─── Многослойный Progressive Blur ────────────────────── */
+export function ProgressiveBlur({
+  edge = "top",
+  height = 88,
+  tint = "var(--color-canvas)",
+  className,
+}: {
+  edge?: "top" | "bottom";
+  height?: number;
+  tint?: string;
+  className?: string;
+}) {
+  const to = edge === "top" ? "to bottom" : "to top";
+  const layers = [
+    { blur: 1, stop: 100 },
+    { blur: 4, stop: 75 },
+    { blur: 10, stop: 50 },
+    { blur: 18, stop: 28 },
+  ];
+  return (
+    <div
+      aria-hidden
+      className={cx("pointer-events-none absolute inset-x-0", edge === "top" ? "top-0" : "bottom-0", className)}
+      style={{ height }}
+    >
+      {layers.map((l, i) => (
+        <div
+          key={i}
+          className="absolute inset-0"
+          style={{
+            backdropFilter: `blur(${l.blur}px)`,
+            WebkitBackdropFilter: `blur(${l.blur}px)`,
+            maskImage: `linear-gradient(${to}, #000 0%, #000 ${Math.max(0, l.stop - 25)}%, transparent ${l.stop}%)`,
+            WebkitMaskImage: `linear-gradient(${to}, #000 0%, #000 ${Math.max(0, l.stop - 25)}%, transparent ${l.stop}%)`,
+          }}
+        />
+      ))}
+      <div
+        className="absolute inset-0"
+        style={{
+          background: `linear-gradient(${to}, color-mix(in oklab, ${tint} 92%, transparent) 0%, color-mix(in oklab, ${tint} 56%, transparent) 48%, transparent 100%)`,
+        }}
+      />
+    </div>
+  );
+}
+
+/* ─── Навигация на экран акции / заведения ─────────────── */
 export function useOpen() {
   const navigate = useNavigate();
   return {
-    promo: (p: Promo, el?: Element | null) => {
-      setOrigin(el ?? null);
+    promo: (p: Promo) => {
+      haptic(6);
       track("details_click", p.venueId, { promoId: p.id });
       navigate(`/promo/${p.id}`);
     },
-    venue: (v: Venue, el?: Element | null) => {
-      setOrigin(el ?? null);
+    venue: (v: Venue) => {
+      haptic(6);
       navigate(`/venue/${v.id}`);
     },
   };
 }
 
-/* ─── Тосты / «остров» уведомлений ─────────────────────── */
-type Toast = { id: number; title: string; body?: string; image?: string; to?: string; tone?: "dark" | "ai" };
+/* ─── Тосты / верхний компактный остров ────────────────── */
+type Toast = { id: number; title: string; body?: string; image?: string; to?: string };
 let pushToastImpl: (t: Omit<Toast, "id">) => void = () => {};
 export const toast = (t: Omit<Toast, "id">) => pushToastImpl(t);
 
@@ -54,38 +164,37 @@ export function ToastHost() {
     pushToastImpl = (t) => {
       const id = Date.now() + Math.random();
       setItems((s) => [...s.slice(-1), { ...t, id }]);
-      setTimeout(() => setItems((s) => s.filter((x) => x.id !== id)), t.body ? 4200 : 2400);
+      setTimeout(() => setItems((s) => s.filter((x) => x.id !== id)), t.body ? 3800 : 2200);
     };
   }, []);
   const top = items[items.length - 1];
   return (
-    <div className="pointer-events-none absolute inset-x-0 z-[200] flex justify-center" style={{ top: "calc(var(--sat) + 8px)" }}>
+    <div className="pointer-events-none absolute inset-x-0 z-[200] flex justify-center px-4" style={{ top: "calc(var(--sat) + 10px)" }}>
       <AnimatePresence>
         {top && (
           <motion.button
             key={top.id}
             layout
-            initial={{ y: -40, scale: 0.6, opacity: 0, borderRadius: 999 }}
-            animate={{ y: 0, scale: 1, opacity: 1, borderRadius: top.body ? 26 : 999 }}
-            exit={{ y: -30, scale: 0.7, opacity: 0 }}
+            initial={{ y: -32, scale: 0.9, opacity: 0 }}
+            animate={{ y: 0, scale: 1, opacity: 1 }}
+            exit={{ y: -24, scale: 0.92, opacity: 0 }}
             transition={spring.base}
             onClick={() => {
               if (top.to) navigate(top.to);
               setItems([]);
             }}
-            className={cx(
-              "pointer-events-auto flex max-w-[92%] items-center gap-3 px-3 py-2.5 text-left text-white shadow-[0_18px_40px_-14px_rgb(0_0_0/0.55)]",
-              "bg-ink",
-            )}
+            className="pointer-events-auto flex max-w-[360px] items-center gap-3 rounded-[22px] bg-ink px-3.5 py-2.5 text-left text-white shadow-[0_18px_40px_-14px_rgb(18_19_22/0.55)]"
           >
             {top.image ? (
-              <img src={sized(top.image, 96, 96)} className="size-10 shrink-0 rounded-[12px] object-cover" alt="" />
+              <img src={sized(top.image, 96, 96)} className="size-9 shrink-0 rounded-[11px] object-cover" alt="" />
             ) : (
-              <span className="ai-orb size-7 shrink-0" />
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white/12">
+                <AiMark size={16} tone="dark" />
+              </span>
             )}
             <span className="min-w-0 pr-1">
-              <span className="block truncate text-[14px] font-semibold">{top.title}</span>
-              {top.body && <span className="line-clamp-2 block text-[12.5px] text-white/70">{top.body}</span>}
+              <span className="block truncate text-[13.5px] font-semibold tracking-[-0.01em]">{top.title}</span>
+              {top.body && <span className="line-clamp-2 block text-[12px] text-white/68">{top.body}</span>}
             </span>
           </motion.button>
         )}
@@ -98,19 +207,18 @@ export function ToastHost() {
 export function VenueAvatar({ venue, size = 36, ring = false }: { venue: Venue; size?: number; ring?: boolean }) {
   return (
     <span
-      className="relative inline-grid shrink-0 place-items-center rounded-full"
+      className="relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full bg-stone"
       style={{
         width: size,
         height: size,
         padding: ring ? 1.5 : 0,
-        background: ring ? "var(--color-ink)" : undefined,
+        boxShadow: ring ? "0 0 0 1px rgb(18 19 22 / 0.14)" : undefined,
       }}
     >
       <img
         src={sized(venue.photos[0], size * 2, size * 2)}
         alt=""
         className="size-full rounded-full object-cover"
-        style={{ border: ring ? "2px solid #fff" : undefined }}
       />
     </span>
   );
@@ -127,12 +235,17 @@ export function LiveChip({ promo, dark = false }: { promo: Promo; dark?: boolean
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-medium t-num",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] font-medium tracking-[-0.005em] t-num",
         dark ? "frost-dark text-white" : st.live ? "bg-live-soft text-live" : "bg-stone text-ink-2",
       )}
     >
       <span className="relative inline-flex size-1.5">
-        {st.live && <span className="absolute inset-0 rounded-full bg-current" style={{ animation: "live-dot 1.6s ease-out infinite" }} />}
+        {st.live && (
+          <span
+            className="absolute inset-0 rounded-full bg-current"
+            style={{ animation: "live-dot 2s var(--ease-out-quint) infinite" }}
+          />
+        )}
         <span className={cx("relative size-1.5 rounded-full", st.live ? (dark ? "bg-[#4ade80]" : "bg-live") : "bg-ink-3")} />
       </span>
       {st.label}
@@ -140,16 +253,23 @@ export function LiveChip({ promo, dark = false }: { promo: Promo; dark?: boolean
   );
 }
 
-/* ─── Перекат цифр ─────────────────────────────────────── */
+/* ─── Посимвольный одометр с мягкой оптической маской ──── */
 function Digit({ d }: { d: number }) {
-  const s = useSpring(d, { stiffness: 220, damping: 26 });
+  const s = useSpring(d, { stiffness: 260, damping: 28 });
   useEffect(() => s.set(d), [d, s]);
   const y = useTransform(s, (v) => `${-v * 10}%`);
   return (
-    <span className="relative inline-block h-[1em] overflow-hidden align-baseline leading-none" style={{ width: "0.62em" }}>
-      <motion.span className="absolute inset-x-0 top-0 flex flex-col" style={{ y }}>
+    <span
+      className="relative inline-block h-[1.1em] overflow-hidden align-bottom leading-[1.1]"
+      style={{
+        width: "0.58em",
+        maskImage: "linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%)",
+        WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%)",
+      }}
+    >
+      <motion.span className="absolute inset-x-0 top-0 flex flex-col items-center text-center" style={{ y }}>
         {Array.from({ length: 10 }, (_, i) => (
-          <span key={i} className="h-[1em] leading-none">
+          <span key={i} className="h-[1.1em] leading-[1.1]">
             {i}
           </span>
         ))}
@@ -160,57 +280,65 @@ function Digit({ d }: { d: number }) {
 export function RollNumber({ value, className }: { value: number; className?: string }) {
   const str = Math.round(value).toLocaleString("ru-RU").replace(/,/g, " ");
   return (
-    <span className={cx("inline-flex items-baseline t-num", className)} aria-label={str}>
+    <span className={cx("inline-flex items-baseline leading-[1.1] t-num", className)} aria-label={str}>
       {[...str].map((ch, i) =>
-        /\d/.test(ch) ? <Digit key={str.length - i} d={+ch} /> : <span key={`s${i}`}>{ch === " " ? " " : ch}</span>,
+        /\d/.test(ch) ? (
+          <Digit key={str.length - i} d={+ch} />
+        ) : (
+          <span key={`s${i}`} className="inline-block leading-[1.1]">
+            {ch === " " ? "\u2009" : ch}
+          </span>
+        ),
       )}
     </span>
   );
 }
 
-/* ─── Сохранить (с «взрывом» сердца) ───────────────────── */
+/* ─── Сохранить акцию (чистый морф без конфетти-шума) ──── */
 export function SaveButton({ promo, variant = "icon" }: { promo: Promo; variant?: "icon" | "pill" | "glass" }) {
   const saved = userStore.use((s) => s.savedPromos.includes(promo.id));
-  const [burst, setBurst] = useState(0);
   const onClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    haptic(12);
+    haptic(10);
     if (!saved) {
-      setBurst((b) => b + 1);
       track("save", promo.venueId, { promoId: promo.id });
-      toast({ title: "Сохранено", image: promo.photo });
+      toast({ title: "Сохранено в «Моё»", image: promo.photo });
     }
     actions.toggleSave(promo.id);
   };
   const icon = (
-    <span className="relative grid place-items-center">
-      <motion.span key={String(saved)} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={spring.snappy}>
-        <Bookmark className={cx("size-[22px]", saved && "fill-current")} strokeWidth={1.8} />
-      </motion.span>
-      <Burst k={burst} />
-    </span>
+    <motion.span
+      key={String(saved)}
+      initial={{ scale: 0.78 }}
+      animate={{ scale: 1 }}
+      transition={spring.snappy}
+      className="grid place-items-center"
+    >
+      <Bookmark className={cx("size-[19px]", saved && "fill-current")} strokeWidth={ICON_STROKE} />
+    </motion.span>
   );
   if (variant === "pill")
     return (
       <button
+        type="button"
         onClick={onClick}
         className={cx(
-          "press flex h-[52px] flex-1 items-center justify-center gap-2 rounded-[18px] text-[15px] font-semibold",
+          "press flex h-[50px] flex-1 items-center justify-center gap-2 rounded-[16px] text-[14.5px] font-semibold transition-colors duration-200",
           saved ? "bg-ink text-white" : "bg-stone text-ink",
         )}
       >
         {icon}
-        {saved ? "Сохранено" : "Сохранить"}
+        <span>{saved ? "Сохранено" : "Сохранить"}</span>
       </button>
     );
   return (
     <button
+      type="button"
       onClick={onClick}
       aria-label={saved ? "Убрать из сохранённого" : "Сохранить"}
       className={cx(
-        "press grid size-10 place-items-center rounded-full",
-        variant === "glass" ? "frost text-ink" : "",
-        "text-ink",
+        "press grid size-10 place-items-center rounded-full transition-colors",
+        variant === "glass" ? "frost text-ink" : "text-ink hover:bg-stone/70",
       )}
     >
       {icon}
@@ -218,83 +346,45 @@ export function SaveButton({ promo, variant = "icon" }: { promo: Promo; variant?
   );
 }
 
-export function Burst({ k, color = "#2f5be0" }: { k: number; color?: string }) {
-  return (
-    <AnimatePresence>
-      {k > 0 && (
-        <motion.span key={k} className="pointer-events-none absolute inset-0" initial={{ opacity: 1 }} animate={{ opacity: 0 }} transition={{ duration: 0.9 }}>
-          {Array.from({ length: 8 }, (_, i) => {
-            const a = (i / 8) * Math.PI * 2;
-            return (
-              <motion.span
-                key={i}
-                className="absolute left-1/2 top-1/2 size-1.5 rounded-full"
-                style={{ background: i % 2 ? color : "#111214" }}
-                initial={{ x: "-50%", y: "-50%", scale: 1 }}
-                animate={{ x: `calc(-50% + ${Math.cos(a) * 22}px)`, y: `calc(-50% + ${Math.sin(a) * 22}px)`, scale: 0 }}
-                transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-              />
-            );
-          })}
-        </motion.span>
-      )}
-    </AnimatePresence>
-  );
-}
-
-/* Большое сердце по двойному тапу */
-export function DoubleTapHeart({ k }: { k: number }) {
-  return (
-    <AnimatePresence>
-      {k > 0 && (
-        <motion.span
-          key={k}
-          className="pointer-events-none absolute inset-0 z-10 grid place-items-center"
-          initial={{ opacity: 1 }}
-          animate={{ opacity: 0 }}
-          transition={{ delay: 0.55, duration: 0.3 }}
-        >
-          <motion.span initial={{ scale: 0, rotate: -12 }} animate={{ scale: [0, 1.25, 1], rotate: [-12, 6, 0] }} transition={{ duration: 0.5 }}>
-            <Heart className="size-24 fill-white text-white drop-shadow-[0_10px_30px_rgb(0_0_0/0.35)]" />
-          </motion.span>
-        </motion.span>
-      )}
-    </AnimatePresence>
-  );
-}
-
 /* ─── Подписаться на заведение ─────────────────────────── */
 export function SubscribeButton({ venue, compact = false }: { venue: Venue; compact?: boolean }) {
   const on = userStore.use((s) => s.subscriptions.includes(venue.id));
-  const [burst, setBurst] = useState(0);
   const onClick = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    haptic(14);
+    haptic(12);
     actions.toggleSub(venue.id);
     if (!on) {
-      setBurst((b) => b + 1);
       track("subscribe", venue.id);
-      toast({ title: `Вы подписаны на ${venue.name}`, body: "Пришлём уведомление, когда появится новая акция.", image: venue.photos[0] });
+      toast({
+        title: `Подписка на ${venue.name}`,
+        body: "Пришлём уведомление о новых акциях",
+        image: venue.photos[0],
+      });
       await askNotificationPermission();
       scheduleDemoPush(venue.id);
     }
   };
   return (
     <button
+      type="button"
       onClick={onClick}
       className={cx(
-        "press relative flex items-center justify-center gap-2 rounded-full font-semibold transition-colors",
-        compact ? "h-9 px-3.5 text-[13px]" : "h-[52px] flex-1 rounded-[18px] text-[15px]",
-        on ? "bg-stone text-ink" : "bg-ink text-white shadow-[0_12px_26px_-14px_rgb(17_18_20/0.8)]",
+        "press relative flex shrink-0 items-center justify-center gap-1.5 font-semibold transition-colors duration-200",
+        compact ? "h-9 rounded-full px-3.5 text-[12.5px]" : "h-[50px] flex-1 rounded-[16px] text-[14.5px]",
+        on
+          ? "bg-stone text-ink"
+          : "bg-ink text-white shadow-[0_10px_22px_-12px_rgb(18_19_22/0.7)]",
       )}
     >
-      <span className="relative">
-        <motion.span key={String(on)} className="block" initial={{ rotate: on ? -25 : 0 }} animate={{ rotate: [on ? -25 : 0, 18, -10, 0] }} transition={{ duration: 0.6 }}>
-          {on ? <BellRing className="size-[18px]" /> : <Bell className="size-[18px]" />}
-        </motion.span>
-        <Burst k={burst} color="#ffffff" />
-      </span>
-      {on ? "Вы подписаны" : "Подписаться"}
+      <motion.span
+        key={String(on)}
+        initial={{ rotate: on ? -18 : 0, scale: 0.85 }}
+        animate={{ rotate: 0, scale: 1 }}
+        transition={spring.snappy}
+      >
+        {on ? <BellRing className="size-4" strokeWidth={ICON_STROKE} /> : <Bell className="size-4" strokeWidth={ICON_STROKE} />}
+      </motion.span>
+      <span>{on ? "Подписаны" : "Подписаться"}</span>
     </button>
   );
 }
@@ -310,19 +400,14 @@ export async function askNotificationPermission() {
   }
 }
 
-const DEMO_DROPS: Record<string, string> = {
-  default: "Новая акция: −20% на всё меню до конца недели",
-};
-
-/** Демо: через 6 с «приходит» новая акция от заведения, на которое подписались. */
 export function scheduleDemoPush(venueId: string) {
   setTimeout(async () => {
     const v = venueById[venueId];
-    if (!userStore.get().subscriptions.includes(venueId)) return;
-    const body = DEMO_DROPS[venueId] ?? DEMO_DROPS.default;
+    if (!v || !userStore.get().subscriptions.includes(venueId)) return;
+    const body = "Новая акция: −20% на всё меню до конца недели";
     actions.pushNotification({ title: v.name, body, venueId });
     toast({ title: v.name, body, image: v.photos[0], to: `/venue/${v.id}` });
-    haptic(20);
+    haptic(16);
     try {
       if ("Notification" in window && Notification.permission === "granted") {
         const reg = await navigator.serviceWorker?.getRegistration();
@@ -358,19 +443,68 @@ export function useImpression(ref: React.RefObject<Element | null>, venueId: str
   }, [ref, venueId, promoId]);
 }
 
-/* ─── Чипы с 3D-иконками ───────────────────────────────── */
-export function Chip3D({ active, icon, label, onClick }: { active?: boolean; icon?: string; label: string; onClick?: () => void }) {
+/* ─── Чип ленты с круглым живым мини-фото ──────────────── */
+export function PhotoChip({
+  active,
+  photo,
+  label,
+  onClick,
+}: {
+  active?: boolean;
+  photo?: string;
+  label: string;
+  onClick?: () => void;
+}) {
   return (
     <button
+      type="button"
       onClick={onClick}
       className={cx(
-        "press flex h-11 shrink-0 items-center gap-2 rounded-full pl-2 pr-4 text-[15px] font-semibold transition-colors",
-        active ? "bg-ink text-white" : "bg-white text-ink shadow-[var(--shadow-soft)]",
-        !icon && "pl-4",
+        "press flex h-10 shrink-0 snap-start items-center gap-2 rounded-full text-[13.5px] font-medium tracking-[-0.01em] transition-all duration-200",
+        photo ? "pl-1.5 pr-3.5" : "px-4",
+        active
+          ? "bg-ink text-white shadow-[0_6px_16px_-6px_rgb(18_19_22/0.45)]"
+          : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
       )}
     >
-      {icon && <img src={icon} alt="" className="size-7 drop-shadow-[0_3px_4px_rgb(0_0_0/0.18)]" loading="lazy" />}
-      {label}
+      {photo && (
+        <img
+          src={sized(photo, 64, 64)}
+          alt=""
+          className={cx("size-7 rounded-full object-cover", active && "ring-1 ring-white/30")}
+          loading="lazy"
+        />
+      )}
+      <span>{label}</span>
+    </button>
+  );
+}
+
+/* ─── Чип карты: Liquid Glass + чистая векторная иконка ── */
+export function MapChip({
+  active,
+  icon,
+  label,
+  onClick,
+}: {
+  active?: boolean;
+  icon?: ReactNode;
+  label: string;
+  onClick?: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cx(
+        "press flex h-10 shrink-0 snap-start items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-semibold tracking-[-0.01em] transition-all duration-200",
+        active
+          ? "bg-accent text-white shadow-[0_8px_20px_-6px_rgb(39_84_212/0.55)]"
+          : "liquid-glass text-ink",
+      )}
+    >
+      {icon && <span className={cx("grid place-items-center", active ? "text-white" : "text-ink-2")}>{icon}</span>}
+      <span>{label}</span>
     </button>
   );
 }
@@ -388,55 +522,173 @@ export function SectionTitle({ kicker, title, action }: { kicker?: string; title
   );
 }
 
-/* ─── Изображение с плавным появлением ─────────────────── */
-export function Img({ src, w, h, className, alt = "" }: { src: string; w: number; h?: number; className?: string; alt?: string }) {
+/* ─── Изображение без «мыла» blur-md (мгновенный fade) ─── */
+export function Img({
+  src,
+  w,
+  h,
+  className,
+  alt = "",
+  eager = false,
+}: {
+  src: string;
+  w: number;
+  h?: number;
+  className?: string;
+  alt?: string;
+  eager?: boolean;
+}) {
   const [loaded, setLoaded] = useState(false);
   const ref = useRef<HTMLImageElement>(null);
   useEffect(() => {
-    if (ref.current?.complete) setLoaded(true);
-  }, []);
+    if (ref.current?.complete && ref.current.naturalWidth > 0) setLoaded(true);
+  }, [src]);
   return (
     <img
       ref={ref}
       src={sized(src, w, h)}
       alt={alt}
-      loading="lazy"
+      loading={eager ? "eager" : "lazy"}
       decoding="async"
       onLoad={() => setLoaded(true)}
-      className={cx("transition-[opacity,filter,transform] duration-700", loaded ? "opacity-100 blur-0" : "opacity-0 blur-md", className)}
+      className={cx(
+        "bg-stone transition-opacity duration-200",
+        loaded ? "opacity-100" : "opacity-0",
+        className,
+      )}
     />
   );
 }
 
-/* ─── Печать «Выбор Hostess» ───────────────────────────────
-   Металлический штамп: текст по окружности медленно вращается (40 с на оборот),
-   в центре — монограмма антиквой. Одна фирменная деталь на экран. */
-export function Stamp({ size = 76, className }: { size?: number; className?: string }) {
-  const id = useRef(`st${Math.random().toString(36).slice(2, 8)}`).current;
+/* ─── Family-style плавающий трей «Позвать друга на акцию» ── */
+export function InviteTray({ promo, onClose }: { promo: Promo; onClose: () => void }) {
+  const venue = venueById[promo.venueId];
+  const [sent, setSent] = useState<string[]>([]);
+  const link = `${location.origin}/promo/${promo.id}`;
+  const inviteText = `Идём в ${venue.name} на «${promo.title}» (${promo.badge})?`;
+
+  const sendToFriend = (id: string, name: string) => {
+    haptic(10);
+    if (!sent.includes(id)) setSent((s) => [...s, id]);
+    track("share", venue.id, { promoId: promo.id });
+    toast({ title: `Приглашение для ${name}`, body: `${venue.name} · ${promo.badge}`, image: promo.photo });
+  };
+
   return (
-    <span className={cx("inline-block shrink-0", className ?? "relative")} style={{ width: size, height: size }} aria-label="Выбор Hostess">
-      <svg viewBox="0 0 100 100" className="absolute inset-0 size-full drop-shadow-[0_8px_14px_rgb(17_18_20/0.28)]">
-        <defs>
-          <linearGradient id={`${id}m`} x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor="#fbfbfa" />
-            <stop offset="0.35" stopColor="#d9dadc" />
-            <stop offset="0.55" stopColor="#f4f4f2" />
-            <stop offset="1" stopColor="#9fa2a8" />
-          </linearGradient>
-          <path id={`${id}c`} d="M50,50 m-35,0 a35,35 0 1,1 70,0 a35,35 0 1,1 -70,0" />
-        </defs>
-        <circle cx="50" cy="50" r="49" fill={`url(#${id}m)`} />
-        <circle cx="50" cy="50" r="46" fill="none" stroke="rgb(17 18 20 / 0.18)" strokeWidth="0.6" />
-        <circle cx="50" cy="50" r="25" fill="none" stroke="rgb(17 18 20 / 0.22)" strokeWidth="0.6" />
-        <g className="stamp-spin" style={{ transformOrigin: "50px 50px" }}>
-          <text fill="#2a2c31" style={{ font: "600 8.6px var(--font-sans)", letterSpacing: "0.21em" }}>
-            <textPath href={`#${id}c`}>ВЫБОР HOSTESS · АСТАНА · 2026 ·</textPath>
-          </text>
-        </g>
-        <text x="50" y="59.5" textAnchor="middle" fill="#111214" style={{ font: "italic 600 30px var(--font-serif)" }}>
-          H
-        </text>
-      </svg>
-    </span>
+    <motion.div
+      className="absolute inset-0 z-[140] flex items-end justify-center p-3"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.2 }}
+    >
+      <button
+        type="button"
+        aria-label="Закрыть"
+        onClick={onClose}
+        className="absolute inset-0 bg-ink/30 backdrop-blur-[2px]"
+      />
+      <motion.div
+        initial={{ y: 60, opacity: 0, scale: 0.96 }}
+        animate={{ y: 0, opacity: 1, scale: 1 }}
+        exit={{ y: 40, opacity: 0, scale: 0.96 }}
+        transition={spring.sheet}
+        className="relative w-full rounded-[28px] bg-surface p-5 shadow-[0_24px_60px_-20px_rgb(18_19_22/0.45)]"
+        style={{ marginBottom: "var(--sab)" }}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="t-micro">Пойти вместе</p>
+            <h3 className="t-title mt-1">Позвать на акцию</h3>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрыть"
+            className="press grid size-8 place-items-center rounded-full bg-stone text-ink-2"
+          >
+            <X className="size-4" strokeWidth={2} />
+          </button>
+        </div>
+
+        {/* Мини-открытка приглашения */}
+        <div className="mt-4 flex items-center gap-3 rounded-[18px] bg-paper p-2.5">
+          <img src={sized(promo.photo, 120, 120)} alt="" className="size-12 shrink-0 rounded-[12px] object-cover" />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-[14px] font-semibold">{venue.name} · {promo.badge}</div>
+            <div className="truncate text-[12.5px] text-ink-2">{promo.title}</div>
+          </div>
+        </div>
+
+        {/* Быстрый выбор друзей */}
+        <div className="mt-4 flex gap-3 overflow-x-auto pb-1 no-scrollbar">
+          {friends.map((f) => {
+            const done = sent.includes(f.id);
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => sendToFriend(f.id, f.name)}
+                className="press flex w-14 shrink-0 flex-col items-center gap-1.5"
+              >
+                <span className="relative">
+                  <img
+                    src={sized(f.avatar, 96, 96)}
+                    alt=""
+                    className={cx("size-12 rounded-full object-cover transition-opacity", done && "opacity-65")}
+                  />
+                  {done && (
+                    <motion.span
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      className="absolute -bottom-0.5 -right-0.5 grid size-5 place-items-center rounded-full border-2 border-white bg-live text-white"
+                    >
+                      <Check className="size-3" strokeWidth={2.5} />
+                    </motion.span>
+                  )}
+                </span>
+                <span className="w-full truncate text-center text-[11.5px] font-medium text-ink-2">
+                  {done ? "Позвали" : f.name}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="mt-5 flex gap-2">
+          <button
+            type="button"
+            onClick={async () => {
+              haptic(8);
+              track("share", venue.id, { promoId: promo.id });
+              const r = await shareLink(`${venue.name} · ${promo.badge}`, inviteText, link);
+              if (r === "copied") toast({ title: "Ссылка-приглашение скопирована" });
+              onClose();
+            }}
+            className="press flex h-12 flex-1 items-center justify-center gap-2 rounded-[16px] bg-ink text-[14.5px] font-semibold text-white"
+          >
+            <Send className="size-4" strokeWidth={ICON_STROKE} />
+            Отправить в мессенджер
+          </button>
+          <button
+            type="button"
+            aria-label="Скопировать ссылку"
+            onClick={async () => {
+              haptic(8);
+              try {
+                await navigator.clipboard.writeText(`${inviteText} ${link}`);
+              } catch {
+                /* noop */
+              }
+              toast({ title: "Приглашение скопировано" });
+              onClose();
+            }}
+            className="press grid size-12 shrink-0 place-items-center rounded-[16px] bg-stone text-ink"
+          >
+            <Copy className="size-4" strokeWidth={ICON_STROKE} />
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
   );
 }

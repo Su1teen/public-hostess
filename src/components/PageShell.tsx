@@ -1,9 +1,22 @@
-import { motion, useDragControls, useMotionValue, animate } from "motion/react";
+import { animate, motion, useDragControls, useMotionValue } from "motion/react";
 import { ChevronLeft } from "lucide-react";
-import { useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import { consumeOrigin, spring } from "./ui";
+import { ICON_STROKE, spring } from "./ui";
 import { cx } from "@/lib/utils";
+
+/** Глобальный прогресс открытого оверлея (0 = закрыт, 1 = полностью открыт) для Spatial Depth Dimming. */
+type DepthListener = (progress: number) => void;
+const depthListeners = new Set<DepthListener>();
+export function emitOverlayDepth(progress: number) {
+  depthListeners.forEach((fn) => fn(progress));
+}
+export function subscribeOverlayDepth(fn: DepthListener) {
+  depthListeners.add(fn);
+  return () => {
+    depthListeners.delete(fn);
+  };
+}
 
 /** Возврат назад: по истории приложения, иначе — на ленту. */
 export function useBack() {
@@ -16,53 +29,64 @@ export function useBack() {
 }
 
 /**
- * Полноэкранный слой поверх вкладок. Если открыт из карточки — раскрывается
- * из её прямоугольника (clip-path), иначе выезжает справа. Свайп от левого края — назад.
+ * Полноэкранный слой поверх вкладок:
+ * — чистое iOS-появление справа без рваного clip-path;
+ * — свайп от левого края синхронно возвращает задний экран из scale(0.94) → 1.
  */
-export function PageShell({ children, className, scrollRef }: { children: ReactNode; className?: string; scrollRef?: React.Ref<HTMLDivElement> }) {
+export function PageShell({
+  children,
+  className,
+  scrollRef,
+}: {
+  children: ReactNode;
+  className?: string;
+  scrollRef?: React.Ref<HTMLDivElement>;
+}) {
   const back = useBack();
   const frameRef = useRef<HTMLDivElement>(null);
   const controls = useDragControls();
   const x = useMotionValue(0);
 
-  const initial = useMemo(() => {
-    const o = consumeOrigin();
-    const frame = document.getElementById("app-frame")?.getBoundingClientRect();
-    if (o && frame) {
-      const t = Math.max(0, o.rect.top - frame.top);
-      const l = Math.max(0, o.rect.left - frame.left);
-      const r = Math.max(0, frame.right - o.rect.right);
-      const b = Math.max(0, frame.bottom - o.rect.bottom);
-      return { clipPath: `inset(${t}px ${r}px ${b}px ${l}px round ${o.radius}px)`, opacity: 1 };
-    }
-    return { clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1, x: "100%" };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  useEffect(() => {
+    emitOverlayDepth(1);
+    const unsub = x.on("change", (v) => {
+      const w = frameRef.current?.clientWidth || 390;
+      const p = Math.max(0, Math.min(1, 1 - v / w));
+      emitOverlayDepth(p);
+    });
+    return () => {
+      unsub();
+      emitOverlayDepth(0);
+    };
+  }, [x]);
 
   return (
     <motion.div
       ref={frameRef}
-      className={cx("absolute inset-0 z-[80] overflow-hidden bg-canvas", className)}
-      initial={initial}
-      animate={{ clipPath: "inset(0px 0px 0px 0px round 0px)", opacity: 1, x: 0 }}
-      exit={{ x: "40%", opacity: 0, transition: { duration: 0.28, ease: [0.4, 0, 1, 1] } }}
-      transition={spring.gentle}
+      className={cx(
+        "absolute inset-0 z-[80] overflow-hidden bg-canvas shadow-[-12px_0_40px_-16px_rgb(18_19_22/0.28)]",
+        className,
+      )}
+      initial={{ x: "100%" }}
+      animate={{ x: 0 }}
+      exit={{ x: "100%", transition: { duration: 0.28, ease: [0.32, 0.72, 0, 1] } }}
+      transition={spring.base}
       style={{ x }}
       drag="x"
       dragListener={false}
       dragControls={controls}
       dragConstraints={{ left: 0, right: 0 }}
-      dragElastic={{ left: 0, right: 0.9 }}
+      dragElastic={{ left: 0, right: 0.95 }}
       onDragEnd={(_, info) => {
-        if (info.offset.x > 110 || info.velocity.x > 600) back();
+        if (info.offset.x > 96 || info.velocity.x > 520) back();
         else animate(x, 0, spring.base);
       }}
       onPointerDown={(e) => {
         const left = frameRef.current?.getBoundingClientRect().left ?? 0;
-        if (e.clientX - left < 26) controls.start(e);
+        if (e.clientX - left < 28) controls.start(e);
       }}
     >
-      <div ref={scrollRef} className="scroll-y no-scrollbar h-full">
+      <div ref={scrollRef} className="scroll-y no-scrollbar h-full bg-canvas">
         {children}
       </div>
     </motion.div>
@@ -73,11 +97,16 @@ export function BackButton({ glass = true, className }: { glass?: boolean; class
   const back = useBack();
   return (
     <button
+      type="button"
       onClick={back}
       aria-label="Назад"
-      className={cx("press grid size-11 place-items-center rounded-full shadow-[var(--shadow-soft)]", glass ? "frost" : "bg-white", className)}
+      className={cx(
+        "press grid size-10 place-items-center rounded-full text-ink",
+        glass ? "liquid-glass" : "bg-surface shadow-[var(--shadow-soft)]",
+        className,
+      )}
     >
-      <ChevronLeft className="size-6" strokeWidth={2} />
+      <ChevronLeft className="size-5" strokeWidth={ICON_STROKE + 0.25} />
     </button>
   );
 }

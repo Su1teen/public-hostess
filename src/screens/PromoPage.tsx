@@ -1,6 +1,6 @@
-import { motion, useScroll, useTransform } from "motion/react";
-import { ArrowUpRight, CalendarClock, Check, MapPin, Send, Users } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
+import { ArrowUpRight, CalendarClock, Check, MapPin, Send, UserPlus, Users } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { promoById } from "@/data/promos";
 import { venueById } from "@/data/venues";
@@ -10,20 +10,36 @@ import { BackButton, PageShell } from "@/components/PageShell";
 import { EndlessGrid } from "@/components/Endless";
 import { Ticket } from "@/components/Ticket";
 import { openOutbound, sharePromo } from "@/components/PromoCard";
-import { LiveChip, RollNumber, SaveButton, SubscribeButton, VenueAvatar, useOpen } from "@/components/ui";
+import {
+  ICON_STROKE,
+  InviteTray,
+  LiveChip,
+  ProgressiveBlur,
+  RollNumber,
+  SaveButton,
+  SubscribeButton,
+  VenueAvatar,
+  spring,
+  useOpen,
+} from "@/components/ui";
 import { track, useDwell } from "@/lib/analytics";
-import { daysLeft, distanceKm, kmLabel, tenge } from "@/lib/utils";
+import { cx, daysLeft, distanceKm, haptic, kmLabel, savedVerb, tenge } from "@/lib/utils";
 import { staticMap } from "@/lib/map";
+
+const PARTY_SIZES = [1, 2, 4, 6] as const;
 
 export function PromoPage() {
   const { id = "" } = useParams();
   const promo = promoById[id];
   const scrollRef = useRef<HTMLDivElement>(null);
   const { scrollY } = useScroll({ container: scrollRef });
-  const heroScale = useTransform(scrollY, [-200, 0, 400], [1.25, 1, 1.12]);
-  const heroY = useTransform(scrollY, [0, 400], [0, 120]);
-  const headerBg = useTransform(scrollY, [260, 340], [0, 1]);
+  const heroScale = useTransform(scrollY, [-180, 0, 360], [1.18, 1, 1.08]);
+  const heroY = useTransform(scrollY, [0, 360], [0, 100]);
+  const headerBg = useTransform(scrollY, [240, 310], [0, 1]);
   const open = useOpen();
+  const [guests, setGuests] = useState<number>(promo?.moods.includes("date") ? 2 : 1);
+  const [inviteOpen, setInviteOpen] = useState(false);
+
   useDwell(promo?.venueId, promo?.id);
   useEffect(() => {
     if (promo) track("promo_view", promo.venueId, { promoId: promo.id });
@@ -34,207 +50,314 @@ export function PromoPage() {
       <PageShell>
         <div className="p-6 pt-safe">
           <BackButton />
-          <p className="mt-6 t-title">Акция не найдена</p>
+          <p className="t-title mt-6">Акция не найдена</p>
         </div>
       </PageShell>
     );
 
   const v = venueById[promo.venueId];
   const savedBy = friends.filter((f) => f.savedPromoIds.includes(promo.id));
+  const totalPrice = promo.pricePerPerson * guests;
+  const totalSavings = promo.oldPrice ? (promo.oldPrice - promo.pricePerPerson) * guests : 0;
 
   return (
-    <PageShell scrollRef={scrollRef}>
-      {/* шапка поверх */}
-      <div className="pointer-events-none sticky top-0 z-30 h-0">
-        <motion.div style={{ opacity: headerBg }} className="frost absolute inset-x-0 top-0 h-[calc(var(--sat)+64px)] border-b border-line" />
-        <div className="pointer-events-auto absolute inset-x-0 top-0 flex items-center gap-2 px-4 pt-safe">
-          <BackButton />
-          <motion.div style={{ opacity: headerBg }} className="min-w-0 flex-1 truncate text-center text-[15px] font-semibold">
-            {promo.title}
+    <>
+      <PageShell scrollRef={scrollRef}>
+        {/* Шапка поверх фото */}
+        <div className="pointer-events-none sticky top-0 z-30 h-0">
+          <motion.div style={{ opacity: headerBg }} className="absolute inset-x-0 top-0">
+            <ProgressiveBlur edge="top" height={86} tint="#faf9f6" />
           </motion.div>
-          <button onClick={() => sharePromo(promo)} aria-label="Поделиться" className="press frost grid size-11 place-items-center rounded-full shadow-[var(--shadow-soft)]">
-            <Send className="size-5" />
-          </button>
-          <span className="frost rounded-full shadow-[var(--shadow-soft)]">
-            <SaveButton promo={promo} />
-          </span>
-        </div>
-      </div>
-
-      {/* фото с параллаксом */}
-      <div className="relative h-[460px] overflow-hidden grain">
-        <motion.img src={sized(promo.photo, 1000, 1100)} alt="" style={{ scale: heroScale, y: heroY }} className="size-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-white via-white/0 to-black/25" />
-      </div>
-
-      <div className="relative -mt-10 px-4">
-        <motion.div initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.12, type: "spring", stiffness: 260, damping: 28 }}>
-          {/* Крупные цифры как графика: скидка — главный объект экрана */}
-          <BigBadge text={promo.badge} />
-          <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold text-white">{kindLabel[promo.kind]}</span>
-            <LiveChip promo={promo} />
-            <span className="rounded-full bg-stone px-2.5 py-1 text-[12px] font-medium text-ink-2">{daysLeft(promo.validUntil)}</span>
-          </div>
-          <h1 className="t-editorial mt-3 text-balance">{promo.title}</h1>
-          <p className="mt-2 text-[16px] leading-snug text-ink-2">{promo.subtitle}</p>
-
-          <div className="mt-5 flex items-end gap-3">
-            <div className="text-[36px] font-bold leading-none tracking-tight">
-              <RollNumber value={promo.pricePerPerson} /> ₸
-            </div>
-            <div className="pb-1 text-[13px] leading-tight text-ink-3">
-              {promo.oldPrice && <div className="line-through t-num">{tenge(promo.oldPrice)}</div>}
-              на человека
-            </div>
-            {promo.oldPrice && (
-              <div className="ml-auto rounded-[14px] bg-live-soft px-3 py-2 text-right">
-                <div className="text-[11px] text-live">Экономия</div>
-                <div className="text-[16px] font-bold text-live t-num">{tenge(promo.oldPrice - promo.pricePerPerson)}</div>
-              </div>
-            )}
-          </div>
-        </motion.div>
-
-        {/* заведение */}
-        <div
-          role="button"
-          tabIndex={0}
-          onClick={(e) => open.venue(v, e.currentTarget)}
-          onKeyDown={(e) => e.key === "Enter" && open.venue(v, e.currentTarget)}
-          className="press mt-6 flex w-full cursor-pointer items-center gap-3 rounded-[20px] bg-paper p-3 text-left"
-        >
-          <VenueAvatar venue={v} size={48} ring />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[16px] font-semibold">{v.name}</span>
-            <span className="block truncate text-[13px] text-ink-3">
-              {v.cuisine} · ★ {v.rating} · {kmLabel(distanceKm(v.coords))}
-            </span>
-          </span>
-          <span onClick={(e) => e.stopPropagation()}>
-            <SubscribeButton venue={v} compact />
-          </span>
-        </div>
-
-        {/* детали */}
-        <div className="mt-6 space-y-4">
-          <Row icon={<CalendarClock className="size-5" />} title={promo.schedule} sub={`Действует до ${new Date(promo.validUntil).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}`} />
-          <Row icon={<MapPin className="size-5" />} title={v.address} sub={`${districtById[v.districtId].name} · ${kmLabel(distanceKm(v.coords))} от вас`} />
-          {savedBy.length > 0 && (
-            <Row
-              icon={
-                <span className="flex -space-x-2">
-                  {savedBy.slice(0, 2).map((f) => (
-                    <img key={f.id} src={sized(f.avatar, 48, 48)} alt="" className="size-6 rounded-full border-2 border-white object-cover" />
-                  ))}
-                </span>
-              }
-              title={`${savedBy.map((f) => f.name).join(", ")} ${savedBy.length > 1 ? "сохранили" : "сохранил(а)"}`}
-              sub="Позовите с собой"
-            />
-          )}
-          <Row icon={<Users className="size-5" />} title={`${promo.saves.toLocaleString("ru-RU")} человек сохранили`} sub="за последние 30 дней" />
-        </div>
-
-        <div className="mt-6 flex flex-wrap gap-2">
-          {promo.moods.map((m) => (
-            <span key={m} className="flex items-center gap-1.5 rounded-full bg-stone py-1 pl-1 pr-3 text-[13px] font-medium">
-              <img src={moodMeta[m].icon} alt="" className="size-6" />
-              {moodMeta[m].label}
-            </span>
-          ))}
-        </div>
-
-        <h2 className="t-headline mb-3 mt-8">Условия</h2>
-        <ul className="space-y-2.5">
-          {promo.conditions.map((c) => (
-            <li key={c} className="flex gap-2.5 text-[15px] text-ink-2">
-              <Check className="mt-0.5 size-[18px] shrink-0 text-live" />
-              {c}
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      <h2 className="t-headline mb-3 mt-8 px-4">Ваш купон</h2>
-      <Ticket promo={promo} venue={v} />
-
-      <div className="mt-8 px-4">
-        <div className="rounded-[22px] bg-paper p-5">
-          <div className="t-micro mb-2">Почему нам нравится</div>
-          <p className="t-editorial-sm text-balance">«{v.why}»</p>
-          <div className="mt-2 text-[13px] text-ink-3">— Редакция Hostess</div>
-        </div>
-      </div>
-
-      <div className="mt-6 px-4">
-        <a
-          href={`https://2gis.kz/astana/geo/${v.coords.lng},${v.coords.lat}`}
-          target="_blank"
-          rel="noreferrer"
-          className="press block overflow-hidden rounded-[22px] bg-stone"
-        >
-          <img src={staticMap(v.coords, v.accent)} alt="Карта" className="h-[160px] w-full object-cover" loading="lazy" />
-        </a>
-      </div>
-
-      <div className="mt-10">
-        <div className="px-4 pb-4">
-          <div className="t-micro mb-1">Ещё для вас</div>
-          <h2 className="t-title">Похожие акции</h2>
-        </div>
-        <EndlessGrid seedPromo={promo} scrollRoot={scrollRef} />
-      </div>
-
-      <div className="h-[110px]" />
-
-      {/* нижняя панель действий */}
-      <div className="pointer-events-none sticky bottom-0 z-30">
-        <div className="pointer-events-auto absolute inset-x-0 bottom-0 bg-gradient-to-t from-white via-white/95 to-white/0 px-4 pt-6" style={{ paddingBottom: "calc(var(--sab) + 12px)" }}>
-          <div className="flex gap-2.5">
-            <SaveButton promo={promo} variant="pill" />
-            <button
-              onClick={() => openOutbound(promo)}
-              className="press flex h-[52px] min-w-0 flex-[2] items-center justify-center gap-1.5 whitespace-nowrap rounded-[18px] bg-ink px-3 text-[14.5px] font-semibold text-white shadow-[0_14px_30px_-14px_rgb(17_18_20/0.8)]"
+          <div className="pointer-events-auto absolute inset-x-0 top-0 flex items-center gap-2 px-4 pt-safe">
+            <BackButton />
+            <motion.div
+              style={{ opacity: headerBg }}
+              className="min-w-0 flex-1 truncate text-center text-[15px] font-semibold tracking-[-0.015em]"
             >
-              {promo.cta.label}
-              <ArrowUpRight className="size-5" />
+              {promo.title}
+            </motion.div>
+            <button
+              type="button"
+              onClick={() => {
+                haptic(6);
+                setInviteOpen(true);
+              }}
+              aria-label="Позвать друга"
+              className="press liquid-glass grid size-10 place-items-center rounded-full text-ink"
+            >
+              <UserPlus className="size-[18px]" strokeWidth={ICON_STROKE} />
+            </button>
+            <button
+              type="button"
+              onClick={() => sharePromo(promo)}
+              aria-label="Поделиться"
+              className="press liquid-glass grid size-10 place-items-center rounded-full text-ink"
+            >
+              <Send className="size-[18px]" strokeWidth={ICON_STROKE} />
             </button>
           </div>
         </div>
-      </div>
-    </PageShell>
+
+        {/* Hero-фото с мягким переходом в тёплый алебастр */}
+        <div className="relative h-[400px] overflow-hidden bg-stone">
+          <motion.img
+            src={sized(promo.photo, 960, 1000)}
+            alt=""
+            style={{ scale: heroScale, y: heroY }}
+            className="size-full object-cover"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#faf9f6] via-transparent to-black/25" />
+        </div>
+
+        <div className="relative -mt-12 px-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-ink px-3 py-1 text-[13px] font-semibold text-white t-num">
+              {promo.badge}
+            </span>
+            {kindLabel[promo.kind] !== promo.badge && (
+              <span className="rounded-full bg-surface px-2.5 py-1 text-[12px] font-medium text-ink shadow-[var(--shadow-hairline)]">
+                {kindLabel[promo.kind]}
+              </span>
+            )}
+            <LiveChip promo={promo} />
+            <span className="rounded-full bg-paper px-2.5 py-1 text-[12px] font-medium text-ink-2">
+              {daysLeft(promo.validUntil)}
+            </span>
+          </div>
+
+          <h1 className="t-hero mt-3.5 text-balance">{promo.title}</h1>
+          <p className="mt-2 text-[15.5px] leading-snug text-ink-2">{promo.subtitle}</p>
+
+          {/* Калькулятор выгоды на компанию с посимвольным одометром */}
+          <div className="mt-5 rounded-[22px] bg-surface p-4 shadow-[var(--shadow-soft)]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="t-micro shrink-0">Гостей</span>
+              <div className="flex shrink-0 rounded-full bg-paper p-0.5">
+                {PARTY_SIZES.map((n) => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => {
+                      haptic(6);
+                      setGuests(n);
+                    }}
+                    className={cx(
+                      "relative whitespace-nowrap rounded-full px-3 py-1 text-[12px] font-semibold transition-colors t-num",
+                      guests === n ? "text-white" : "text-ink-2",
+                    )}
+                  >
+                    {guests === n && (
+                      <motion.span
+                        layoutId="party-pill"
+                        transition={spring.base}
+                        className="absolute inset-0 rounded-full bg-ink"
+                      />
+                    )}
+                    <span className="relative">{n} чел.</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-3.5 flex items-end justify-between gap-3">
+              <div>
+                <div className="text-[32px] font-semibold leading-none tracking-[-0.035em]">
+                  <RollNumber value={totalPrice} /> ₸
+                </div>
+                <div className="mt-1.5 text-[12.5px] text-ink-3 t-num">
+                  {promo.oldPrice ? (
+                    <>
+                      <span className="line-through">{tenge(promo.oldPrice * guests)}</span> · на {guests}{" "}
+                      {guests === 1 ? "гостя" : "гостей"}
+                    </>
+                  ) : (
+                    `ориентировочно на ${guests} ${guests === 1 ? "гостя" : "гостей"}`
+                  )}
+                </div>
+              </div>
+              {totalSavings > 0 && (
+                <div className="rounded-[14px] bg-live-soft px-3 py-2 text-right">
+                  <div className="text-[11px] font-medium text-live">Экономия</div>
+                  <div className="text-[16px] font-semibold text-live">
+                    <RollNumber value={totalSavings} /> ₸
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Карточка заведения (без обрезания рейтинга!) */}
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => open.venue(v)}
+            onKeyDown={(e) => e.key === "Enter" && open.venue(v)}
+            className="press mt-3.5 flex w-full cursor-pointer items-center gap-3 rounded-[22px] bg-surface p-3 text-left shadow-[var(--shadow-soft)]"
+          >
+            <VenueAvatar venue={v} size={46} ring />
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[15.5px] font-semibold tracking-[-0.015em]">{v.name}</div>
+              <div className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-ink-2">
+                <span className="shrink-0 font-semibold text-ink t-num">★ {v.rating}</span>
+                <span className="text-ink-3">·</span>
+                <span className="truncate">{v.cuisine}</span>
+              </div>
+            </div>
+            <div onClick={(e) => e.stopPropagation()}>
+              <SubscribeButton venue={v} compact />
+            </div>
+          </div>
+
+          {/* Детали */}
+          <div className="mt-5 space-y-3.5 rounded-[22px] bg-surface p-4 shadow-[var(--shadow-hairline)]">
+            <Row
+              icon={<CalendarClock className="size-[18px]" strokeWidth={ICON_STROKE} />}
+              title={promo.schedule}
+              sub={`Действует до ${new Date(promo.validUntil).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}`}
+            />
+            <Row
+              icon={<MapPin className="size-[18px]" strokeWidth={ICON_STROKE} />}
+              title={v.address}
+              sub={`${districtById[v.districtId].name} · ${kmLabel(distanceKm(v.coords))} от вас`}
+            />
+            {savedBy.length > 0 && (
+              <Row
+                icon={
+                  <span className="flex -space-x-2">
+                    {savedBy.slice(0, 2).map((f) => (
+                      <img
+                        key={f.id}
+                        src={sized(f.avatar, 48, 48)}
+                        alt=""
+                        className="size-6 rounded-full border-2 border-white object-cover"
+                      />
+                    ))}
+                  </span>
+                }
+                title={`${savedBy.map((f) => f.name).join(", ")} ${savedVerb(savedBy[0].gender, savedBy.length)}`}
+                sub="Нажмите, чтобы позвать с собой"
+                onClick={() => setInviteOpen(true)}
+              />
+            )}
+            <Row
+              icon={<Users className="size-[18px]" strokeWidth={ICON_STROKE} />}
+              title={`${promo.saves.toLocaleString("ru-RU")} сохранений`}
+              sub="за последние 30 дней"
+            />
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-1.5">
+            {promo.moods.map((m) => (
+              <span
+                key={m}
+                className="inline-flex items-center gap-1.5 rounded-full bg-surface py-1 pl-1.5 pr-3 text-[12.5px] font-medium text-ink shadow-[var(--shadow-hairline)]"
+              >
+                <img src={sized(moodMeta[m].photo, 48, 48)} alt="" className="size-5 rounded-full object-cover" />
+                {moodMeta[m].label}
+              </span>
+            ))}
+          </div>
+
+          <h2 className="t-headline mb-3 mt-7">Условия акции</h2>
+          <ul className="space-y-2.5 rounded-[22px] bg-surface p-4 shadow-[var(--shadow-hairline)]">
+            {promo.conditions.map((c) => (
+              <li key={c} className="flex gap-2.5 text-[14.5px] leading-snug text-ink-2">
+                <Check className="mt-0.5 size-4 shrink-0 text-live" strokeWidth={2.2} />
+                {c}
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <h2 className="t-headline mb-3 mt-7 px-4">Ваш купон</h2>
+        <Ticket promo={promo} venue={v} />
+
+        <div className="mt-6 px-4">
+          <div className="rounded-[22px] bg-paper p-4">
+            <div className="t-micro mb-1.5">Почему нам нравится</div>
+            <p className="text-[15.5px] font-medium leading-snug tracking-[-0.012em] text-ink">«{v.why}»</p>
+            <div className="mt-2 text-[12px] text-ink-3">— Редакция Hostess</div>
+          </div>
+        </div>
+
+        <div className="mt-5 px-4">
+          <a
+            href={`https://2gis.kz/astana/geo/${v.coords.lng},${v.coords.lat}`}
+            target="_blank"
+            rel="noreferrer"
+            className="press block overflow-hidden rounded-[22px] bg-stone shadow-[var(--shadow-hairline)]"
+          >
+            <img
+              src={staticMap(v.coords, "#2754d4")}
+              alt="Карта проезда"
+              className="h-[156px] w-full object-cover"
+              loading="lazy"
+            />
+          </a>
+        </div>
+
+        <div className="mt-9">
+          <div className="px-4 pb-3">
+            <div className="t-micro mb-1">Бесконечная подборка</div>
+            <h2 className="t-title">Ещё для вас</h2>
+          </div>
+          <EndlessGrid seedPromo={promo} scrollRoot={scrollRef} />
+        </div>
+
+        <div className="h-[104px]" />
+
+        {/* Нижняя закреплённая панель действий */}
+        <div className="pointer-events-none sticky bottom-0 z-30">
+          <div
+            className="pointer-events-auto relative px-4 pt-6"
+            style={{ paddingBottom: "calc(var(--sab) + 12px)" }}
+          >
+            <ProgressiveBlur edge="bottom" height={96} tint="#faf9f6" />
+            <div className="relative flex gap-2.5">
+              <SaveButton promo={promo} variant="pill" />
+              <button
+                type="button"
+                onClick={() => openOutbound(promo)}
+                className="press flex h-[50px] min-w-0 flex-[1.9] items-center justify-center gap-1.5 whitespace-nowrap rounded-[16px] bg-ink px-4 text-[14.5px] font-semibold text-white shadow-[0_14px_30px_-14px_rgb(18_19_22/0.75)]"
+              >
+                <span className="truncate">{promo.cta.label}</span>
+                <ArrowUpRight className="size-4 shrink-0" strokeWidth={2} />
+              </button>
+            </div>
+          </div>
+        </div>
+      </PageShell>
+
+      <AnimatePresence>
+        {inviteOpen && <InviteTray promo={promo} onClose={() => setInviteOpen(false)} />}
+      </AnimatePresence>
+    </>
   );
 }
 
-function Row({ icon, title, sub }: { icon: React.ReactNode; title: string; sub?: string }) {
+function Row({
+  icon,
+  title,
+  sub,
+  onClick,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  sub?: string;
+  onClick?: () => void;
+}) {
+  const Comp = onClick ? "button" : "div";
   return (
-    <div className="flex items-center gap-3">
-      <span className="grid size-10 shrink-0 place-items-center rounded-[14px] bg-stone text-ink-2">{icon}</span>
-      <span className="min-w-0">
-        <span className="block text-[15px] font-medium">{title}</span>
-        {sub && <span className="block text-[13px] text-ink-3">{sub}</span>}
+    <Comp
+      type={onClick ? "button" : undefined}
+      onClick={onClick}
+      className={cx("flex w-full items-center gap-3 text-left", onClick && "press")}
+    >
+      <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-paper text-ink-2">{icon}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-[14.5px] font-medium tracking-[-0.01em] text-ink">{title}</span>
+        {sub && <span className="block text-[12.5px] text-ink-3">{sub}</span>}
       </span>
-    </div>
-  );
-}
-
-/** Скидка крупным кеглем: символы выезжают по одному, как на табло. */
-function BigBadge({ text }: { text: string }) {
-  const size = text.length <= 5 ? 92 : text.length <= 8 ? 64 : 46;
-  return (
-    <div className="t-hero-num flex overflow-hidden pb-1 text-ink" style={{ fontSize: size }} aria-label={text}>
-      {[...text].map((ch, i) => (
-        <motion.span
-          key={i}
-          initial={{ y: "105%" }}
-          animate={{ y: 0 }}
-          transition={{ type: "spring", stiffness: 300, damping: 26, delay: 0.25 + i * 0.05 }}
-          className="inline-block whitespace-pre"
-        >
-          {ch}
-        </motion.span>
-      ))}
-    </div>
+    </Comp>
   );
 }

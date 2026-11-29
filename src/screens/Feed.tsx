@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { Bell } from "lucide-react";
+import { Bell, ChevronRight } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { promos } from "@/data/promos";
@@ -9,9 +9,18 @@ import { sized } from "@/data/images";
 import type { Promo } from "@/data/types";
 import { PromoCard } from "@/components/PromoCard";
 import { StoriesRow } from "@/components/Stories";
-import { Chip3D, Img, LiveChip, Stamp, SubscribeButton, useOpen } from "@/components/ui";
+import {
+  AiMark,
+  ICON_STROKE,
+  Img,
+  LiveChip,
+  PhotoChip,
+  ProgressiveBlur,
+  SubscribeButton,
+  useOpen,
+} from "@/components/ui";
 import { userStore } from "@/lib/store";
-import { cx, promoNow, seededShuffle, tenge } from "@/lib/utils";
+import { cx, plural, promoNow, seededShuffle, tenge } from "@/lib/utils";
 
 type FeedItem =
   | { t: "promo"; promo: Promo; key: string }
@@ -21,7 +30,13 @@ type FeedItem =
   | { t: "spotlight"; venueId: string; key: string };
 
 function buildPage(page: number, mood: string | null): FeedItem[] {
-  const pool = mood ? promos.filter((p) => p.moods.includes(mood as Promo["moods"][number]) || venueById[p.venueId].moods.includes(mood as Promo["moods"][number])) : promos;
+  const pool = mood
+    ? promos.filter(
+        (p) =>
+          p.moods.includes(mood as Promo["moods"][number]) ||
+          venueById[p.venueId].moods.includes(mood as Promo["moods"][number]),
+      )
+    : promos;
   const list = seededShuffle(pool, page * 7 + 3 + (mood?.length ?? 0));
   const items: FeedItem[] = [];
   list.forEach((promo, i) => {
@@ -50,7 +65,10 @@ export function Feed() {
   useEffect(() => {
     const el = sentinel.current;
     if (!el) return;
-    const io = new IntersectionObserver((e) => e[0].isIntersecting && setPages((p) => p + 1), { root: scroller.current, rootMargin: "1200px" });
+    const io = new IntersectionObserver((e) => e[0].isIntersecting && setPages((p) => p + 1), {
+      root: scroller.current,
+      rootMargin: "1200px",
+    });
     io.observe(el);
     return () => io.disconnect();
   }, []);
@@ -59,23 +77,45 @@ export function Feed() {
   const greet = hour < 5 ? "Доброй ночи" : hour < 12 ? "Доброе утро" : hour < 18 ? "Добрый день" : "Добрый вечер";
 
   return (
-    <div ref={scroller} className="scroll-y no-scrollbar h-full pb-nav">
+    <div ref={scroller} className="scroll-y no-scrollbar h-full bg-canvas pb-nav">
+      {/* Шапка с многослойным ProgressiveBlur — контент мягко тает без наложений */}
       <header className="sticky top-0 z-20">
-        <div className="progressive-top absolute inset-0 -bottom-6 bg-white/92" />
-        <div className="relative flex items-center gap-3 px-4 pb-2 pt-safe">
-          <img src={sized(ME.avatar, 80, 80)} className="size-9 rounded-full object-cover" alt="" onClick={() => navigate("/profile")} />
+        <ProgressiveBlur edge="top" height={86} tint="#faf9f6" />
+        <div className="relative flex items-center gap-3 px-4 pb-2.5 pt-safe">
+          <button type="button" onClick={() => navigate("/profile")} className="press shrink-0">
+            <img
+              src={sized(ME.avatar, 80, 80)}
+              className="size-9 rounded-full object-cover ring-1 ring-ink/10"
+              alt="Профиль"
+            />
+          </button>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[12.5px] text-ink-3">{greet}</div>
-            <div className="t-editorial-md truncate !text-[30px] !leading-[0.95]">Hostess</div>
+            <div className="truncate text-[11.5px] font-medium text-ink-3">{greet} · Астана</div>
+            <div className="truncate text-[21px] font-semibold leading-tight tracking-[-0.03em] text-ink">
+              Hostess
+            </div>
           </div>
-          <button onClick={() => navigate("/map?ai=1")} className="press flex h-10 items-center gap-2 rounded-full bg-white pl-1.5 pr-3.5 text-[13.5px] font-semibold shadow-[var(--shadow-soft)]">
-            <span className="ai-orb size-7" />
+          <button
+            type="button"
+            onClick={() => navigate("/map?ai=1")}
+            className="press liquid-glass flex h-9 items-center gap-1.5 rounded-full pl-2.5 pr-3.5 text-[13px] font-semibold text-ink"
+          >
+            <AiMark size={15} tone="accent" />
             <span>Спросить</span>
           </button>
-          <button onClick={() => navigate("/notifications")} aria-label="Уведомления" className="press relative grid size-10 place-items-center rounded-full bg-white shadow-[var(--shadow-soft)]">
-            <Bell className="size-5" />
+          <button
+            type="button"
+            onClick={() => navigate("/notifications")}
+            aria-label="Уведомления"
+            className="press liquid-glass relative grid size-9 place-items-center rounded-full text-ink"
+          >
+            <Bell className="size-[18px]" strokeWidth={ICON_STROKE} />
             {unread > 0 && (
-              <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-hot px-1 text-[10.5px] font-bold text-white">
+              <motion.span
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white t-num"
+              >
                 {unread}
               </motion.span>
             )}
@@ -85,15 +125,33 @@ export function Feed() {
 
       <StoriesRow />
 
-      <div className="rail gap-2 pb-5 pt-3">
-        <Chip3D label="Всё" active={!mood} onClick={() => { setMood(null); setPages(1); scroller.current?.scrollTo({ top: 0, behavior: "smooth" }); }} />
+      {/* Чипы настроений с круглыми живыми мини-фотографиями */}
+      <div className="rail gap-2 pb-4 pt-3">
+        <PhotoChip
+          label="Всё"
+          active={!mood}
+          onClick={() => {
+            setMood(null);
+            setPages(1);
+            scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        />
         {FEED_MOODS.map((m) => (
-          <Chip3D key={m} label={moodMeta[m].label} icon={moodMeta[m].icon} active={mood === m} onClick={() => { setMood(m); setPages(1); }} />
+          <PhotoChip
+            key={m}
+            label={moodMeta[m].label}
+            photo={moodMeta[m].photo}
+            active={mood === m}
+            onClick={() => {
+              setMood(m);
+              setPages(1);
+            }}
+          />
         ))}
       </div>
 
-      {items.map((it, i) => {
-        if (it.t === "promo") return <PromoCard key={it.key} promo={it.promo} index={i} />;
+      {items.map((it) => {
+        if (it.t === "promo") return <PromoCard key={it.key} promo={it.promo} />;
         if (it.t === "collection") return <CollectionCard key={it.key} id={it.id} />;
         if (it.t === "ending") return <EndingRail key={it.key} />;
         if (it.t === "friends") return <FriendsCard key={it.key} />;
@@ -101,43 +159,52 @@ export function Feed() {
       })}
 
       <div ref={sentinel} className="px-4 pb-6">
-        <div className="skeleton h-[420px] rounded-[var(--radius-card)]" />
+        <div className="skeleton h-[380px] rounded-[26px]" />
       </div>
     </div>
   );
 }
 
-/* Подборка: горизонтальная лента внутри ленты */
+/* Подборка: горизонтальная карусель внутри ленты */
 function CollectionCard({ id }: { id: string }) {
   const c = collections.find((x) => x.id === id)!;
   const open = useOpen();
   const list = promos
     .filter((p) => c.moods.some((m) => p.moods.includes(m)) && (!c.maxPrice || p.pricePerPerson <= c.maxPrice))
     .slice(0, 8);
+
   return (
-    <section className="mb-8 bg-paper py-5">
-      <div className="flex items-center gap-3 px-4 pb-4">
-        <img src={c.icon} alt="" className="size-12 drop-shadow-[0_6px_8px_rgb(0_0_0/0.18)]" />
-        <div>
-          <div className="t-micro">Подборка</div>
-          <h3 className="t-editorial-md">{c.title}</h3>
-          <div className="t-caption">{c.subtitle}</div>
-        </div>
+    <section className="mb-7 bg-paper py-5">
+      <div className="px-4 pb-4">
+        <div className="t-micro">{c.kicker}</div>
+        <h3 className="t-title mt-1">{c.title}</h3>
+        <div className="t-caption mt-0.5">{c.subtitle}</div>
       </div>
       <div className="rail gap-3">
         {list.map((p) => {
           const v = venueById[p.venueId];
           return (
-            <button key={p.id} onClick={(e) => open.promo(p, e.currentTarget.firstElementChild)} className="press w-[220px] shrink-0 snap-start text-left">
-              <div className="relative overflow-hidden rounded-[18px]">
-                <Img src={p.photo} w={440} h={560} className="aspect-[4/5] w-full object-cover" />
-                <span className="absolute left-2 top-2 rounded-full bg-white px-2.5 py-1 text-[13px] font-bold leading-none text-ink">{p.badge}</span>
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-3 pt-10 text-white">
-                  <div className="text-[13px] text-white/75">{v.name}</div>
-                  <div className="line-clamp-2 text-[15px] font-semibold leading-snug">{p.title}</div>
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => open.promo(p)}
+              className="press w-[212px] shrink-0 snap-start text-left"
+            >
+              <div className="relative overflow-hidden rounded-[20px] bg-stone shadow-[var(--shadow-hairline)]">
+                <Img src={p.photo} w={424} h={520} className="aspect-[4/4.8] w-full object-cover" />
+                <span className="absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[12.5px] font-semibold leading-none text-ink shadow-sm t-num">
+                  {p.badge}
+                </span>
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent p-3 pt-10 text-white">
+                  <div className="text-[12px] text-white/75">{v.name}</div>
+                  <div className="line-clamp-2 text-[14.5px] font-semibold leading-snug tracking-[-0.012em]">
+                    {p.title}
+                  </div>
                 </div>
               </div>
-              <div className="mt-2 text-[13px] font-semibold t-num">от {tenge(p.pricePerPerson)} <span className="font-normal text-ink-3">/ чел.</span></div>
+              <div className="mt-2 text-[13px] font-semibold t-num">
+                от {tenge(p.pricePerPerson)} <span className="font-normal text-ink-3">/ чел.</span>
+              </div>
             </button>
           );
         })}
@@ -146,35 +213,43 @@ function CollectionCard({ id }: { id: string }) {
   );
 }
 
-/* Сгорает сегодня */
+/* Действует прямо сейчас */
 function EndingRail() {
   const open = useOpen();
   const list = promos.filter((p) => promoNow(p).live && p.hours).slice(0, 8);
   const fallback = list.length ? list : promos.filter((p) => p.hot).slice(0, 6);
+
   return (
-    <section className="mb-8">
-      <div className="flex items-end justify-between px-4 pb-3">
-        <div>
-          <div className="t-micro mb-1 flex items-center gap-1.5 !text-live">
-            <span className="relative inline-flex size-1.5">
-              <span className="absolute inset-0 rounded-full bg-live" style={{ animation: "live-dot 1.6s ease-out infinite" }} />
-              <span className="relative size-1.5 rounded-full bg-live" />
-            </span>
-            Сейчас
-          </div>
-          <h3 className="t-title">{list.length ? "Действует прямо сейчас" : "Самое горячее"}</h3>
+    <section className="mb-7">
+      <div className="px-4 pb-3">
+        <div className="t-micro mb-1 flex items-center gap-1.5 !text-live">
+          <span className="relative inline-flex size-1.5">
+            <span className="absolute inset-0 rounded-full bg-live" style={{ animation: "live-dot 2s ease-out infinite" }} />
+            <span className="relative size-1.5 rounded-full bg-live" />
+          </span>
+          Сейчас
         </div>
+        <h3 className="t-title">{list.length ? "Действует прямо сейчас" : "Самое популярное"}</h3>
       </div>
       <div className="rail gap-3">
         {fallback.map((p) => {
           const v = venueById[p.venueId];
           return (
-            <button key={p.id} onClick={(e) => open.promo(p, e.currentTarget)} className="press flex w-[280px] shrink-0 snap-start items-center gap-3 rounded-[20px] bg-white p-2.5 text-left shadow-[var(--shadow-soft)]">
-              <Img src={p.photo} w={160} h={160} className="size-[72px] shrink-0 rounded-[14px] object-cover" />
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => open.promo(p)}
+              className="press flex w-[274px] shrink-0 snap-start items-center gap-3 rounded-[20px] bg-surface p-2.5 text-left shadow-[var(--shadow-soft)]"
+            >
+              <Img src={p.photo} w={160} h={160} className="size-[68px] shrink-0 rounded-[14px] object-cover" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[13px] text-ink-3">{v.name}</span>
-                <span className="line-clamp-2 block text-[14.5px] font-semibold leading-snug">{p.title}</span>
-                <span className="mt-1 block"><LiveChip promo={p} /></span>
+                <span className="block truncate text-[12px] text-ink-3">{v.name}</span>
+                <span className="line-clamp-2 block text-[14px] font-semibold leading-snug tracking-[-0.01em]">
+                  {p.title}
+                </span>
+                <span className="mt-1 block">
+                  <LiveChip promo={p} />
+                </span>
               </span>
             </button>
           );
@@ -184,39 +259,59 @@ function EndingRail() {
   );
 }
 
-/* Друзья: что сохраняют */
+/* Друзья сохраняют (благородный тёмный островок на светлой ленте) */
 function FriendsCard() {
   const navigate = useNavigate();
   const open = useOpen();
-  const f = friends;
-  const top = promos.filter((p) => f.some((x) => x.savedPromoIds.includes(p.id))).slice(0, 3);
+  const top = promos.filter((p) => friends.some((x) => x.savedPromoIds.includes(p.id))).slice(0, 3);
+
   return (
-    <section className="mx-4 mb-8 overflow-hidden rounded-[var(--radius-card)] bg-ink p-4 text-white">
+    <section className="mx-4 mb-7 overflow-hidden rounded-[26px] bg-ink p-4 text-white shadow-[0_20px_42px_-20px_rgb(18_19_22/0.55)]">
       <div className="flex items-center gap-3">
-        <div className="flex -space-x-2.5">
-          {f.slice(0, 4).map((x) => (
-            <img key={x.id} src={sized(x.avatar, 64, 64)} className="size-8 rounded-full border-2 border-ink object-cover" alt="" />
+        <div className="flex -space-x-2">
+          {friends.slice(0, 4).map((x) => (
+            <img
+              key={x.id}
+              src={sized(x.avatar, 64, 64)}
+              className="size-8 rounded-full border-2 border-ink object-cover"
+              alt=""
+            />
           ))}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="text-[15px] font-semibold">Друзья сохраняют</div>
-          <div className="text-[12.5px] text-white/60">{f.length} друзей уже в Hostess</div>
+          <div className="text-[14.5px] font-semibold tracking-[-0.01em]">Друзья сохраняют</div>
+          <div className="text-[12px] text-white/60">
+            {plural(friends.length, ["друг", "друга", "друзей"])} уже в Hostess
+          </div>
         </div>
-        <button onClick={() => navigate("/profile")} className="press h-9 rounded-full bg-white px-3.5 text-[13px] font-semibold text-ink">
+        <button
+          type="button"
+          onClick={() => navigate("/profile")}
+          className="press h-8 rounded-full bg-white px-3.5 text-[12.5px] font-semibold text-ink"
+        >
           Позвать
         </button>
       </div>
-      <div className="mt-4 space-y-2">
+      <div className="mt-3.5 space-y-2">
         {top.map((p) => {
-          const who = f.filter((x) => x.savedPromoIds.includes(p.id));
+          const who = friends.filter((x) => x.savedPromoIds.includes(p.id));
           return (
-            <button key={p.id} onClick={(e) => open.promo(p, e.currentTarget)} className="press flex w-full items-center gap-3 rounded-[16px] bg-white/8 p-2 text-left">
-              <Img src={p.photo} w={120} h={120} className="size-12 rounded-[12px] object-cover" />
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => open.promo(p)}
+              className="press flex w-full items-center gap-3 rounded-[16px] bg-white/[0.08] p-2 text-left"
+            >
+              <Img src={p.photo} w={120} h={120} className="size-11 shrink-0 rounded-[11px] object-cover" />
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14px] font-semibold">{p.title}</span>
-                <span className="block truncate text-[12.5px] text-white/55">{who.map((x) => x.name).join(", ")} · {venueById[p.venueId].name}</span>
+                <span className="block truncate text-[13.5px] font-semibold">{p.title}</span>
+                <span className="block truncate text-[12px] text-white/55">
+                  {who.map((x) => x.name).join(", ")} · {venueById[p.venueId].name}
+                </span>
               </span>
-              <span className="rounded-full bg-white px-2.5 py-1 text-[12px] font-bold text-ink">{p.badge}</span>
+              <span className="rounded-full bg-white px-2.5 py-1 text-[11.5px] font-semibold text-ink t-num">
+                {p.badge}
+              </span>
             </button>
           );
         })}
@@ -225,26 +320,50 @@ function FriendsCard() {
   );
 }
 
-/* Заведение недели */
+/* Место недели — чистая галерейная карточка без крутящейся печати */
 function Spotlight({ venueId }: { venueId: string }) {
   const v = venueById[venueId];
   const open = useOpen();
+
   return (
-    <section className="mx-4 mb-8 overflow-hidden rounded-[var(--radius-card)] bg-white shadow-[var(--shadow-soft)]">
-      <button onClick={(e) => open.venue(v, e.currentTarget)} className="relative block w-full text-left">
-        <div className="grid grid-cols-3 gap-0.5">
+    <section className="mx-4 mb-7 overflow-hidden rounded-[26px] bg-surface shadow-[var(--shadow-soft)]">
+      <button type="button" onClick={() => open.venue(v)} className="relative block w-full text-left">
+        <div className="grid grid-cols-3 gap-1 p-2 pb-0">
           {v.photos.map((ph, i) => (
-            <Img key={i} src={ph} w={300} h={360} className={cx("h-[150px] w-full object-cover", i === 0 && "col-span-2 row-span-2 h-[302px]")} />
+            <Img
+              key={i}
+              src={ph}
+              w={360}
+              h={360}
+              className={cx(
+                "w-full object-cover",
+                i === 0 ? "col-span-2 row-span-2 h-[244px] rounded-[18px]" : "h-[120px] rounded-[14px]",
+              )}
+            />
           ))}
         </div>
-        <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[12px] font-semibold">Место недели</span>
+        <span className="liquid-glass absolute left-4 top-4 rounded-full px-3 py-1 text-[11.5px] font-semibold text-ink">
+          Выбор редакции
+        </span>
       </button>
-      <div className="relative p-4 pt-5">
-        <Stamp size={78} className="absolute -top-10 right-4" />
-        <div className="t-micro">Выбор Hostess</div>
-        <div className="t-editorial mt-1.5 pr-20">{v.name}</div>
-        <div className="t-caption mt-1.5 truncate">{v.cuisine} · ★ {v.rating}</div>
-        <p className="t-editorial-sm mt-3 text-ink-2">«{v.why}»</p>
+      <div className="p-4 pt-3.5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="t-display truncate">{v.name}</h3>
+            <div className="t-caption mt-0.5 truncate">
+              {v.cuisine} · ★ {v.rating}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => open.venue(v)}
+            aria-label="Открыть заведение"
+            className="press grid size-9 shrink-0 place-items-center rounded-full bg-paper text-ink"
+          >
+            <ChevronRight className="size-4" strokeWidth={2} />
+          </button>
+        </div>
+        <p className="mt-3 text-[14px] leading-relaxed text-ink-2">«{v.why}»</p>
         <div className="mt-4 flex">
           <SubscribeButton venue={v} compact />
         </div>
