@@ -1,6 +1,6 @@
 export type LngLat = { lng: number; lat: number };
 
-export type CategoryId = "food" | "bar" | "coffee" | "spa" | "auto" | "karaoke" | "lounge" | "fun";
+export type CategoryId = "food" | "bar" | "coffee" | "clothes" | "auto" | "gaming" | "spa" | "fun";
 
 export type Mood =
   | "date"
@@ -19,6 +19,17 @@ export type Mood =
 export type CtaKind = "instagram" | "site" | "app" | "phone" | "2gis";
 
 export type Cta = { kind: CtaKind; label: string; url: string };
+
+export type MenuItem = {
+  name: string;
+  price: number;
+  desc?: string;
+};
+
+export type MenuSection = {
+  title: string;
+  items: MenuItem[];
+};
 
 export type Venue = {
   id: string;
@@ -40,6 +51,12 @@ export type Venue = {
   followers: number;
   socials: Cta[];
   accent: string;
+  /** Домен сайта для реального логотипа (favicon/logo) */
+  logoDomain?: string;
+  /** Ссылка на меню (KamiQR, Wolt, сайт) */
+  menuUrl?: string;
+  /** Позиции реального меню / прайса с ценами в ₸ */
+  menu?: MenuSection[];
 };
 
 export type PromoKind = "discount" | "oneplusone" | "set" | "gift" | "happyhour" | "event" | "lunch";
@@ -130,6 +147,8 @@ export type TimeYieldOffer = {
 export type CityEvent = {
   id: string;
   venueId: string;
+  venueName?: string;
+  url?: string;
   dayKey: string;
   dayLabel: string;
   dateNum: string;

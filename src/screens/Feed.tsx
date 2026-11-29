@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { promos } from "@/data/promos";
 import { venueById } from "@/data/venues";
-import { categories, categoryById, collections, friends, moodMeta } from "@/data/meta";
+import { categories, collections, friends, moodMeta } from "@/data/meta";
 import { eveningDrops, timeYieldOffers } from "@/data/experiences";
 import { sized } from "@/data/images";
 import type { CategoryId, EveningDrop, Promo } from "@/data/types";
@@ -22,7 +22,6 @@ import { VenueStoriesGrid } from "@/components/VenueStoriesGrid";
 import {
   AiMark,
   AppPortal,
-  CategoryIcon,
   ICON_STROKE,
   Img,
   PhotoChip,
@@ -45,7 +44,9 @@ type FeedItem =
   | { t: "collection"; id: string; key: string }
   | { t: "spotlight"; venueId: string; key: string };
 
-function buildPage(page: number, mood: string | null, category: CategoryId | null): FeedItem[] {
+const PAGE_SIZE = 16;
+
+function buildPage(page: number, mood: string | null, category: CategoryId | null): { items: FeedItem[]; total: number; hasMore: boolean } {
   const pool = promos.filter((p) => {
     const v = venueById[p.venueId];
     if (category && v.category !== category) return false;
@@ -54,28 +55,30 @@ function buildPage(page: number, mood: string | null, category: CategoryId | nul
     }
     return true;
   });
-  const list = seededShuffle(pool, page * 7 + 3 + (mood?.length ?? 0) + (category?.length ?? 0));
-  const items: FeedItem[] = [];
+  const ordered = seededShuffle(pool, 3 + (mood?.length ?? 0) + (category?.length ?? 0));
   const filtered = Boolean(mood || category);
+  const end = Math.min(ordered.length, (page + 1) * PAGE_SIZE);
+  const slice = ordered.slice(0, end);
+  const items: FeedItem[] = [];
 
-  list.forEach((promo, i) => {
-    // Первая карточка страницы 0 уже показана как Hero Poster над сгибом (когда нет фильтров)
-    if (!filtered && page === 0 && i === 0) return;
+  slice.forEach((promo, i) => {
+    // Первая карточка уже показана как Hero Poster над сгибом (когда нет фильтров)
+    if (!filtered && i === 0) return;
 
-    const isPoster = i > 0 && i % 5 === 4 && Boolean(promo.hot || (promo.discount ?? 0) >= 30);
-    items.push({ t: isPoster ? "poster" : "promo", promo, key: `${page}-${promo.id}` });
+    const isPoster = i > 0 && i % 6 === 5 && Boolean(promo.hot || (promo.discount ?? 0) >= 30);
+    items.push({ t: isPoster ? "poster" : "promo", promo, key: `p-${promo.id}` });
 
-    if (!filtered && page === 0 && i === 2) items.push({ t: "timeyield", idx: 0, key: `${page}-ty-0` });
-    if (!filtered && page === 0 && i === 4) items.push({ t: "native", key: `${page}-native` });
-    if (!filtered && i === 6) items.push({ t: "collection", id: collections[page % collections.length].id, key: `${page}-col` });
-    if (!filtered && page === 0 && i === 8) items.push({ t: "elite", key: `${page}-elite` });
-    if (!filtered && page === 1 && i === 1) items.push({ t: "timeyield", idx: 1, key: `${page}-ty-1` });
-    if (!filtered && i === 10) {
+    if (!filtered && i === 2) items.push({ t: "timeyield", idx: 0, key: "ty-0" });
+    if (!filtered && i === 4) items.push({ t: "native", key: "native-0" });
+    if (!filtered && i === 7) items.push({ t: "collection", id: collections[0].id, key: "col-0" });
+    if (!filtered && i === 10) items.push({ t: "elite", key: "elite-0" });
+    if (!filtered && i === 14) items.push({ t: "timeyield", idx: 1, key: "ty-1" });
+    if (!filtered && i === 18) {
       const vs = Object.keys(venueById);
-      items.push({ t: "spotlight", venueId: vs[(page * 5) % vs.length], key: `${page}-spot` });
+      items.push({ t: "spotlight", venueId: vs[0], key: "spot-0" });
     }
   });
-  return items;
+  return { items, total: ordered.length, hasMore: end < ordered.length };
 }
 
 const FEED_MOODS = ["date", "friends", "budget", "view", "party", "breakfast", "family", "late"] as const;
@@ -94,8 +97,8 @@ export function Feed() {
   const navigate = useNavigate();
 
   const heroPromo = useMemo(() => seededShuffle(promos, 3)[0], []);
-  const items = useMemo(
-    () => Array.from({ length: pages }, (_, i) => buildPage(i, mood, category)).flat(),
+  const { items, total, hasMore } = useMemo(
+    () => buildPage(pages - 1, mood, category),
     [pages, mood, category],
   );
   const filtered = Boolean(mood || category);
@@ -106,7 +109,7 @@ export function Feed() {
   const onlineFriends = friends.filter((f) => f.online).length;
 
   useEffect(() => {
-    if (lens !== "today" || filtered) return;
+    if (lens !== "today" || !hasMore) return;
     const el = sentinel.current;
     if (!el) return;
     const io = new IntersectionObserver((e) => e[0].isIntersecting && setPages((p) => p + 1), {
@@ -115,7 +118,7 @@ export function Feed() {
     });
     io.observe(el);
     return () => io.disconnect();
-  }, [lens, filtered]);
+  }, [lens, hasMore]);
 
   const switchLens = (next: Lens) => {
     haptic(6);
@@ -229,8 +232,31 @@ export function Feed() {
               {/* 2. Компактная плашка-тизер Вечерних боксов (Uber Status Bar → 1 тап в линзу Дропы) */}
               {!filtered && <EveningDropsTeaser onOpenDrops={() => switchLens("drops")} />}
 
-              {/* 3. Единая чистая строка фильтров: кнопка «Разделы» (все вертикали без перегрузки!) + настроения */}
+              {/* 3. Горизонтальная лента РАЗДЕЛОВ города прямо на главной (Рестораны, Бары, Кофе, Одежда, Автомойки, Комп. клубы, Спа, Досуг) + компактный фильтр настроений */}
               <div className="rail gap-2 px-5 pb-6">
+                <PhotoChip
+                  label="Всё"
+                  active={!category && !mood}
+                  onClick={() => {
+                    setCategory(null);
+                    setMood(null);
+                    setPages(1);
+                    scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
+                  }}
+                />
+                {categories.map((c) => (
+                  <PhotoChip
+                    key={c.id}
+                    label={c.label}
+                    photo={c.photo}
+                    active={category === c.id}
+                    onClick={() => {
+                      haptic(6);
+                      setCategory(category === c.id ? null : c.id);
+                      setPages(1);
+                    }}
+                  />
+                ))}
                 <button
                   type="button"
                   onClick={() => {
@@ -239,65 +265,28 @@ export function Feed() {
                   }}
                   className={cx(
                     "press flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors",
-                    category
+                    mood
                       ? "bg-accent text-white shadow-[0_8px_20px_-10px_rgb(39_84_212/0.75)]"
                       : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
                   )}
                 >
-                  {category ? (
-                    <CategoryIcon id={category} className="size-3.5" />
-                  ) : (
-                    <SlidersHorizontal className="size-3.5 text-ink-2" strokeWidth={2} />
-                  )}
-                  <span className="whitespace-nowrap">{category ? categoryById[category].label : "Разделы"}</span>
-                  {category && (
-                    <span
-                      role="button"
-                      tabIndex={0}
-                      aria-label="Сбросить раздел"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        haptic(4);
-                        setCategory(null);
-                        setPages(1);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.stopPropagation();
-                          setCategory(null);
-                          setPages(1);
-                        }
-                      }}
-                      className="ml-0.5 grid size-4 place-items-center rounded-full bg-white/25"
-                    >
-                      <X className="size-2.5" strokeWidth={2.6} />
-                    </span>
-                  )}
+                  <SlidersHorizontal className="size-3.5" strokeWidth={2} />
+                  <span className="whitespace-nowrap">{mood ? moodMeta[mood as keyof typeof moodMeta].label : "Настроение"}</span>
                 </button>
-
-                <PhotoChip
-                  label="Всё"
-                  active={!mood && !category}
-                  onClick={() => {
-                    setMood(null);
-                    setCategory(null);
-                    setPages(1);
-                    scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
-                  }}
-                />
-                {FEED_MOODS.map((m) => (
-                  <PhotoChip
-                    key={m}
-                    label={moodMeta[m].label}
-                    photo={moodMeta[m].photo}
-                    active={mood === m}
-                    onClick={() => {
-                      setMood(mood === m ? null : m);
-                      setPages(1);
-                    }}
-                  />
-                ))}
               </div>
+
+              {/* Заголовок активного раздела с реальным счётчиком акций */}
+              {filtered && (
+                <div className="mb-5 flex items-baseline justify-between px-5">
+                  <h2 className="t-title">
+                    {category ? categories.find((c) => c.id === category)?.label : "Подборка"}
+                    {mood ? ` · ${moodMeta[mood as keyof typeof moodMeta].label}` : ""}
+                  </h2>
+                  <span className="text-[13px] font-medium text-ink-3 t-num">
+                    {plural(total, ["акция", "акции", "акций"])}
+                  </span>
+                </div>
+              )}
 
               {/* 4. Сторис заведений — аккуратно после главного постера, без тесноты в шапке */}
               {!filtered && (
@@ -335,7 +324,7 @@ export function Feed() {
                 return <Spotlight key={it.key} venueId={it.venueId} />;
               })}
 
-              {!filtered && (
+              {hasMore && (
                 <div ref={sentinel} className="px-5 pb-6">
                   <div className="skeleton h-[340px] rounded-[24px]" />
                 </div>
@@ -419,12 +408,12 @@ export function Feed() {
       </div>
 
       <DropSheet drop={activeDrop} onClose={() => setActiveDrop(null)} />
-      <CategorySheet
+      <MoodSheet
         open={catSheetOpen}
-        selected={category}
-        onSelect={(c) => {
+        selected={mood}
+        onSelect={(m) => {
           haptic(6);
-          setCategory(c);
+          setMood(m);
           setPages(1);
           setCatSheetOpen(false);
           scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
@@ -435,20 +424,18 @@ export function Feed() {
   );
 }
 
-/* Шторка выбора раздела города (Рестораны, Бары, Кофе, Спа, Автомойки, Караоке, Лаунж, Досуг) — ноль лишних рядов на главной! */
-function CategorySheet({
+/* Шторка выбора настроения / сценария вечера (Свидание, С друзьями, До 5 000 ₸, Завтрак и др.) */
+function MoodSheet({
   open,
   selected,
   onSelect,
   onClose,
 }: {
   open: boolean;
-  selected: CategoryId | null;
-  onSelect: (c: CategoryId | null) => void;
+  selected: string | null;
+  onSelect: (m: string | null) => void;
   onClose: () => void;
 }) {
-  const countOf = (id: CategoryId) => promos.filter((p) => venueById[p.venueId].category === id).length;
-
   return (
     <AppPortal>
       <AnimatePresence>
@@ -472,8 +459,8 @@ function CategorySheet({
               <div className="mx-auto mb-3.5 h-1 w-9 rounded-full bg-stone-2" />
               <div className="mb-4 flex items-center justify-between">
                 <div>
-                  <h3 className="t-title">Разделы города</h3>
-                  <p className="t-caption mt-0.5">Еда, отдых, спа и авто в одном месте</p>
+                  <h3 className="t-title">Настроение и повод</h3>
+                  <p className="t-caption mt-0.5">Уточните формат поверх выбранного раздела</p>
                 </div>
                 <button
                   type="button"
@@ -486,34 +473,24 @@ function CategorySheet({
               </div>
 
               <div className="grid grid-cols-2 gap-2.5">
-                {categories.map((c) => {
-                  const on = selected === c.id;
-                  const cnt = countOf(c.id);
+                {FEED_MOODS.map((m) => {
+                  const on = selected === m;
+                  const meta = moodMeta[m];
                   return (
                     <button
-                      key={c.id}
+                      key={m}
                       type="button"
-                      onClick={() => onSelect(on ? null : c.id)}
+                      onClick={() => onSelect(on ? null : m)}
                       className={cx(
-                        "press flex items-center gap-3 rounded-[20px] p-3.5 text-left transition-colors",
+                        "press flex items-center gap-2.5 rounded-[20px] p-2.5 text-left transition-colors",
                         on
                           ? "bg-ink text-white shadow-[0_12px_26px_-14px_rgb(18_19_22/0.6)]"
                           : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
                       )}
                     >
-                      <span
-                        className={cx(
-                          "grid size-10 shrink-0 place-items-center rounded-[13px]",
-                          on ? "bg-white/15 text-white" : "bg-paper text-ink",
-                        )}
-                      >
-                        <CategoryIcon id={c.id} className="size-[18px]" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[14px] font-semibold tracking-[-0.012em]">{c.label}</span>
-                        <span className={cx("block text-[11.5px] t-num", on ? "text-white/65" : "text-ink-3")}>
-                          {plural(cnt, ["акция", "акции", "акций"])}
-                        </span>
+                      <Img src={meta.photo} w={80} h={80} className="size-9 shrink-0 rounded-full object-cover" />
+                      <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold tracking-[-0.01em]">
+                        {meta.label}
                       </span>
                       {on && <Check className="size-4 shrink-0 text-[#e5b95c]" strokeWidth={2.4} />}
                     </button>
@@ -527,7 +504,7 @@ function CategorySheet({
                   onClick={() => onSelect(null)}
                   className="press mt-3.5 h-11 w-full rounded-[15px] bg-stone text-[13.5px] font-semibold text-ink"
                 >
-                  Показать все разделы
+                  Сбросить настроение
                 </button>
               )}
             </motion.div>

@@ -9,9 +9,9 @@ import {
   Coffee,
   Copy,
   Film,
-  Mic2,
+  Gamepad2,
   Send,
-  Sofa,
+  ShoppingBag,
   Sparkles,
   Utensils,
   Wine,
@@ -42,10 +42,10 @@ const CAT_ICONS: Record<CategoryId, ComponentType<{ className?: string; strokeWi
   food: Utensils,
   bar: Wine,
   coffee: Coffee,
-  spa: Sparkles,
+  clothes: ShoppingBag,
   auto: Car,
-  karaoke: Mic2,
-  lounge: Sofa,
+  gaming: Gamepad2,
+  spa: Sparkles,
   fun: Film,
 };
 
@@ -208,23 +208,38 @@ export function ToastHost() {
   );
 }
 
-/* ─── Аватар заведения ─────────────────────────────────── */
+/* ─── Аватар / реальный логотип заведения ──────────────── */
 export function VenueAvatar({ venue, size = 36, ring = false }: { venue: Venue; size?: number; ring?: boolean }) {
+  const [logoFailed, setLogoFailed] = useState(false);
+  const useLogo = Boolean(venue.logoDomain) && !logoFailed;
+
   return (
     <span
-      className="relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full bg-stone"
+      className={cx(
+        "relative inline-grid shrink-0 place-items-center overflow-hidden rounded-full",
+        useLogo ? "bg-white" : "bg-stone",
+      )}
       style={{
         width: size,
         height: size,
-        padding: ring ? 1.5 : 0,
-        boxShadow: ring ? "0 0 0 1px rgb(18 19 22 / 0.14)" : undefined,
+        padding: useLogo ? Math.max(3, Math.round(size * 0.14)) : ring ? 1.5 : 0,
+        boxShadow: ring || useLogo ? "0 0 0 1px rgb(18 19 22 / 0.12)" : undefined,
       }}
     >
-      <img
-        src={sized(venue.photos[0], size * 2, size * 2)}
-        alt=""
-        className="size-full rounded-full object-cover"
-      />
+      {useLogo ? (
+        <img
+          src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(venue.logoDomain!)}&sz=128`}
+          alt={venue.name}
+          onError={() => setLogoFailed(true)}
+          className="size-full rounded-full object-contain"
+        />
+      ) : (
+        <img
+          src={sized(venue.photos[0], size * 2, size * 2)}
+          alt=""
+          className="size-full rounded-full object-cover"
+        />
+      )}
     </span>
   );
 }

@@ -409,17 +409,19 @@ export function EventsSection({ variant = "full" }: { variant?: "full" | "rail" 
                   </div>
 
                   <div className="absolute inset-x-4 bottom-4">
-                    <div className="text-[12px] font-medium text-white/75">
-                      {ev.category} · {v.name}
+                    <div className="truncate text-[12px] font-medium text-white/75">
+                      {ev.category} · {ev.venueName ?? v.name}
                     </div>
-                    <div className="mt-1 text-[21px] font-semibold leading-[1.12] tracking-[-0.024em] text-balance">
+                    <div className="mt-1 text-[20px] font-semibold leading-[1.12] tracking-[-0.024em] text-balance">
                       {ev.title}
                     </div>
                     <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/15 pt-2.5">
                       <div className="flex items-baseline gap-2">
-                        <span className="text-[16px] font-semibold t-num">{tenge(ev.price)}</span>
+                        <span className="text-[16px] font-semibold t-num">
+                          {ev.price === 0 ? "Бесплатно" : `от ${tenge(ev.price)}`}
+                        </span>
                         <span className="text-[12px] text-white/65 t-num">
-                          {isBooked ? "Билет в Кошельке" : `Осталось ${ev.spotsLeft} мест`}
+                          {isBooked ? "Билет в Кошельке" : ev.dateNum}
                         </span>
                       </div>
                       {going.length > 0 && (
@@ -539,22 +541,29 @@ function EventSheetBody({
       </div>
 
       <div className="relative -mt-7 px-5">
-        <button
-          type="button"
-          onClick={onOpenVenue}
-          className="press inline-flex items-center gap-2 rounded-full bg-white py-1.5 pl-1.5 pr-3 text-ink shadow-[var(--shadow-soft)]"
-        >
-          <VenueAvatar venue={v} size={24} />
-          <span className="text-[13px] font-semibold text-ink">{v.name}</span>
-          <ChevronRight className="size-3.5 text-ink-3" />
-        </button>
+        {event.venueName ? (
+          <div className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-ink shadow-[var(--shadow-soft)]">
+            <MapPin className="size-3.5 text-accent" />
+            <span className="text-[13px] font-semibold text-ink">{event.venueName.split(" · ")[0]}</span>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={onOpenVenue}
+            className="press inline-flex items-center gap-2 rounded-full bg-white py-1.5 pl-1.5 pr-3 text-ink shadow-[var(--shadow-soft)]"
+          >
+            <VenueAvatar venue={v} size={24} />
+            <span className="text-[13px] font-semibold text-ink">{v.name}</span>
+            <ChevronRight className="size-3.5 text-ink-3" />
+          </button>
+        )}
 
         <h3 className="t-display mt-3">{event.title}</h3>
         <p className="mt-1.5 text-[14.5px] leading-snug text-ink-2">{event.subtitle}</p>
 
         <div className="mt-3 flex items-center gap-2 text-[12.5px] text-ink-3">
           <MapPin className="size-3.5 shrink-0" />
-          <span className="truncate">{v.address}</span>
+          <span className="truncate">{event.venueName ?? v.address}</span>
         </div>
 
         {bookedCode && qr ? (
@@ -574,27 +583,41 @@ function EventSheetBody({
             </div>
           </div>
         ) : (
-          <div className="mt-5 flex items-center gap-3">
+          <div className="mt-5 flex items-center gap-2">
             <div className="min-w-0">
-              <div className="text-[12px] text-ink-3">Осталось {event.spotsLeft} мест</div>
-              <div className="text-[22px] font-semibold tracking-[-0.025em] t-num">{tenge(event.price)}</div>
+              <div className="text-[12px] text-ink-3">{event.dateNum} · {event.time}</div>
+              <div className="text-[21px] font-semibold tracking-[-0.025em] t-num">
+                {event.price === 0 ? "Бесплатно" : tenge(event.price)}
+              </div>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                haptic(12);
-                const code = actions.bookEvent(event.id, 1);
-                actions.pushNotification({
-                  title: `Билет оформлен · ${event.title}`,
-                  body: `Код ${code} добавлен в ваш Кошелёк Hostess.`,
-                  venueId: v.id,
-                });
-                toast({ title: "Билет добавлен в Кошелёк!", body: `${event.title} · ${event.time}` });
-              }}
-              className="press ml-auto flex h-12 items-center gap-2 rounded-full bg-ink px-5 text-[14px] font-semibold text-white shadow-md"
-            >
-              <Sparkles className="size-4 text-[#e5b95c]" /> Забронировать
-            </button>
+            <div className="ml-auto flex items-center gap-2">
+              {event.url && (
+                <a
+                  href={event.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="press inline-flex h-11 items-center gap-1 rounded-full bg-stone px-4 text-[13px] font-semibold text-ink"
+                >
+                  Sxodim <ArrowUpRight className="size-3.5" />
+                </a>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  haptic(12);
+                  const code = actions.bookEvent(event.id, 1);
+                  actions.pushNotification({
+                    title: `Билет оформлен · ${event.title}`,
+                    body: `Код ${code} добавлен в ваш Кошелёк Hostess.`,
+                    venueId: v.id,
+                  });
+                  toast({ title: "Билет добавлен в Кошелёк!", body: `${event.title} · ${event.time}` });
+                }}
+                className="press flex h-11 items-center gap-1.5 rounded-full bg-ink px-4.5 text-[13.5px] font-semibold text-white shadow-md"
+              >
+                <Sparkles className="size-4 text-[#e5b95c]" /> Билет
+              </button>
+            </div>
           </div>
         )}
       </div>

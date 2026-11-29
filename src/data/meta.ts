@@ -113,15 +113,15 @@ export const districts: District[] = [
 
 export const districtById = Object.fromEntries(districts.map((x) => [x.id, x])) as Record<string, District>;
 
-export const categories: { id: CategoryId; label: string }[] = [
-  { id: "food", label: "Рестораны" },
-  { id: "bar", label: "Бары" },
-  { id: "coffee", label: "Кофе" },
-  { id: "spa", label: "Спа и бьюти" },
-  { id: "auto", label: "Автомойки" },
-  { id: "karaoke", label: "Караоке" },
-  { id: "lounge", label: "Лаунж" },
-  { id: "fun", label: "Досуг" },
+export const categories: { id: CategoryId; label: string; photo: string }[] = [
+  { id: "food", label: "Рестораны", photo: p("fineDining") },
+  { id: "bar", label: "Бары", photo: p("cocktailBar") },
+  { id: "coffee", label: "Кофе", photo: p("coffee") },
+  { id: "clothes", label: "Одежда", photo: p("clothes") },
+  { id: "auto", label: "Автомойки", photo: p("detailing") },
+  { id: "gaming", label: "Комп. клубы", photo: p("gaming") },
+  { id: "spa", label: "Спа и бьюти", photo: p("spa") },
+  { id: "fun", label: "Досуг", photo: p("neon") },
 ];
 
 export const categoryById = Object.fromEntries(categories.map((x) => [x.id, x])) as Record<

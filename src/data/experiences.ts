@@ -1,4 +1,5 @@
 import { photo as p } from "./images";
+import { sxodimAstanaEvents } from "./real/events";
 import type {
   CityEvent,
   EveningDrop,
@@ -132,94 +133,10 @@ export const timeYieldOffers: TimeYieldOffer[] = [
 ];
 
 /**
- * Бутиковая афиша событий (Hostess Elite × DICE × Sxodim):
- * Всегда открывается на ближайшем активном дне — никаких пустых заглушек.
+ * 27 реальных актуальных событий Астаны с Sxodim.com:
+ * Всегда открывается на активных событиях — концерты, стендапы, театр, выставки, киноужины.
  */
-export const cityEvents: CityEvent[] = [
-  {
-    id: "ev-wine",
-    venueId: "tapas-vino",
-    dayKey: "today",
-    dayLabel: "Сегодня",
-    dateNum: "29 ноя",
-    time: "20:00",
-    title: "Дегустация вин Бургундии",
-    subtitle: "5 редких позиций с сомелье и тапас-сетом при свечах",
-    category: "Дегустация",
-    price: 18500,
-    kaspi004: true,
-    spotsLeft: 4,
-    photo: p("wineToast"),
-    accent: "#9f1239",
-    friendIds: ["f1", "f4"],
-  },
-  {
-    id: "ev-jazz",
-    venueId: "jazz-room",
-    dayKey: "today",
-    dayLabel: "Сегодня",
-    dateNum: "29 ноя",
-    time: "21:30",
-    title: "Midnight Quartet · Живой джаз",
-    subtitle: "Камерный сет на 40 мест + авторский аперитив в билете",
-    category: "Музыка",
-    price: 9500,
-    spotsLeft: 6,
-    photo: p("jazz"),
-    accent: "#b45309",
-    friendIds: ["f5", "f2"],
-  },
-  {
-    id: "ev-cinema",
-    venueId: "lumiere",
-    dayKey: "tomorrow",
-    dayLabel: "Завтра",
-    dateNum: "30 ноя",
-    time: "20:30",
-    title: "Ретро-показ «В настроении любить»",
-    subtitle: "Пледы, большой экран и 2 коктейля по мотивам фильма",
-    category: "Киноужин",
-    price: 7800,
-    spotsLeft: 9,
-    photo: p("screen"),
-    accent: "#0284c7",
-    friendIds: ["f1", "f3"],
-  },
-  {
-    id: "ev-sunset",
-    venueId: "sky-360",
-    dayKey: "tomorrow",
-    dayLabel: "Завтра",
-    dateNum: "30 ноя",
-    time: "19:00",
-    title: "Vinyl Sunset на 32 этаже",
-    subtitle: "Виниловый сет на закате и безлимитные закуски первый час",
-    category: "Вечеринка",
-    price: 12000,
-    kaspi004: true,
-    spotsLeft: 5,
-    photo: p("coupe"),
-    accent: "#2754d4",
-    friendIds: ["f2"],
-  },
-  {
-    id: "ev-chef",
-    venueId: "panorama-18",
-    dayKey: "fri",
-    dayLabel: "Пятница",
-    dateNum: "4 дек",
-    time: "19:30",
-    title: "Закрытый ужин от шефа · 6 курсов",
-    subtitle: "Сезонные продукты Казахстана в авторской подаче",
-    category: "Гастроужин",
-    price: 26000,
-    kaspi004: true,
-    spotsLeft: 3,
-    photo: p("fineDining"),
-    accent: "#7c3aed",
-    friendIds: ["f1", "f6"],
-  },
-];
+export const cityEvents: CityEvent[] = sxodimAstanaEvents;
 
 /**
  * Интерактивные нативные промо-истории (формат Fever × Apple Today × Monocle):

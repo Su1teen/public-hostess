@@ -1,6 +1,11 @@
 import { photo as p } from "./images";
 import { venueById } from "./venues";
 import type { Cta, Promo } from "./types";
+import { realRestaurantPromos } from "./real/restaurants";
+import { realBarAndCoffeePromos } from "./real/barsAndCoffee";
+import { realClothesPromos } from "./real/clothes";
+import { realAutoAndGamingPromos } from "./real/autoAndGaming";
+import { realSpaAndFunPromos } from "./real/spaAndFun";
 
 const ctaIg = (venueId: string, label = "Открыть в Instagram"): Cta => {
   const s = venueById[venueId].socials.find((c) => c.kind === "instagram")!;
@@ -11,7 +16,7 @@ const ctaSite = (venueId: string, label = "Перейти на сайт"): Cta =
   return s ? { ...s, label } : ctaIg(venueId);
 };
 
-export const promos: Promo[] = [
+const seedPromos: Promo[] = [
   {
     id: "panorama-sunset-set",
     venueId: "panorama-18",
@@ -572,6 +577,22 @@ export const promos: Promo[] = [
     saves: 640,
   },
 ];
+
+const allRawPromos: Promo[] = [
+  ...realRestaurantPromos,
+  ...realBarAndCoffeePromos,
+  ...realClothesPromos,
+  ...realAutoAndGamingPromos,
+  ...realSpaAndFunPromos,
+  ...seedPromos,
+];
+
+const seenPromoIds = new Set<string>();
+export const promos: Promo[] = allRawPromos.filter((x) => {
+  if (!venueById[x.venueId] || seenPromoIds.has(x.id)) return false;
+  seenPromoIds.add(x.id);
+  return true;
+});
 
 export const promoById = Object.fromEntries(promos.map((x) => [x.id, x])) as Record<string, Promo>;
 

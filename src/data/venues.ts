@@ -1,5 +1,10 @@
 import { photo as p } from "./images";
 import type { Cta, Venue } from "./types";
+import { realRestaurantVenues } from "./real/restaurants";
+import { realBarVenues, realCoffeeVenues } from "./real/barsAndCoffee";
+import { realClothesVenues } from "./real/clothes";
+import { realAutoVenues, realGamingVenues } from "./real/autoAndGaming";
+import { realFunVenues, realSpaVenues } from "./real/spaAndFun";
 
 const ig = (handle: string): Cta => ({
   kind: "instagram",
@@ -13,7 +18,7 @@ const gis = (q: string): Cta => ({
   url: `https://2gis.kz/astana/search/${encodeURIComponent(q)}`,
 });
 
-export const venues: Venue[] = [
+export const seedVenues: Venue[] = [
   {
     id: "panorama-18",
     name: "Панорама 18",
@@ -144,7 +149,7 @@ export const venues: Venue[] = [
   {
     id: "neon-karaoke",
     name: "Neon Karaoke",
-    category: "karaoke",
+    category: "bar",
     cuisine: "Караоке · VIP-комнаты",
     districtId: "expo",
     address: "Мәңгілік Ел, 37",
@@ -270,7 +275,7 @@ export const venues: Venue[] = [
   {
     id: "oblako",
     name: "Облако Лаунж",
-    category: "lounge",
+    category: "bar",
     cuisine: "Лаунж · кальяны",
     districtId: "expo",
     address: "ул. Сығанақ, 18",
@@ -457,5 +462,25 @@ export const venues: Venue[] = [
     accent: "#92400e",
   },
 ];
+
+const allRawVenues: Venue[] = [
+  ...realRestaurantVenues,
+  ...realBarVenues,
+  ...realCoffeeVenues,
+  ...realClothesVenues,
+  ...realAutoVenues,
+  ...realGamingVenues,
+  ...realSpaVenues,
+  ...realFunVenues,
+  ...seedVenues,
+];
+
+// Дедупликация по id: приоритет у реальных проверенных карточек Астаны
+const seenVenueIds = new Set<string>();
+export const venues: Venue[] = allRawVenues.filter((v) => {
+  if (seenVenueIds.has(v.id)) return false;
+  seenVenueIds.add(v.id);
+  return true;
+});
 
 export const venueById = Object.fromEntries(venues.map((v) => [v.id, v])) as Record<string, Venue>;

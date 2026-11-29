@@ -1112,7 +1112,7 @@ function Nearby({
       <AiBar onClick={onAi} />
 
       <div className="rail mt-3 gap-2.5 pb-1">
-        {sorted.map((v) => {
+        {sorted.slice(0, 18).map((v) => {
           const p = topPromoOf(v.id);
           return (
             <button

@@ -1,5 +1,5 @@
 import { motion, useScroll, useTransform } from "motion/react";
-import { BarChart3, Clock, Globe, Heart, MapPin, Navigation, Send, Smartphone, Star } from "lucide-react";
+import { ArrowUpRight, BarChart3, Clock, Globe, Heart, MapPin, Navigation, Send, Smartphone, Star, UtensilsCrossed } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { venueById } from "@/data/venues";
@@ -219,7 +219,6 @@ export function VenuePage() {
       {/* Акции заведения */}
       <div className="mt-8">
         <div className="px-4 pb-3">
-          <div className="t-micro mb-1">Сейчас в {v.name}</div>
           <h2 className="t-title">Акции · {promos.length}</h2>
         </div>
         <div className="space-y-2.5 px-4">
@@ -228,6 +227,53 @@ export function VenuePage() {
           ))}
         </div>
       </div>
+
+      {/* Реальное меню / прайс (KamiQR / Wolt / сайт) */}
+      {v.menu && v.menu.length > 0 && (
+        <div className="mt-8 px-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="t-title">
+              {v.category === "food" || v.category === "coffee" || v.category === "bar" ? "Меню и цены" : "Прайс и позиции"}
+            </h2>
+            {v.menuUrl && (
+              <a
+                href={v.menuUrl}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => track("outbound_click", v.id)}
+                className="press inline-flex items-center gap-1 rounded-full bg-paper px-3 py-1.5 text-[12px] font-semibold text-ink"
+              >
+                <UtensilsCrossed className="size-3.5 text-ink-2" />
+                Полное меню
+                <ArrowUpRight className="size-3.5 text-ink-3" />
+              </a>
+            )}
+          </div>
+
+          <div className="mt-3 space-y-3.5">
+            {v.menu.map((sec) => (
+              <div key={sec.title} className="overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
+                <div className="border-b border-line px-4 py-2.5 text-[12.5px] font-semibold text-ink-2">
+                  {sec.title}
+                </div>
+                <div className="divide-y divide-line">
+                  {sec.items.map((item) => (
+                    <div key={item.name} className="flex items-start justify-between gap-3 px-4 py-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-[14px] font-semibold leading-snug text-ink">{item.name}</div>
+                        {item.desc && <div className="mt-0.5 text-[12px] leading-snug text-ink-3">{item.desc}</div>}
+                      </div>
+                      <span className="shrink-0 text-[14px] font-semibold text-ink t-num">
+                        {tenge(item.price)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Инфо и аналитика владельца */}
       <div className="mt-8 space-y-3 px-4">
