@@ -11,10 +11,11 @@ import { VenuePage } from "@/screens/VenuePage";
 import { Saved } from "@/screens/Saved";
 import { Profile } from "@/screens/Profile";
 import { Notifications } from "@/screens/Notifications";
-import { BusinessList, BusinessVenue } from "@/screens/Business";
+import { BusinessList } from "@/screens/Business";
 import { cx } from "@/lib/utils";
 
 const MapScreen = lazy(() => import("@/screens/MapScreen"));
+const Studio = lazy(() => import("@/screens/studio/Studio"));
 
 const TAB_PATHS = ["/", "/map", "/saved", "/profile"];
 
@@ -118,7 +119,14 @@ export default function App() {
               <Route path="/venue/:id" element={<VenuePage />} />
               <Route path="/notifications" element={<Notifications />} />
               <Route path="/business" element={<BusinessList />} />
-              <Route path="/business/:id" element={<BusinessVenue />} />
+              <Route
+                path="/business/:id"
+                element={
+                  <Suspense fallback={<div className="absolute inset-0 z-[80] bg-canvas" />}>
+                    <Studio />
+                  </Suspense>
+                }
+              />
               <Route path="*" element={null} />
             </Routes>
           )}
