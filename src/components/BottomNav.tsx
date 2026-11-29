@@ -24,18 +24,21 @@ export function BottomNav({ active, hidden = false }: { active: string; hidden?:
   const badgeCount = userStore.use((s) => s.reservedDrops.length + s.bookedEvents.length);
 
   return (
-    <motion.nav
+    <nav
       aria-label="Навигация"
-      initial={false}
-      animate={{ y: hidden ? 116 : 0, opacity: hidden ? 0 : 1 }}
-      transition={spring.base}
+      aria-hidden={hidden}
       className={cx(
-        "pointer-events-none absolute inset-x-0 bottom-0 z-50 flex justify-center px-4",
-        hidden && "pointer-events-none",
+        "pointer-events-none absolute inset-x-0 bottom-0 z-50 flex justify-center px-4 transition-[transform,opacity] duration-300 ease-[var(--ease-out-quint)]",
+        hidden && "translate-y-[116px] opacity-0",
       )}
       style={{ paddingBottom: "calc(var(--sab) + 10px)" }}
     >
-      <div className="liquid-glass-nav pointer-events-auto flex h-[var(--nav-h)] w-full max-w-[392px] items-center gap-1 rounded-[32px] p-[5px]">
+      <div className="pointer-events-auto relative flex h-[var(--nav-h)] w-full max-w-[392px] items-center gap-1 rounded-[32px] p-[5px]">
+        {/* Изолированный слой стекла без transform/детей — не ломает backdrop-filter в iOS Safari и Android Chrome */}
+        <div
+          aria-hidden
+          className="liquid-glass-nav pointer-events-none absolute inset-0 rounded-[32px]"
+        />
         {tabs.map((t) => {
           if (t.path === "ai")
             return (
@@ -50,7 +53,7 @@ export function BottomNav({ active, hidden = false }: { active: string; hidden?:
                   haptic(10);
                   navigate("/map?ai=1");
                 }}
-                className="relative mx-0.5 grid size-[50px] shrink-0 place-items-center rounded-full bg-ink text-white shadow-[0_10px_24px_-8px_rgb(18_19_22/0.7),inset_0_1px_0.5px_rgb(255_255_255/0.28),0_0_0_1px_rgb(255_255_255/0.12)]"
+                className="relative z-10 mx-0.5 grid size-[50px] shrink-0 place-items-center rounded-full bg-ink text-white shadow-[0_10px_24px_-8px_rgb(18_19_22/0.7),inset_0_1px_0.5px_rgb(255_255_255/0.28),0_0_0_1px_rgb(255_255_255/0.12)]"
               >
                 <AiMark size={22} tone="dark" />
               </motion.button>
@@ -70,7 +73,7 @@ export function BottomNav({ active, hidden = false }: { active: string; hidden?:
               }}
               aria-current={on ? "page" : undefined}
               className={cx(
-                "relative flex h-full flex-1 flex-col items-center justify-center gap-0.5 rounded-[27px] transition-colors duration-200",
+                "relative z-10 flex h-full flex-1 flex-col items-center justify-center gap-0.5 rounded-[27px] transition-colors duration-200",
                 on ? "text-ink" : "text-ink-2/75",
               )}
             >
@@ -106,6 +109,6 @@ export function BottomNav({ active, hidden = false }: { active: string; hidden?:
           );
         })}
       </div>
-    </motion.nav>
+    </nav>
   );
 }

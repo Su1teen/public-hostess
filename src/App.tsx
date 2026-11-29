@@ -28,16 +28,33 @@ export default function App() {
   const [splash, setSplash] = useState(() => !sessionStorage.getItem("ph.splash"));
   const [mapNavHidden, setMapNavHidden] = useState(false);
 
-  // Spatial Depth Dimming: задний экран уходит в scale(0.94) + скругление при открытии оверлея
+  // Spatial Depth Dimming: задний экран уходит в scale(0.94) + скругление при открытии оверлея.
+  // Важно: в покое (depth === 0) снимаем transform и will-change, чтобы не создавать Backdrop Root
+  // и не отключать backdrop-filter у BottomNav на iOS Safari и Android Chrome.
   const rawDepth = useMotionValue(0);
   const depth = useSpring(rawDepth, { stiffness: 360, damping: 36 });
   const bgScale = useTransform(depth, [0, 1], [1, 0.945]);
   const bgRadius = useTransform(depth, [0, 1], [0, 26]);
   const bgDimOpacity = useTransform(depth, [0, 1], [0, 0.22]);
+  const [depthActive, setDepthActive] = useState(false);
 
-  useEffect(() => subscribeOverlayDepth((p) => rawDepth.set(p)), [rawDepth]);
+  useEffect(() => {
+    const unsubDepth = subscribeOverlayDepth((p) => {
+      if (p > 0.002) setDepthActive(true);
+      rawDepth.set(p);
+    });
+    const unsubSpring = depth.on("change", (v) => {
+      if (v > 0.002) setDepthActive(true);
+      else if (rawDepth.get() <= 0.002) setDepthActive(false);
+    });
+    return () => {
+      unsubDepth();
+      unsubSpring();
+    };
+  }, [rawDepth, depth]);
   useEffect(() => {
     if (isTab) rawDepth.set(0);
+    else setDepthActive(true);
   }, [isTab, rawDepth]);
 
   useEffect(() => {
@@ -59,8 +76,8 @@ export default function App() {
       >
         {/* Базовый слой вкладок с Spatial Depth Dimming */}
         <motion.div
-          className="relative size-full overflow-hidden bg-canvas will-change-transform"
-          style={{ scale: bgScale, borderRadius: bgRadius }}
+          className={cx("relative size-full overflow-hidden bg-canvas", depthActive && "will-change-transform")}
+          style={depthActive ? { scale: bgScale, borderRadius: bgRadius } : undefined}
         >
           {mounted.map((p) => (
             <motion.div
@@ -85,11 +102,13 @@ export default function App() {
           <BottomNav active={activeTab} hidden={hideNav} />
 
           {/* Мягкое оптическое затемнение при открытом оверлее */}
-          <motion.div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 z-[60] bg-ink"
-            style={{ opacity: bgDimOpacity }}
-          />
+          {depthActive && (
+            <motion.div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 z-[60] bg-ink"
+              style={{ opacity: bgDimOpacity }}
+            />
+          )}
         </motion.div>
 
         <AnimatePresence>

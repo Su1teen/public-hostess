@@ -124,10 +124,10 @@ export function ProgressiveBlur({
           key={i}
           className="absolute inset-0"
           style={{
-            backdropFilter: `blur(${l.blur}px)`,
             WebkitBackdropFilter: `blur(${l.blur}px)`,
-            maskImage: `linear-gradient(${to}, #000 0%, #000 ${Math.max(0, l.stop - 25)}%, transparent ${l.stop}%)`,
+            backdropFilter: `blur(${l.blur}px)`,
             WebkitMaskImage: `linear-gradient(${to}, #000 0%, #000 ${Math.max(0, l.stop - 25)}%, transparent ${l.stop}%)`,
+            maskImage: `linear-gradient(${to}, #000 0%, #000 ${Math.max(0, l.stop - 25)}%, transparent ${l.stop}%)`,
           }}
         />
       ))}
