@@ -117,6 +117,8 @@ export const categories: { id: CategoryId; label: string }[] = [
   { id: "food", label: "Рестораны" },
   { id: "bar", label: "Бары" },
   { id: "coffee", label: "Кофе" },
+  { id: "spa", label: "Спа и бьюти" },
+  { id: "auto", label: "Автомойки" },
   { id: "karaoke", label: "Караоке" },
   { id: "lounge", label: "Лаунж" },
   { id: "fun", label: "Досуг" },

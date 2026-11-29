@@ -8,25 +8,25 @@ import { sized } from "@/data/images";
 import { cx, haptic } from "@/lib/utils";
 import { Img, useOpen } from "./ui";
 
-/**
- * 2-колоночная живая фото-лента сторис друзей с кликабельными тегами мест (мост с Hostess Elite Social).
- */
-export function VenueStoriesGrid({ title = "Сейчас в городе", subtitle = "Живые кадры друзей с геотегами мест" }: { title?: string; subtitle?: string }) {
+export function VenueStoriesGrid({
+  title = "Сейчас в городе",
+  subtitle = "Живые кадры друзей с геотегами мест",
+}: {
+  title?: string;
+  subtitle?: string;
+}) {
   const open = useOpen();
   const [liked, setLiked] = useState<string[]>([]);
 
   return (
-    <section className="mb-7 px-4">
-      <div className="mb-3 flex items-end justify-between">
-        <div>
-          <div className="t-micro">Друзья · Live</div>
-          <h2 className="t-title mt-0.5">{title}</h2>
-          <p className="t-caption mt-0.5">{subtitle}</p>
-        </div>
+    <section className="mb-8 px-5">
+      <div className="mb-4">
+        <h2 className="t-title">{title}</h2>
+        <p className="t-caption mt-0.5">{subtitle}</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2.5">
-        {venueStories.map((st, idx) => {
+      <div className="grid grid-cols-2 gap-3">
+        {venueStories.map((st) => {
           const f = friends.find((x) => x.id === st.friendId)!;
           const v = venueById[st.venueId];
           const promo = st.promoId ? promoById[st.promoId] : null;
@@ -41,11 +41,10 @@ export function VenueStoriesGrid({ title = "Сейчас в городе", subti
               onKeyDown={(e) => e.key === "Enter" && (promo ? open.promo(promo) : open.venue(v))}
               className="press relative overflow-hidden rounded-[22px] bg-ink text-left text-white shadow-[var(--shadow-soft)]"
             >
-              <div className={cx("relative w-full", idx % 2 === 0 ? "aspect-[3/4.1]" : "aspect-[3/3.8]")}>
+              <div className="relative aspect-[3/4] w-full">
                 <Img src={st.photo} w={420} h={560} className="size-full object-cover" />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/82 via-black/15 to-black/32" />
 
-                {/* Автор сторис */}
                 <div className="absolute inset-x-2.5 top-2.5 flex items-center gap-1.5">
                   <img
                     src={sized(f.avatar, 56, 56)}
@@ -70,7 +69,6 @@ export function VenueStoriesGrid({ title = "Сейчас в городе", subti
                   </button>
                 </div>
 
-                {/* Низ: подпись и кликабельный геотег места */}
                 <div className="absolute inset-x-2.5 bottom-2.5">
                   <button
                     type="button"

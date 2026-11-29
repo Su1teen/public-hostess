@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
-import { promos, promosOfVenue } from "@/data/promos";
+import { promosOfVenue } from "@/data/promos";
 import { venueById, venues } from "@/data/venues";
 import { categories, categoryById, CITY_CENTER, districtById, districts, friends, moodMeta, USER_LOCATION } from "@/data/meta";
 import { eveningDrops } from "@/data/experiences";
@@ -777,18 +777,15 @@ export default function MapScreen({
         </div>
       )}
 
-      {/* Верхняя шапка с ProgressiveBlur + Liquid Glass чипами */}
+      {/* Верхняя шапка с ProgressiveBlur + Liquid Glass чипами (больше открытой карты как в Cashcaded / Drinkit) */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10">
-        <ProgressiveBlur edge="top" height={116} tint="#faf9f5" className="z-0" />
+        <ProgressiveBlur edge="top" height={104} tint="#faf9f5" className="z-0" />
         <div className="relative z-10 pt-safe text-center">
-          <div className="text-[17px] font-semibold tracking-[-0.02em] text-ink">Астана</div>
-          <div className="text-[12px] text-ink-2 t-num">
-            {ai
-              ? `ИИ подобрал ${plural(ai.picks.length, ["место", "места", "мест"])}`
-              : `${plural(promos.length, ["акция", "акции", "акций"])} · ${plural(venuesWithPromos.length, ["место", "места", "мест"])}`}
+          <div className="text-[16.5px] font-semibold tracking-[-0.02em] text-ink">
+            {ai ? `ИИ · ${plural(ai.picks.length, ["место", "места", "мест"])}` : "Астана"}
           </div>
         </div>
-        <div className="pointer-events-auto relative z-10 rail mt-2.5 gap-2 pb-3">
+        <div className="pointer-events-auto relative z-10 rail mt-2 gap-2 pb-2.5">
           {chips.map((c) => (
             <MapChip
               key={c.id}
@@ -850,7 +847,7 @@ export default function MapScreen({
         <div
           className={cx(
             "no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain",
-            panel.t === "nearby" ? "pb-nav" : "pb-[calc(var(--sab)+24px)]",
+            panel.t === "nearby" ? "pb-nav" : panel.t === "ai" ? "flex flex-col pb-[calc(var(--sab)+14px)]" : "pb-[calc(var(--sab)+24px)]",
           )}
         >
           <AnimatePresence mode="popLayout" initial={false}>
@@ -859,7 +856,8 @@ export default function MapScreen({
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              className={cx(panel.t === "ai" && "flex min-h-full flex-1 flex-col")}
             >
               {panel.t === "nearby" && (
                 <Nearby
@@ -870,6 +868,7 @@ export default function MapScreen({
                     return cat === "date" ? v.moods.includes("date") : v.category === cat;
                   })}
                   mode={mode}
+                  compact={snap === "peek"}
                   onVenue={(id) => {
                     if (cat === "drops" && dropByVenueId[id]) setActiveDrop(dropByVenueId[id]);
                     else selectVenue(id);
@@ -1051,12 +1050,14 @@ function Nearby({
   onAi,
   list,
   mode,
+  compact = false,
   onVenue,
   onDistrict,
 }: {
   onAi: () => void;
   list: Venue[];
   mode: Mode;
+  compact?: boolean;
   onVenue: (id: string) => void;
   onDistrict: (id: string) => void;
 }) {
@@ -1136,31 +1137,33 @@ function Nearby({
         })}
       </div>
 
-      <div className="mt-5 space-y-1.5 px-4">
-        <p className="t-micro pb-1">Все места рядом</p>
-        {sorted.slice(0, 8).map((v) => {
-          const cnt = promosOfVenue(v.id).length;
-          return (
-            <button
-              key={v.id}
-              type="button"
-              onClick={() => onVenue(v.id)}
-              className="press flex w-full items-center gap-3 rounded-[16px] p-1.5 text-left hover:bg-paper"
-            >
-              <VenueAvatar venue={v} size={42} />
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[14.5px] font-semibold tracking-[-0.012em]">{v.name}</span>
-                <span className="block truncate text-[12px] text-ink-3">
-                  {categoryById[v.category].label} · {districtById[v.districtId].name} · {kmLabel(distanceKm(v.coords))}
+      {!compact && (
+        <div className="mt-6 space-y-1.5 px-4">
+          <h3 className="pb-1 text-[14px] font-semibold tracking-[-0.012em] text-ink-2">Все места рядом</h3>
+          {sorted.slice(0, 8).map((v) => {
+            const cnt = promosOfVenue(v.id).length;
+            return (
+              <button
+                key={v.id}
+                type="button"
+                onClick={() => onVenue(v.id)}
+                className="press flex w-full items-center gap-3 rounded-[16px] p-1.5 text-left hover:bg-paper"
+              >
+                <VenueAvatar venue={v} size={42} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[14.5px] font-semibold tracking-[-0.012em]">{v.name}</span>
+                  <span className="block truncate text-[12px] text-ink-3">
+                    {categoryById[v.category].label} · {districtById[v.districtId].name} · {kmLabel(distanceKm(v.coords))}
+                  </span>
                 </span>
-              </span>
-              <span className="rounded-full bg-paper px-2.5 py-1 text-[12px] font-semibold text-ink t-num">
-                {plural(cnt, ["акция", "акции", "акций"])}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                <span className="rounded-full bg-paper px-2.5 py-1 text-[12px] font-semibold text-ink t-num">
+                  {plural(cnt, ["акция", "акции", "акций"])}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
@@ -1356,9 +1359,9 @@ function AiPanel({
   }
 
   return (
-    <div className="px-4">
+    <div className="flex min-h-full flex-1 flex-col px-4">
       <div className="flex items-center gap-3">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-white">
+        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-white shadow-[0_8px_20px_-8px_rgb(18_19_22/0.55)]">
           <AiMark size={19} tone="dark" thinking={thinking >= 0} />
         </span>
         <div className="min-w-0 flex-1">
@@ -1375,157 +1378,166 @@ function AiPanel({
         </button>
       </div>
 
-      {asked && (
-        <motion.div
-          initial={{ opacity: 0, y: 8, scale: 0.97 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={spring.base}
-          className="ml-auto mt-4 w-fit max-w-[85%] rounded-[20px] rounded-br-[6px] bg-ink px-4 py-2.5 text-[14.5px] leading-snug text-white"
-        >
-          {asked}
-        </motion.div>
-      )}
-
-      <AnimatePresence mode="wait">
-        {thinking >= 0 && (
+      <div className="flex-1">
+        {asked && (
           <motion.div
-            key={thinking}
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            className="ai-text-shine mt-4 text-[14.5px] font-medium"
+            initial={{ opacity: 0, y: 8, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={spring.base}
+            className="ml-auto mt-5 w-fit max-w-[85%] rounded-[22px] rounded-br-[6px] bg-ink px-4 py-2.5 text-[14.5px] leading-snug text-white shadow-sm"
           >
-            {THINKING[thinking]}
+            {asked}
           </motion.div>
         )}
-      </AnimatePresence>
 
-      {answer && thinking < 0 && (
-        <motion.div
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={spring.base}
-          className="mt-4"
-        >
-          <p className="text-[15px] leading-relaxed text-ink">{answer.intro}</p>
-
-          <div className="-mx-4 mt-4">
-            <div className="rail gap-3 pb-1">
-              {answer.picks.map((p, i) => (
-                <motion.div
-                  key={p.promo.id}
-                  initial={{ opacity: 0, y: 14 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.06, ...spring.base }}
-                  className="snap-start"
-                >
-                  <PromoMini promo={p.promo} index={i} />
-                  <button
-                    type="button"
-                    onClick={() => onPick(p.venue.id)}
-                    className="mt-1.5 w-[244px] text-left text-[12px] leading-snug text-ink-2"
-                  >
-                    <span className="font-semibold text-ink">{p.venue.name}</span> ·{" "}
-                    {p.reasons.slice(1, 3).join(" · ")}
-                    <span className="mt-0.5 block font-semibold text-accent t-num">
-                      ≈ {tenge(p.total)}
-                      {answer.intent.people > 1 ? ` на ${answer.intent.people}` : ""} · показать на карте →
-                    </span>
-                  </button>
-                </motion.div>
-              ))}
-            </div>
-          </div>
-
-          <p className="mt-3.5 text-[14px] leading-relaxed text-ink-2">{answer.outro}</p>
-
-          <div className="mt-4 flex gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                actions.saveCollection(
-                  asked,
-                  answer.picks.map((p) => p.promo.id),
-                );
-                haptic(12);
-                toast({ title: "Подборка сохранена", body: "Она ждёт в разделе «Моё»" });
-              }}
-              className="press flex h-11 flex-1 items-center justify-center gap-2 rounded-[15px] bg-ink text-[13.5px] font-semibold text-white"
+        <AnimatePresence mode="wait">
+          {thinking >= 0 && (
+            <motion.div
+              key={thinking}
+              initial={{ opacity: 0, y: 4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              className="mt-5 inline-flex items-center gap-2 rounded-full bg-paper px-3.5 py-2"
             >
-              <Bookmark className="size-4" strokeWidth={ICON_STROKE} /> Сохранить
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                const txt = `${asked}\n\n${answer.picks
-                  .map((p, i) => `${i + 1}. ${p.venue.name} — ${p.promo.title} (${p.promo.badge})`)
-                  .join("\n")}`;
-                const r = await shareLink("Подборка Hostess", txt, `${location.origin}/map`);
-                if (r === "copied") toast({ title: "Подборка скопирована" });
-              }}
-              className="press flex h-11 flex-1 items-center justify-center gap-2 rounded-[15px] bg-stone text-[13.5px] font-semibold text-ink"
-            >
-              <Send className="size-4" strokeWidth={ICON_STROKE} /> Другу
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                onReset();
-                setAsked("");
-                setTimeout(() => input.current?.focus(), 60);
-              }}
-              aria-label="Новый вопрос"
-              className="press grid size-11 shrink-0 place-items-center rounded-[15px] bg-stone text-ink"
-            >
-              <RotateCcw className="size-4" strokeWidth={ICON_STROKE} />
-            </button>
-          </div>
-        </motion.div>
-      )}
-
-      {!answer && thinking < 0 && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {AI_SUGGESTIONS.map((s) => (
-            <button
-              key={s}
-              type="button"
-              onClick={() => submit(s)}
-              className="press rounded-[15px] bg-paper px-3.5 py-2.5 text-left text-[13.5px] leading-snug text-ink shadow-[var(--shadow-hairline)]"
-            >
-              {s}
-            </button>
-          ))}
-        </div>
-      )}
-
-      {/* Чистое поле ввода без стандартного синего прямоугольника браузера */}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit(q);
-        }}
-        className="mt-4 flex items-center gap-2 rounded-[20px] bg-paper p-1.5 pl-4 transition-shadow focus-within:ring-2 focus-within:ring-accent/25"
-      >
-        <input
-          ref={input}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          onFocus={onFocus}
-          placeholder="Опишите вечер, бюджет и компанию…"
-          className="min-w-0 flex-1 bg-transparent text-[14.5px] text-ink placeholder:text-ink-3"
-        />
-        <button
-          type="submit"
-          disabled={!q.trim()}
-          aria-label="Отправить"
-          className={cx(
-            "press grid size-10 shrink-0 place-items-center rounded-full transition-colors",
-            q.trim() ? "bg-ink text-white" : "bg-stone-2 text-ink-3",
+              <AiMark size={14} tone="accent" thinking />
+              <span className="ai-text-shine text-[13.5px] font-medium">{THINKING[thinking]}</span>
+            </motion.div>
           )}
+        </AnimatePresence>
+
+        {answer && thinking < 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={spring.base}
+            className="mt-4"
+          >
+            <p className="text-[15px] leading-relaxed text-ink">{answer.intro}</p>
+
+            <div className="-mx-4 mt-4">
+              <div className="rail gap-3 pb-1">
+                {answer.picks.map((p, i) => (
+                  <motion.div
+                    key={p.promo.id}
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.06, ...spring.base }}
+                    className="snap-start"
+                  >
+                    <PromoMini promo={p.promo} index={i} />
+                    <button
+                      type="button"
+                      onClick={() => onPick(p.venue.id)}
+                      className="mt-1.5 w-[244px] text-left text-[12px] leading-snug text-ink-2"
+                    >
+                      <span className="font-semibold text-ink">{p.venue.name}</span> ·{" "}
+                      {p.reasons.slice(1, 3).join(" · ")}
+                      <span className="mt-0.5 block font-semibold text-accent t-num">
+                        ≈ {tenge(p.total)}
+                        {answer.intent.people > 1 ? ` на ${answer.intent.people}` : ""} · показать на карте →
+                      </span>
+                    </button>
+                  </motion.div>
+                ))}
+              </div>
+            </div>
+
+            <p className="mt-3.5 text-[14px] leading-relaxed text-ink-2">{answer.outro}</p>
+
+            <div className="mt-4 flex gap-2 pb-2">
+              <button
+                type="button"
+                onClick={() => {
+                  actions.saveCollection(
+                    asked,
+                    answer.picks.map((p) => p.promo.id),
+                  );
+                  haptic(12);
+                  toast({ title: "Подборка сохранена", body: "Она ждёт в «Кошелёк → Сохранённые»" });
+                }}
+                className="press flex h-11 flex-1 items-center justify-center gap-2 rounded-[15px] bg-ink text-[13.5px] font-semibold text-white"
+              >
+                <Bookmark className="size-4" strokeWidth={ICON_STROKE} /> Сохранить
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const txt = `${asked}\n\n${answer.picks
+                    .map((p, i) => `${i + 1}. ${p.venue.name} — ${p.promo.title} (${p.promo.badge})`)
+                    .join("\n")}`;
+                  const r = await shareLink("Подборка Hostess", txt, `${location.origin}/map`);
+                  if (r === "copied") toast({ title: "Подборка скопирована" });
+                }}
+                className="press flex h-11 flex-1 items-center justify-center gap-2 rounded-[15px] bg-stone text-[13.5px] font-semibold text-ink"
+              >
+                <Send className="size-4" strokeWidth={ICON_STROKE} /> Другу
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  onReset();
+                  setAsked("");
+                  setTimeout(() => input.current?.focus(), 60);
+                }}
+                aria-label="Новый вопрос"
+                className="press grid size-11 shrink-0 place-items-center rounded-[15px] bg-stone text-ink"
+              >
+                <RotateCcw className="size-4" strokeWidth={ICON_STROKE} />
+              </button>
+            </div>
+          </motion.div>
+        )}
+
+        {!answer && thinking < 0 && (
+          <div className="mt-5 space-y-2">
+            {AI_SUGGESTIONS.map((s, i) => (
+              <motion.button
+                key={s}
+                type="button"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.04, duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+                onClick={() => submit(s)}
+                className="press flex w-full items-center justify-between gap-3 rounded-[18px] bg-paper px-4 py-3 text-left text-[14px] leading-snug text-ink shadow-[var(--shadow-hairline)]"
+              >
+                <span>{s}</span>
+                <ArrowUp className="size-3.5 shrink-0 rotate-45 text-ink-3" />
+              </motion.button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Закреплённый нижний композер ИИ-чата (не болтается в середине экрана!) */}
+      <div className="sticky bottom-0 mt-auto bg-gradient-to-t from-surface via-surface/96 to-transparent pt-4">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit(q);
+          }}
+          className="liquid-glass flex items-center gap-2 rounded-full p-1.5 pl-4 transition-shadow focus-within:ring-2 focus-within:ring-accent/25"
         >
-          <ArrowUp className="size-4" strokeWidth={2.2} />
-        </button>
-      </form>
+          <input
+            ref={input}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            onFocus={onFocus}
+            placeholder="Опишите вечер, бюджет и компанию…"
+            className="min-w-0 flex-1 bg-transparent text-[14.5px] text-ink placeholder:text-ink-3"
+          />
+          <button
+            type="submit"
+            disabled={!q.trim()}
+            aria-label="Отправить"
+            className={cx(
+              "press grid size-10 shrink-0 place-items-center rounded-full transition-colors",
+              q.trim() ? "bg-ink text-white" : "bg-stone text-ink-3",
+            )}
+          >
+            <ArrowUp className="size-4" strokeWidth={2.2} />
+          </button>
+        </form>
+      </div>
     </div>
   );
 }

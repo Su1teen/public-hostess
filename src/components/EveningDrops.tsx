@@ -1,6 +1,6 @@
-import { AnimatePresence, motion, useMotionValue, useTransform } from "motion/react";
+import { AnimatePresence, animate, motion, useMotionValue, useTransform } from "motion/react";
 import { Check, ChevronRight, Clock, Package, Sparkles, X } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { eveningDrops } from "@/data/experiences";
 import { venueById } from "@/data/venues";
 import type { EveningDrop } from "@/data/types";
@@ -10,7 +10,12 @@ import { track } from "@/lib/analytics";
 import { cx, distanceKm, haptic, kmLabel, tenge } from "@/lib/utils";
 import { AppPortal, ICON_STROKE, Img, VenueAvatar, spring, toast, useOpen } from "./ui";
 
-export function EveningDropsRail({ onSelectDrop }: { onSelectDrop: (d: EveningDrop) => void }) {
+/**
+ * Полноценный спокойный экран-линза «Дропы» (вечерние боксы со смены −65%):
+ * — крупные полноширинные фото без перегрузки бейджами;
+ * — прозрачный состав, тактильные слоты и моментальный Slide-to-Reserve.
+ */
+export function EveningDropsList({ onSelectDrop }: { onSelectDrop: (d: EveningDrop) => void }) {
   const reserved = userStore.use((s) => s.reservedDrops);
   const totalLeft = eveningDrops.reduce(
     (sum, d) => sum + Math.max(0, d.leftBoxes - (reserved.some((r) => r.dropId === d.id) ? 1 : 0)),
@@ -18,27 +23,18 @@ export function EveningDropsRail({ onSelectDrop }: { onSelectDrop: (d: EveningDr
   );
 
   return (
-    <section className="mb-7">
-      <div className="flex items-end justify-between px-4 pb-3">
+    <section className="px-5 pb-6">
+      <div className="mb-5 flex items-end justify-between gap-3">
         <div>
-          <div className="t-micro mb-1 flex items-center gap-1.5 !text-[#b45309]">
-            <span className="relative inline-flex size-1.5">
-              <span
-                className="absolute inset-0 rounded-full bg-[#d97706]"
-                style={{ animation: "live-dot 2s ease-out infinite" }}
-              />
-              <span className="relative size-1.5 rounded-full bg-[#d97706]" />
-            </span>
-            Вечерние дропы · −65%
-          </div>
-          <h2 className="t-title">Свежие боксы со смены</h2>
+          <h2 className="t-display">Боксы со смены</h2>
+          <p className="t-caption mt-1">Свежая выпечка, роллы и боулы перед закрытием</p>
         </div>
-        <span className="rounded-full bg-[#fef3c7] px-2.5 py-1 text-[11.5px] font-semibold text-[#92400e] t-num">
-          {totalLeft} боксов
+        <span className="shrink-0 rounded-full bg-[#fef3c7] px-3 py-1 text-[12px] font-semibold text-[#92400e] t-num">
+          {totalLeft} осталось
         </span>
       </div>
 
-      <div className="rail gap-3">
+      <div className="space-y-8">
         {eveningDrops.map((d) => {
           const v = venueById[d.venueId];
           const isReserved = reserved.some((r) => r.dropId === d.id);
@@ -49,78 +45,66 @@ export function EveningDropsRail({ onSelectDrop }: { onSelectDrop: (d: EveningDr
             <motion.button
               key={d.id}
               type="button"
-              whileTap={{ scale: 0.97 }}
+              whileTap={{ scale: 0.98 }}
               transition={spring.snappy}
               onClick={() => {
                 haptic(6);
                 onSelectDrop(d);
               }}
-              style={{ ["--glow" as string]: d.accent }}
-              className="poster-ambient group relative w-[258px] shrink-0 snap-start overflow-hidden rounded-[24px] bg-surface text-left"
+              className="block w-full text-left"
             >
-              <div className="relative aspect-[16/11] w-full overflow-hidden bg-stone">
-                <Img src={d.photo} w={520} h={360} className="size-full object-cover" />
-                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-black/15" />
+              {/* Чистое фото — ровно 2 сигнала */}
+              <div className="relative overflow-hidden rounded-[24px] bg-stone shadow-[0_14px_32px_-20px_rgb(18_19_22/0.3)]">
+                <Img src={d.photo} w={760} h={460} className="aspect-[16/10] w-full object-cover" />
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-black/15" />
 
-                {/* Верхняя строка: скидка + статус */}
-                <div className="absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-2">
-                  <span className="rounded-full bg-white px-2.5 py-1 text-[12.5px] font-semibold leading-none text-ink shadow-sm t-num">
-                    −{pct}%
+                <span className="absolute left-3.5 top-3.5 rounded-full bg-white/95 px-3 py-1 text-[13px] font-semibold text-ink shadow-sm t-num">
+                  −{pct}%
+                </span>
+                {isReserved ? (
+                  <span className="absolute right-3.5 top-3.5 inline-flex items-center gap-1 rounded-full bg-live px-3 py-1 text-[11.5px] font-semibold text-white">
+                    <Check className="size-3.5" strokeWidth={2.5} /> Забронирован
                   </span>
-                  {isReserved ? (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-live px-2.5 py-1 text-[11px] font-semibold text-white">
-                      <Check className="size-3" strokeWidth={2.5} /> Ваш бокс
-                    </span>
-                  ) : (
-                    <span className="frost-dark inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-white t-num">
-                      <Clock className="size-3" /> {d.pickupWindow.replace("Сегодня · ", "")}
-                    </span>
-                  )}
-                </div>
-
-                {/* Низ фото: заведение + название */}
-                <div className="absolute inset-x-3 bottom-2.5 text-white">
-                  <div className="flex items-center gap-1.5 text-[11.5px] text-white/80">
-                    <VenueAvatar venue={v} size={18} />
-                    <span className="truncate font-medium">{v.name}</span>
-                    <span>· {kmLabel(distanceKm(v.coords))}</span>
-                  </div>
-                  <div className="mt-1 truncate text-[16px] font-semibold leading-tight tracking-[-0.018em]">
-                    {d.title}
-                  </div>
-                </div>
+                ) : (
+                  <span className="frost-dark absolute right-3.5 top-3.5 inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11.5px] font-medium text-white t-num">
+                    <Clock className="size-3" /> {d.pickupWindow.replace("Сегодня · ", "")}
+                  </span>
+                )}
               </div>
 
-              {/* Нижняя часть карточки: состав, шкала слотов и якорная цена */}
-              <div className="p-3">
-                <p className="line-clamp-2 min-h-[32px] text-[12px] leading-snug text-ink-2">{d.contentsHint}</p>
-
-                {/* Тактильные слоты оставшихся боксов */}
-                <div className="mt-2.5 flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1">
-                    {Array.from({ length: d.totalBoxes }, (_, i) => (
-                      <span
-                        key={i}
-                        className={cx(
-                          "h-1.5 w-3.5 rounded-full transition-colors",
-                          i < left ? "bg-[#d97706]" : "bg-stone-2",
-                        )}
-                      />
-                    ))}
-                  </div>
-                  <span className="text-[11px] font-semibold text-ink-2 t-num">
-                    {left > 0 ? `Осталось ${left} из ${d.totalBoxes}` : "Разобрано"}
-                  </span>
+              {/* Чистая типографика прямо на холсте */}
+              <div className="mt-3">
+                <div className="flex items-center gap-2 text-[12.5px] font-medium text-ink-2">
+                  <VenueAvatar venue={v} size={20} />
+                  <span>{v.name}</span>
+                  <span>· {kmLabel(distanceKm(v.coords))}</span>
+                  <span>· {d.dietaryTag}</span>
                 </div>
+                <h3 className="mt-1 text-[19px] font-semibold leading-tight tracking-[-0.02em] text-ink">{d.title}</h3>
+                <p className="mt-1 text-[13.5px] leading-snug text-ink-2">{d.contentsHint}</p>
 
-                <div className="mt-2.5 flex items-baseline justify-between border-t border-line pt-2.5">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-[17px] font-semibold tracking-[-0.02em] text-ink t-num">
-                      {tenge(d.dropPrice)}
-                    </span>
-                    <span className="text-[12px] text-ink-3 line-through t-num">{tenge(d.originalPrice)}</span>
+                <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-3">
+                  <div>
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-[18px] font-semibold tracking-[-0.02em] text-ink t-num">
+                        {tenge(d.dropPrice)}
+                      </span>
+                      <span className="text-[12.5px] text-ink-3 line-through t-num">{tenge(d.originalPrice)}</span>
+                    </div>
+                    <div className="mt-1 flex items-center gap-1.5">
+                      {Array.from({ length: d.totalBoxes }, (_, i) => (
+                        <span
+                          key={i}
+                          className={cx("h-1.5 w-3.5 rounded-full", i < left ? "bg-[#d97706]" : "bg-stone-2")}
+                        />
+                      ))}
+                      <span className="ml-1 text-[11.5px] font-medium text-ink-3 t-num">
+                        {left > 0 ? `${left} из ${d.totalBoxes}` : "Разобрано"}
+                      </span>
+                    </div>
                   </div>
-                  <span className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-accent">
+
+                  <span className="inline-flex h-10 items-center gap-1 rounded-full bg-ink px-4 text-[13px] font-semibold text-white">
                     {isReserved ? "Открыть QR" : "Забрать"} <ChevronRight className="size-3.5" />
                   </span>
                 </div>
@@ -134,8 +118,55 @@ export function EveningDropsRail({ onSelectDrop }: { onSelectDrop: (d: EveningDr
 }
 
 /**
+ * Компактная строка-тизер Вечерних дропов для главной линзы «Сегодня» (референс Uber Status Bar на 60fps.design).
+ */
+export function EveningDropsTeaser({ onOpenDrops }: { onOpenDrops: () => void }) {
+  const reserved = userStore.use((s) => s.reservedDrops);
+  const totalLeft = eveningDrops.reduce(
+    (sum, d) => sum + Math.max(0, d.leftBoxes - (reserved.some((r) => r.dropId === d.id) ? 1 : 0)),
+    0,
+  );
+
+  return (
+    <div className="mb-8 px-5">
+      <button
+        type="button"
+        onClick={() => {
+          haptic(6);
+          onOpenDrops();
+        }}
+        className="press flex w-full items-center gap-3.5 rounded-[22px] bg-surface p-3.5 text-left shadow-[var(--shadow-soft)]"
+      >
+        <div className="flex shrink-0 -space-x-3">
+          {eveningDrops.slice(0, 3).map((d) => (
+            <Img
+              key={d.id}
+              src={d.photo}
+              w={88}
+              h={88}
+              className="size-9 shrink-0 rounded-full border-2 border-surface object-cover"
+            />
+          ))}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[14.5px] font-semibold tracking-[-0.015em] text-ink">
+            Вечерние боксы со смены
+          </div>
+          <div className="mt-0.5 truncate text-[12.5px] text-ink-2 t-num">
+            {totalLeft} боксов сегодня · до −66%
+          </div>
+        </div>
+        <span className="grid size-8 shrink-0 place-items-center rounded-full bg-paper text-ink">
+          <ChevronRight className="size-4" strokeWidth={2} />
+        </span>
+      </button>
+    </div>
+  );
+}
+
+/**
  * Шторка бронирования Вечернего дропа с тактильным Slide-to-Reserve и живым QR-кодом.
- * Всегда рендерится на z-[95] поверх всего интерфейса — ноль перекрытий!
+ * Порталируется в #app-frame на z-[120] поверх BottomNav.
  */
 export function DropSheet({ drop, onClose }: { drop: EveningDrop | null; onClose: () => void }) {
   const reserved = userStore.use((s) => (drop ? s.reservedDrops.find((r) => r.dropId === drop.id) : undefined));
@@ -219,7 +250,6 @@ function DropSheetBody({
 
   return (
     <div>
-      {/* Фото-шапка */}
       <div className="relative h-[220px] overflow-hidden bg-ink">
         <Img src={drop.photo} w={840} h={480} eager className="size-full object-cover" />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#faf9f6] via-black/15 to-black/35" />
@@ -233,7 +263,7 @@ function DropSheetBody({
         </button>
         <div className="absolute left-4 top-4 flex items-center gap-2">
           <span className="rounded-full bg-[#d97706] px-3 py-1 text-[12px] font-semibold text-white t-num">
-            Вечерний дроп −{pct}%
+            −{pct}%
           </span>
           <span className="frost-dark rounded-full px-2.5 py-1 text-[11.5px] font-medium text-white">
             {drop.dietaryTag}
@@ -254,7 +284,6 @@ function DropSheetBody({
 
         <h3 className="t-display mt-3">{drop.title}</h3>
 
-        {/* Прозрачный состав бокса */}
         <div className="mt-3 rounded-[20px] bg-surface p-3.5 shadow-[var(--shadow-hairline)]">
           <div className="flex items-center gap-2 text-[12px] font-semibold text-ink-2">
             <Package className="size-4 text-[#d97706]" strokeWidth={ICON_STROKE} />
@@ -271,7 +300,6 @@ function DropSheetBody({
           </div>
         </div>
 
-        {/* Якорная цена и экономия */}
         <div className="mt-3 flex items-center justify-between rounded-[20px] bg-paper px-4 py-3">
           <div>
             <div className="text-[11.5px] text-ink-3">Наполнение витрины на ~{tenge(drop.originalPrice)}</div>
@@ -284,7 +312,6 @@ function DropSheetBody({
           </div>
         </div>
 
-        {/* Либо активный QR-пасс, либо тактильный Slide-to-Reserve */}
         {reservedCode && qr ? (
           <motion.div
             initial={{ opacity: 0, scale: 0.96 }}
@@ -294,7 +321,7 @@ function DropSheetBody({
           >
             <div className="flex items-center justify-between">
               <div>
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#e5b95c]">
+                <div className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#e5b95c]">
                   <Sparkles className="size-3.5" /> Бокс закреплён за вами
                 </div>
                 <div className="t-mono mt-1.5 text-[18px] font-semibold tracking-[0.06em]">{reservedCode}</div>
@@ -329,14 +356,26 @@ function DropSheetBody({
   );
 }
 
-/** Тактильный слайдер «Свайп чтобы забрать» (работает и свайпом, и быстрым нажатием по треку). */
 function SlideToReserve({ label, onConfirm }: { label: string; onConfirm: () => void }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const x = useMotionValue(0);
   const [done, setDone] = useState(false);
-  const maxDrag = 250;
-  const textOpacity = useTransform(x, [0, 110], [1, 0]);
-  const fillWidth = useTransform(x, [0, maxDrag], [56, 360]);
+  const [maxDrag, setMaxDrag] = useState(250);
+
+  // Точно измеряем реальную ширину трека: белый кружок (44px) + 6px отступы с каждой стороны = 56px
+  useEffect(() => {
+    const el = trackRef.current;
+    if (!el) return;
+    const measure = () => setMaxDrag(Math.max(120, el.clientWidth - 56));
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  // Заливка строго привязана к правому краю бегунка (x + 44px) — ноль вылетания и неравномерности!
+  const fillWidth = useTransform(x, (v) => Math.max(44, Math.min(maxDrag + 44, v + 44)));
+  const textOpacity = useTransform(x, [0, Math.min(110, maxDrag * 0.45)], [1, 0]);
 
   return (
     <div
@@ -344,38 +383,40 @@ function SlideToReserve({ label, onConfirm }: { label: string; onConfirm: () => 
       onClick={() => {
         if (!done) {
           setDone(true);
-          onConfirm();
+          animate(x, maxDrag, { duration: 0.28, ease: [0.16, 1, 0.3, 1] });
+          setTimeout(onConfirm, 140);
         }
       }}
-      className="relative flex h-[56px] w-full cursor-pointer items-center overflow-hidden rounded-full bg-ink p-1.5 text-white shadow-[0_14px_30px_-14px_rgb(18_19_22/0.6)] select-none"
+      className="relative flex h-[56px] w-full cursor-pointer items-center overflow-hidden rounded-full bg-ink p-[6px] text-white shadow-[0_14px_30px_-14px_rgb(18_19_22/0.6)] select-none"
     >
       <motion.div
         aria-hidden
         style={{ width: fillWidth }}
-        className="pointer-events-none absolute inset-y-1.5 left-1.5 rounded-full bg-[#d97706]/30"
+        className="pointer-events-none absolute bottom-[6px] left-[6px] top-[6px] rounded-full bg-[#d97706]/35"
       />
       <motion.div
         style={{ opacity: textOpacity }}
-        className="pointer-events-none absolute inset-0 grid place-items-center pl-8 text-[14px] font-semibold tracking-[-0.01em]"
+        className="pointer-events-none absolute inset-0 grid place-items-center pl-9 text-[14px] font-semibold tracking-[-0.01em]"
       >
         {label}
       </motion.div>
       <motion.div
         drag="x"
         dragConstraints={{ left: 0, right: maxDrag }}
-        dragElastic={0.05}
+        dragElastic={0}
+        dragMomentum={false}
         style={{ x }}
         onClick={(e) => e.stopPropagation()}
         onDragEnd={(_, info) => {
-          const width = (trackRef.current?.offsetWidth ?? 320) - 60;
-          if (info.offset.x > width * 0.55) {
+          if (x.get() > maxDrag * 0.62 || info.velocity.x > 550) {
             setDone(true);
-            onConfirm();
+            animate(x, maxDrag, spring.snappy);
+            setTimeout(onConfirm, 120);
           } else {
-            x.set(0);
+            animate(x, 0, spring.base);
           }
         }}
-        className="relative z-10 grid size-[44px] place-items-center rounded-full bg-white text-ink shadow-md"
+        className="relative z-10 grid size-[44px] shrink-0 place-items-center rounded-full bg-white text-ink shadow-md"
       >
         <ChevronRight className="size-5" strokeWidth={2.4} />
       </motion.div>

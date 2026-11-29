@@ -13,6 +13,12 @@ const tabs = [
   { path: "/profile", label: "Профиль", Icon: UserRound },
 ] as const;
 
+/**
+ * Apple iOS 26 Liquid Glass Bottom Navigation:
+ * — математически концентрические радиусы: внешняя капсула h-[64px] rounded-[32px] p-[5px],
+ *   внутренняя линза активного таба inset-0 rounded-[27px] (32 - 5 = 27px — идеальная дуга на краях!);
+ * — стеклянная линза с верхним бликом и пружинным полётом (layoutId) + мягкий lift иконки.
+ */
 export function BottomNav({ active, hidden = false }: { active: string; hidden?: boolean }) {
   const navigate = useNavigate();
   const badgeCount = userStore.use((s) => s.reservedDrops.length + s.bookedEvents.length);
@@ -21,15 +27,15 @@ export function BottomNav({ active, hidden = false }: { active: string; hidden?:
     <motion.nav
       aria-label="Навигация"
       initial={false}
-      animate={{ y: hidden ? 112 : 0, opacity: hidden ? 0 : 1 }}
+      animate={{ y: hidden ? 116 : 0, opacity: hidden ? 0 : 1 }}
       transition={spring.base}
       className={cx(
-        "pointer-events-none absolute inset-x-0 bottom-0 z-50 flex justify-center px-3.5",
+        "pointer-events-none absolute inset-x-0 bottom-0 z-50 flex justify-center px-4",
         hidden && "pointer-events-none",
       )}
       style={{ paddingBottom: "calc(var(--sab) + 10px)" }}
     >
-      <div className="liquid-glass pointer-events-auto flex h-[var(--nav-h)] w-full max-w-[396px] items-center justify-around rounded-[28px] px-1.5">
+      <div className="liquid-glass-nav pointer-events-auto flex h-[var(--nav-h)] w-full max-w-[392px] items-center gap-1 rounded-[32px] p-[5px]">
         {tabs.map((t) => {
           if (t.path === "ai")
             return (
@@ -37,13 +43,14 @@ export function BottomNav({ active, hidden = false }: { active: string; hidden?:
                 key="ai"
                 type="button"
                 aria-label="Спросить ИИ-консьержа"
-                whileTap={{ scale: 0.9 }}
+                whileTap={{ scale: 0.88 }}
+                whileHover={{ scale: 1.04 }}
                 transition={spring.snappy}
                 onClick={() => {
                   haptic(10);
                   navigate("/map?ai=1");
                 }}
-                className="relative grid size-[48px] place-items-center rounded-full bg-ink text-white shadow-[0_10px_22px_-8px_rgb(18_19_22/0.65),inset_0_1px_0_rgb(255_255_255/0.22)]"
+                className="relative mx-0.5 grid size-[50px] shrink-0 place-items-center rounded-full bg-ink text-white shadow-[0_10px_24px_-8px_rgb(18_19_22/0.7),inset_0_1px_0.5px_rgb(255_255_255/0.28),0_0_0_1px_rgb(255_255_255/0.12)]"
               >
                 <AiMark size={22} tone="dark" />
               </motion.button>
@@ -55,7 +62,7 @@ export function BottomNav({ active, hidden = false }: { active: string; hidden?:
             <motion.button
               key={t.path}
               type="button"
-              whileTap={{ scale: 0.92 }}
+              whileTap={{ scale: 0.93 }}
               transition={spring.snappy}
               onClick={() => {
                 if (!on) haptic(6);
@@ -63,32 +70,36 @@ export function BottomNav({ active, hidden = false }: { active: string; hidden?:
               }}
               aria-current={on ? "page" : undefined}
               className={cx(
-                "relative flex h-full w-[66px] flex-col items-center justify-center gap-0.5 transition-colors duration-200",
-                on ? "text-ink" : "text-ink-3",
+                "relative flex h-full flex-1 flex-col items-center justify-center gap-0.5 rounded-[27px] transition-colors duration-200",
+                on ? "text-ink" : "text-ink-2/75",
               )}
             >
               {on && (
                 <motion.span
                   layoutId="nav-pill"
-                  className="absolute inset-x-1 inset-y-1.5 rounded-[20px] bg-ink/[0.065]"
-                  transition={spring.base}
+                  className="liquid-glass-lens absolute inset-0 rounded-[27px]"
+                  transition={{ type: "spring", stiffness: 420, damping: 32, mass: 0.85 }}
                 />
               )}
-              <span className="relative">
-                <Icon className="size-[21px]" strokeWidth={on ? 2.1 : ICON_STROKE} />
+              <motion.span
+                className="relative"
+                animate={{ y: on ? -1 : 0, scale: on ? 1.04 : 1 }}
+                transition={spring.snappy}
+              >
+                <Icon className="size-[20px]" strokeWidth={on ? 2.15 : ICON_STROKE} />
                 {t.path === "/saved" && badgeCount > 0 && (
                   <motion.span
                     key={badgeCount}
-                    initial={{ scale: 1.4 }}
+                    initial={{ scale: 1.35 }}
                     animate={{ scale: 1 }}
                     transition={spring.snappy}
-                    className="absolute -right-2.5 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-[#d97706] px-1 text-[9.5px] font-semibold text-white t-num"
+                    className="absolute -right-2.5 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-[#d97706] px-1 text-[9.5px] font-semibold text-white ring-1 ring-white t-num"
                   >
                     {badgeCount}
                   </motion.span>
                 )}
-              </span>
-              <span className={cx("relative text-[10px] tracking-[-0.005em]", on ? "font-semibold" : "font-medium")}>
+              </motion.span>
+              <span className={cx("relative text-[10px] leading-none tracking-[-0.005em]", on ? "font-semibold" : "font-medium")}>
                 {t.label}
               </span>
             </motion.button>

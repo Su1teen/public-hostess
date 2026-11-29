@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from "motion/react";
-import { Check, Crown, MapPin, Nfc, Package, QrCode, Smartphone, Sparkles, Ticket as TicketIcon, X } from "lucide-react";
+import { Check, Crown, MapPin, Nfc, Package, QrCode, Smartphone, Ticket as TicketIcon, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { cityEvents, dropById, loyaltyCards } from "@/data/experiences";
 import { venueById } from "@/data/venues";
@@ -9,9 +9,16 @@ import { actions, userStore } from "@/lib/store";
 import { cx, haptic, tenge } from "@/lib/utils";
 import { AppPortal, ICON_STROKE, Img, VenueAvatar, spring, toast, useOpen } from "./ui";
 
+/**
+ * Hostess Wallet (референсы Turf Passbook на Refero + Pocket Pass на 21st.dev + Airbnb Card Split на 60fps.design):
+ * — спокойная Platinum-карта баланса с 3D-бликом;
+ * — стопка фото-карт лояльности, заправленных в тактильный Passbook-карман снизу;
+ * — нажатие вытягивает карту и открывает чистый QR + Hostess NFC поверх всего (AppPortal z-[120]).
+ */
 export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => void }) {
   const s = userStore.use();
   const [selectedCard, setSelectedCard] = useState<LoyaltyCard | null>(null);
+  const [fanned, setFanned] = useState(false);
   const open = useOpen();
 
   const totalPoints = loyaltyCards.reduce((sum, c) => sum + c.points, 0);
@@ -19,8 +26,8 @@ export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => v
   const toBlack = Math.max(0, 91 - totalVisits);
 
   return (
-    <div className="space-y-5">
-      {/* 1. Статус-карта резидента Hostess Elite (обсидиан × шампань-золото + 3D блик) */}
+    <div className="space-y-8">
+      {/* 1. Карта резидента Hostess Platinum */}
       <ResidentPassCard
         points={totalPoints}
         visits={totalVisits}
@@ -36,12 +43,10 @@ export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => v
         }}
       />
 
-      {/* 2. Забронированные вечерние дропы и билеты (если есть) */}
+      {/* 2. Активные пропуска на сегодня (только если есть брони/билеты) */}
       {(s.reservedDrops.length > 0 || s.bookedEvents.length > 0) && (
         <section>
-          <div className="t-micro mb-2.5 flex items-center gap-1.5">
-            <Sparkles className="size-3 text-[#b45309]" /> Активные пропуска на сегодня
-          </div>
+          <h2 className="t-title mb-3">На сегодня</h2>
           <div className="space-y-2.5">
             {s.reservedDrops.map((r) => {
               const d = dropById[r.dropId];
@@ -56,8 +61,8 @@ export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => v
                 >
                   <Img src={d.photo} w={120} h={120} className="size-14 shrink-0 rounded-[14px] object-cover" />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#b45309]">
-                      <Package className="size-3" /> Вечерний бокс · {v.name}
+                    <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#b45309]">
+                      <Package className="size-3" /> Бокс · {v.name}
                     </div>
                     <div className="truncate text-[14.5px] font-semibold text-ink">{d.title}</div>
                     <div className="text-[12px] text-ink-3">{d.pickupWindow}</div>
@@ -80,8 +85,8 @@ export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => v
                 >
                   <Img src={ev.photo} w={120} h={120} className="size-14 shrink-0 rounded-[14px] object-cover" />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-accent">
-                      <TicketIcon className="size-3" /> Билет · {ev.dayLabel} {ev.time}
+                    <div className="flex items-center gap-1.5 text-[11.5px] font-semibold text-accent">
+                      <TicketIcon className="size-3" /> {ev.dayLabel} · {ev.time}
                     </div>
                     <div className="truncate text-[14.5px] font-semibold text-ink">{ev.title}</div>
                     <div className="t-mono text-[11.5px] text-ink-3">
@@ -95,17 +100,22 @@ export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => v
         </section>
       )}
 
-      {/* 3. Фото-текстурная стопка карт лояльности Apple Wallet */}
+      {/* 3. Turf × Pocket Pass: стопка карт лояльности в тактильном кармане Passbook */}
       <section>
-        <div className="mb-3 flex items-end justify-between">
-          <div>
-            <div className="t-micro">Карты заведений · Apple Wallet</div>
-            <h2 className="t-title mt-0.5">Лояльность в одном касании</h2>
-          </div>
-          <span className="t-mono shrink-0 whitespace-nowrap text-[11.5px] font-medium text-ink-3">1 балл = 1 ₸</span>
+        <div className="mb-4 flex items-baseline justify-between gap-2">
+          <h2 className="t-title">Карты заведений</h2>
+          <button
+            type="button"
+            onClick={() => {
+              haptic(6);
+              setFanned((v) => !v);
+            }}
+            className="press shrink-0 whitespace-nowrap text-[12.5px] font-semibold text-accent"
+          >
+            {fanned ? "Собрать" : "Раскрыть веер"}
+          </button>
         </div>
 
-        {/* Стопка с чистым нахлёстом: нажатие открывает QR ПОВЕРХ всего (исправлен баг hostess-elite!) */}
         <div className="relative pt-1">
           {loyaltyCards.map((card, index) => {
             const v = venueById[card.venueId];
@@ -113,33 +123,36 @@ export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => v
               <motion.button
                 key={card.id}
                 type="button"
-                whileTap={{ scale: 0.985 }}
-                whileHover={{ y: -6 }}
-                transition={spring.snappy}
+                layout
+                initial={false}
+                animate={{
+                  marginTop: index === 0 ? 0 : fanned ? 10 : -72,
+                  scale: fanned ? 1 : 0.96 + index * 0.01,
+                }}
+                whileTap={{ scale: 0.98 }}
+                whileHover={{ y: fanned ? -3 : -10 }}
+                transition={spring.base}
                 onClick={() => {
                   haptic(8);
                   setSelectedCard(card);
                 }}
-                style={{
-                  marginTop: index === 0 ? 0 : -64,
-                  zIndex: index + 1,
-                }}
-                className="relative block h-[138px] w-full overflow-hidden rounded-[24px] text-left text-white shadow-[0_-8px_24px_-12px_rgb(18_19_22/0.42),0_14px_28px_-16px_rgb(18_19_22/0.55)] ring-1 ring-white/18"
+                style={{ zIndex: index + 1 }}
+                className="relative block h-[132px] w-full overflow-hidden rounded-[24px] text-left text-white shadow-[0_-8px_22px_-12px_rgb(18_19_22/0.45),0_14px_28px_-16px_rgb(18_19_22/0.55)] ring-1 ring-white/18"
               >
                 <Img src={card.photo} w={760} h={320} className="absolute inset-0 size-full object-cover" />
                 <div
                   className="pointer-events-none absolute inset-0"
                   style={{
-                    background: `linear-gradient(115deg, color-mix(in oklab, ${card.tint} 88%, #000) 0%, color-mix(in oklab, ${card.tint} 62%, transparent) 55%, rgb(10 10 14 / 0.85) 100%)`,
+                    background: `linear-gradient(115deg, color-mix(in oklab, ${card.tint} 88%, #000) 0%, color-mix(in oklab, ${card.tint} 60%, transparent) 58%, rgb(10 10 14 / 0.86) 100%)`,
                   }}
                 />
 
                 <div className="relative flex h-full flex-col justify-between p-4">
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <VenueAvatar venue={v} size={30} />
+                      <VenueAvatar venue={v} size={28} />
                       <div className="min-w-0">
-                        <div className="truncate text-[16px] font-semibold tracking-[-0.02em] text-white">
+                        <div className="truncate text-[15.5px] font-semibold tracking-[-0.018em] text-white">
                           {v.name}
                         </div>
                         <div className="text-[11px] text-white/65">
@@ -147,9 +160,19 @@ export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => v
                         </div>
                       </div>
                     </div>
+                    <div className="shrink-0 text-right">
+                      <span className="text-[17px] font-semibold tracking-[-0.02em] text-white t-num">
+                        {card.points.toLocaleString("ru-RU")}
+                      </span>
+                      <span className="ml-0.5 text-[12px] text-[#e5b95c]">б</span>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between">
+                    <span className="t-mono text-[11px] tracking-[0.14em] text-white/55">{card.cardNo}</span>
                     <span
                       className={cx(
-                        "shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.1em]",
+                        "rounded-full px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em]",
                         card.tier === "Black"
                           ? "bg-[#e5b95c] text-ink"
                           : "border border-white/25 bg-white/12 text-white",
@@ -158,24 +181,30 @@ export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => v
                       {card.tier}
                     </span>
                   </div>
-
-                  <div className="flex items-end justify-between">
-                    <div className="t-mono text-[11px] tracking-[0.14em] text-white/55">{card.cardNo}</div>
-                    <div className="text-right">
-                      <span className="text-[20px] font-semibold tracking-[-0.02em] text-white t-num">
-                        {card.points.toLocaleString("ru-RU")}
-                      </span>
-                      <span className="ml-1 text-[12px] text-[#e5b95c]">б</span>
-                    </div>
-                  </div>
                 </div>
               </motion.button>
             );
           })}
+
+          {/* Тактильный карман Passbook (Turf × Pocket Pass) */}
+          {!fanned && (
+            <button
+              type="button"
+              onClick={() => {
+                haptic(6);
+                setFanned(true);
+              }}
+              className="passbook-pocket press relative z-20 -mt-10 flex h-[64px] w-full items-center justify-between rounded-[24px] px-5 text-white"
+            >
+              <span className="text-[13px] font-semibold tracking-[-0.01em] text-white/90">
+                Hostess Passbook · {loyaltyCards.length} карт
+              </span>
+              <span className="t-mono text-[11px] text-[#e5b95c]">1 б = 1 ₸</span>
+            </button>
+          )}
         </div>
       </section>
 
-      {/* Чистая модальная шторка QR + NFC ПОВЕРХ стопки и BottomNav (портал z-[120]) */}
       <AppPortal>
         <AnimatePresence>
           {selectedCard && (
@@ -242,7 +271,7 @@ function ResidentPassCard({
 
         <div className="relative">
           <div className="flex items-center justify-between gap-2">
-            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#e5b95c]">
+            <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#e5b95c]">
               <Crown className="size-3.5" /> Hostess Platinum
             </span>
             <span className="t-mono text-[11px] text-white/55">1 б = 1 ₸</span>
@@ -250,19 +279,18 @@ function ResidentPassCard({
 
           <div className="mt-4 flex items-end justify-between gap-3">
             <div>
-              <div className="text-[11.5px] text-white/55">Единый баланс баллов</div>
-              <div className="mt-0.5 text-[34px] font-semibold leading-none tracking-[-0.035em] text-white t-num">
+              <div className="text-[12px] text-white/55">Доступно к списанию</div>
+              <div className="mt-1 text-[34px] font-semibold leading-none tracking-[-0.035em] text-white t-num">
                 {points.toLocaleString("ru-RU")}
                 <span className="ml-1 text-[18px] text-[#e5b95c]">₸</span>
               </div>
             </div>
             <div className="text-right">
-              <div className="text-[11.5px] text-white/55">Визиты</div>
+              <div className="text-[12px] text-white/55">Визиты</div>
               <div className="text-[20px] font-semibold text-white t-num">{visits}</div>
             </div>
           </div>
 
-          {/* Прогресс до Black */}
           <div className="mt-4">
             <div className="flex items-center justify-between text-[11.5px]">
               <span className="text-white/70">{toBlack > 0 ? `До статуса Black — ${toBlack} визита` : "Статус Black открыт"}</span>
@@ -278,15 +306,12 @@ function ResidentPassCard({
             </div>
           </div>
 
-          {/* Кнопка Apple Wallet с геофенсингом */}
           <button
             type="button"
             onClick={onAddWallet}
             className={cx(
               "press mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] text-[13px] font-semibold transition-colors",
-              walletAdded
-                ? "border border-white/15 bg-white/10 text-white"
-                : "bg-white text-ink",
+              walletAdded ? "border border-white/15 bg-white/10 text-white" : "bg-white text-ink",
             )}
           >
             {walletAdded ? (
@@ -368,7 +393,6 @@ function LoyaltyCardModal({
           </button>
         </div>
 
-        {/* Большой чистый QR, который НИКОГДА не перекрывается другими картами */}
         <div className="obsidian-gold micro-grain flex flex-col items-center rounded-[26px] p-5 text-center text-white">
           <div className="rounded-[18px] bg-white p-3.5 shadow-lg">
             <svg viewBox={`-1 -1 ${qr.size + 2} ${qr.size + 2}`} className="size-[164px]" aria-label={card.cardNo}>
@@ -380,7 +404,6 @@ function LoyaltyCardModal({
           <div className="mt-1 text-[12px] text-white/65">Покажите официанту для списания или начисления баллов</div>
         </div>
 
-        {/* NFC Check-in (Blackbird) + Геофенсинг */}
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button
             type="button"

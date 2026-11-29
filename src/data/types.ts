@@ -1,6 +1,6 @@
 export type LngLat = { lng: number; lat: number };
 
-export type CategoryId = "food" | "bar" | "coffee" | "karaoke" | "lounge" | "fun";
+export type CategoryId = "food" | "bar" | "coffee" | "spa" | "auto" | "karaoke" | "lounge" | "fun";
 
 export type Mood =
   | "date"
