@@ -2,7 +2,7 @@ import { motion } from "motion/react";
 import { BarChart3, Bell, ChevronRight, Copy, Download, Send, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
-import { friends, ME, emoji3d } from "@/data/meta";
+import { friends, ME } from "@/data/meta";
 import { promoById } from "@/data/promos";
 import { venueById } from "@/data/venues";
 import { sized } from "@/data/images";
@@ -58,24 +58,33 @@ export function Profile() {
 
       {/* Приглашение */}
       <div className="mt-6 px-4">
-        <div className="relative overflow-hidden rounded-[26px] bg-ink p-5 text-white">
-          <div className="pointer-events-none absolute -right-10 -top-16 size-56 rounded-full opacity-60 blur-2xl" style={{ background: "conic-gradient(#7c6cf2, #ff5a7a, #ffc531, #22c3c9, #7c6cf2)", animation: "aurora 8s linear infinite" }} />
+        {/* Металлическая карта-приглашение, как Revolut Metal: шлифовка, зерно и бегущий блик */}
+        <div className="metal grain relative overflow-hidden rounded-[26px] p-5 text-ink shadow-[0_0_0_1px_rgb(17_18_20/0.06),0_24px_44px_-22px_rgb(17_18_20/0.5)]">
+          <motion.div
+            className="pointer-events-none absolute inset-y-0 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/70 to-transparent"
+            initial={{ x: "-120%" }}
+            animate={{ x: "320%" }}
+            transition={{ duration: 2.4, repeat: Infinity, repeatDelay: 3.2, ease: [0.22, 1, 0.36, 1] }}
+          />
           <div className="relative">
-            <img src={emoji3d("Wrapped gift", "wrapped_gift")} alt="" className="size-14 drop-shadow-[0_10px_14px_rgb(0_0_0/0.4)]" />
-            <h2 className="t-title mt-3">Позовите 3 друзей</h2>
-            <p className="mt-1 text-[14px] text-white/70">и откройте секретные акции — их видят только те, кто пришёл по приглашению</p>
+            <div className="flex items-start justify-between">
+              <div className="t-micro !text-ink-2">Приглашение</div>
+              <div className="font-mono text-[11px] tracking-[0.2em] text-ink-2">HOSTESS · METAL</div>
+            </div>
+            <h2 className="t-editorial mt-6">Позовите трёх друзей</h2>
+            <p className="mt-2 text-[14px] text-ink-2">и откройте секретные акции — их видят только те, кто пришёл по приглашению</p>
             <div className="mt-4 flex gap-1.5">
               {Array.from({ length: GOAL }, (_, i) => (
-                <div key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15">
-                  <motion.div className="h-full bg-white" initial={false} animate={{ width: i < invited ? "100%" : "0%" }} transition={spring.gentle} />
+                <div key={i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-ink/10">
+                  <motion.div className="h-full bg-ink" initial={false} animate={{ width: i < invited ? "100%" : "0%" }} transition={spring.gentle} />
                 </div>
               ))}
             </div>
-            <div className="mt-1.5 text-[12px] text-white/55 t-num">
+            <div className="mt-1.5 text-[12px] text-ink-2 t-num">
               {Math.min(invited, GOAL)} из {GOAL}
             </div>
             <div className="mt-4 flex gap-2">
-              <button onClick={() => invite()} className="press flex h-12 flex-1 items-center justify-center gap-2 rounded-[16px] bg-white text-[15px] font-semibold text-ink">
+              <button onClick={() => invite()} className="press flex h-12 flex-1 items-center justify-center gap-2 rounded-[16px] bg-ink text-[15px] font-semibold text-white">
                 <Send className="size-[18px]" /> Пригласить
               </button>
               <button
@@ -87,7 +96,7 @@ export function Profile() {
                     toast({ title: CODE });
                   }
                 }}
-                className="press flex h-12 items-center gap-2 rounded-[16px] bg-white/10 px-4 font-mono text-[14px] font-semibold tracking-wider"
+                className="press flex h-12 items-center gap-2 rounded-[16px] bg-white/60 px-4 font-mono text-[14px] font-semibold tracking-wider"
               >
                 {CODE} <Copy className="size-4" />
               </button>
@@ -129,7 +138,7 @@ export function Profile() {
                 <button
                   disabled={done}
                   onClick={() => invite(n)}
-                  className={cx("press flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold", done ? "bg-live-soft text-live" : "bg-accent text-white")}
+                  className={cx("press flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold", done ? "bg-live-soft text-live" : "bg-ink text-white")}
                 >
                   {done ? "Приглашён" : (<><UserPlus className="size-4" /> Позвать</>)}
                 </button>

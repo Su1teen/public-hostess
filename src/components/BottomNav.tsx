@@ -31,8 +31,10 @@ export function BottomNav({ active }: { active: string }) {
                 }}
                 className="press relative -mt-1 grid size-[52px] place-items-center"
               >
-                <span className="ai-orb absolute inset-0 shadow-[0_10px_24px_-8px_rgb(124_108_242/0.8)]" />
-                <span className="relative text-[13px] font-bold text-white drop-shadow">ИИ</span>
+                {/* чёрный «камень» с металлической жемчужиной — ИИ без радуги */}
+                <span className="absolute inset-0 rounded-full bg-ink shadow-[0_12px_24px_-10px_rgb(17_18_20/0.75)]" />
+                <span className="absolute inset-[3px] rounded-full border border-white/10" />
+                <span className="ai-orb relative size-[24px]" />
               </button>
             );
           const on = active === t.path;

@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { Bell, Sparkles } from "lucide-react";
+import { Bell } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { promos } from "@/data/promos";
@@ -9,7 +9,7 @@ import { sized } from "@/data/images";
 import type { Promo } from "@/data/types";
 import { PromoCard } from "@/components/PromoCard";
 import { StoriesRow } from "@/components/Stories";
-import { Chip3D, Img, LiveChip, SubscribeButton, VenueAvatar, useOpen } from "@/components/ui";
+import { Chip3D, Img, LiveChip, Stamp, SubscribeButton, useOpen } from "@/components/ui";
 import { userStore } from "@/lib/store";
 import { cx, promoNow, seededShuffle, tenge } from "@/lib/utils";
 
@@ -61,18 +61,16 @@ export function Feed() {
   return (
     <div ref={scroller} className="scroll-y no-scrollbar h-full pb-nav">
       <header className="sticky top-0 z-20">
-        <div className="progressive-top absolute inset-0 -bottom-6 bg-white/70" />
+        <div className="progressive-top absolute inset-0 -bottom-6 bg-white/92" />
         <div className="relative flex items-center gap-3 px-4 pb-2 pt-safe">
           <img src={sized(ME.avatar, 80, 80)} className="size-9 rounded-full object-cover" alt="" onClick={() => navigate("/profile")} />
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[12.5px] text-ink-3">{greet}, {ME.name}</div>
-            <div className="truncate text-[20px] font-bold leading-tight tracking-tight">
-              Hostess<span className="text-hot">.</span>
-            </div>
+            <div className="truncate text-[12.5px] text-ink-3">{greet}</div>
+            <div className="t-editorial-md truncate !text-[30px] !leading-[0.95]">Hostess</div>
           </div>
           <button onClick={() => navigate("/map?ai=1")} className="press flex h-10 items-center gap-2 rounded-full bg-white pl-1.5 pr-3.5 text-[13.5px] font-semibold shadow-[var(--shadow-soft)]">
             <span className="ai-orb size-7" />
-            <span className="ai-text">Спросить ИИ</span>
+            <span>Спросить</span>
           </button>
           <button onClick={() => navigate("/notifications")} aria-label="Уведомления" className="press relative grid size-10 place-items-center rounded-full bg-white shadow-[var(--shadow-soft)]">
             <Bell className="size-5" />
@@ -122,7 +120,7 @@ function CollectionCard({ id }: { id: string }) {
         <img src={c.icon} alt="" className="size-12 drop-shadow-[0_6px_8px_rgb(0_0_0/0.18)]" />
         <div>
           <div className="t-micro">Подборка</div>
-          <h3 className="t-title">{c.title}</h3>
+          <h3 className="t-editorial-md">{c.title}</h3>
           <div className="t-caption">{c.subtitle}</div>
         </div>
       </div>
@@ -133,7 +131,7 @@ function CollectionCard({ id }: { id: string }) {
             <button key={p.id} onClick={(e) => open.promo(p, e.currentTarget.firstElementChild)} className="press w-[220px] shrink-0 snap-start text-left">
               <div className="relative overflow-hidden rounded-[18px]">
                 <Img src={p.photo} w={440} h={560} className="aspect-[4/5] w-full object-cover" />
-                <span className="absolute left-2 top-2 rounded-[10px] bg-hot px-2 py-1 text-[13px] font-bold leading-none text-white">{p.badge}</span>
+                <span className="absolute left-2 top-2 rounded-full bg-white px-2.5 py-1 text-[13px] font-bold leading-none text-ink">{p.badge}</span>
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-3 pt-10 text-white">
                   <div className="text-[13px] text-white/75">{v.name}</div>
                   <div className="line-clamp-2 text-[15px] font-semibold leading-snug">{p.title}</div>
@@ -157,9 +155,12 @@ function EndingRail() {
     <section className="mb-8">
       <div className="flex items-end justify-between px-4 pb-3">
         <div>
-          <div className="t-micro mb-1 flex items-center gap-1.5 text-hot">
-            <img src="https://cdn.jsdelivr.net/gh/microsoft/fluentui-emoji@main/assets/Fire/3D/fire_3d.png" className="size-4" alt="" />
-            Успейте
+          <div className="t-micro mb-1 flex items-center gap-1.5 !text-live">
+            <span className="relative inline-flex size-1.5">
+              <span className="absolute inset-0 rounded-full bg-live" style={{ animation: "live-dot 1.6s ease-out infinite" }} />
+              <span className="relative size-1.5 rounded-full bg-live" />
+            </span>
+            Сейчас
           </div>
           <h3 className="t-title">{list.length ? "Действует прямо сейчас" : "Самое горячее"}</h3>
         </div>
@@ -215,7 +216,7 @@ function FriendsCard() {
                 <span className="block truncate text-[14px] font-semibold">{p.title}</span>
                 <span className="block truncate text-[12.5px] text-white/55">{who.map((x) => x.name).join(", ")} · {venueById[p.venueId].name}</span>
               </span>
-              <span className="rounded-[10px] bg-hot px-2 py-1 text-[12px] font-bold">{p.badge}</span>
+              <span className="rounded-full bg-white px-2.5 py-1 text-[12px] font-bold text-ink">{p.badge}</span>
             </button>
           );
         })}
@@ -236,20 +237,17 @@ function Spotlight({ venueId }: { venueId: string }) {
             <Img key={i} src={ph} w={300} h={360} className={cx("h-[150px] w-full object-cover", i === 0 && "col-span-2 row-span-2 h-[302px]")} />
           ))}
         </div>
-        <span className="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/90 px-2.5 py-1 text-[12px] font-semibold">
-          <Sparkles className="size-3.5 text-accent" /> Место недели
-        </span>
+        <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[12px] font-semibold">Место недели</span>
       </button>
-      <div className="p-4">
-        <div className="flex items-center gap-3">
-          <VenueAvatar venue={v} size={42} />
-          <div className="min-w-0 flex-1">
-            <div className="t-headline">{v.name}</div>
-            <div className="t-caption truncate">{v.cuisine} · ★ {v.rating}</div>
-          </div>
+      <div className="relative p-4 pt-5">
+        <Stamp size={78} className="absolute -top-10 right-4" />
+        <div className="t-micro">Выбор Hostess</div>
+        <div className="t-editorial mt-1.5 pr-20">{v.name}</div>
+        <div className="t-caption mt-1.5 truncate">{v.cuisine} · ★ {v.rating}</div>
+        <p className="t-editorial-sm mt-3 text-ink-2">«{v.why}»</p>
+        <div className="mt-4 flex">
           <SubscribeButton venue={v} compact />
         </div>
-        <p className="mt-3 text-[14.5px] leading-relaxed text-ink-2">«{v.why}»</p>
       </div>
     </section>
   );

@@ -24,7 +24,7 @@ export function StoriesRow() {
       <div className="rail gap-3.5 pb-1 pt-1">
         {storyVenues.map((v, i) => (
           <button key={v.id} onClick={() => setOpen(i)} className="press flex w-[68px] shrink-0 snap-start flex-col items-center gap-1.5">
-            <span className={cx("rounded-full p-[2.5px]", seen.includes(v.id) ? "bg-stone-2" : "")} style={seen.includes(v.id) ? undefined : { background: `conic-gradient(from 210deg, #ff4d3d, #ffc531, ${v.accent}, #7c6cf2, #ff4d3d)` }}>
+            <span className={cx("rounded-full p-[2.5px]", seen.includes(v.id) ? "bg-stone-2" : "")} style={seen.includes(v.id) ? undefined : { background: "var(--color-ink)" }}>
               <span className="block rounded-full border-[2.5px] border-white">
                 <img src={sized(v.photos[0], 128, 128)} alt="" className="size-[58px] rounded-full object-cover" />
               </span>
@@ -168,8 +168,8 @@ function StoryViewer({ start, onClose, onSeen }: { start: number; onClose: () =>
           <motion.div key={`${vi}-${si}`} initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} transition={spring.base}>
             {slide.promo ? (
               <>
-                <span className="inline-block -rotate-3 rounded-[12px] bg-hot px-3 py-1.5 text-[26px] font-bold leading-none">{slide.promo.badge}</span>
-                <h3 className="t-display mt-3 text-balance">{slide.promo.title}</h3>
+                <span className="inline-block rounded-full bg-white px-3.5 py-1.5 text-[22px] font-bold leading-none text-ink">{slide.promo.badge}</span>
+                <h3 className="t-editorial mt-3 text-balance">{slide.promo.title}</h3>
                 <p className="mt-1.5 text-[15px] text-white/80">{slide.promo.schedule}</p>
                 <div className="mt-4 flex items-center gap-2">
                   <button
@@ -190,7 +190,7 @@ function StoryViewer({ start, onClose, onSeen }: { start: number; onClose: () =>
             ) : (
               <>
                 <div className="t-micro text-white/60">Почему нам нравится</div>
-                <p className="mt-2 text-[20px] font-medium leading-snug text-balance">«{v.why}»</p>
+                <p className="t-editorial-sm mt-2 !text-[26px] text-balance">«{v.why}»</p>
               </>
             )}
           </motion.div>

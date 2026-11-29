@@ -9,7 +9,7 @@ import { sized } from "@/data/images";
 import type { Cta, Promo, Venue } from "@/data/types";
 import { BackButton, PageShell } from "@/components/PageShell";
 import { EndlessGrid } from "@/components/Endless";
-import { Burst, Img, LiveChip, SubscribeButton, toast, useOpen } from "@/components/ui";
+import { Burst, Img, LiveChip, Stamp, SubscribeButton, toast, useOpen } from "@/components/ui";
 import { track, useDwell } from "@/lib/analytics";
 import { actions, userStore } from "@/lib/store";
 import { compact, cx, distanceKm, haptic, kmLabel, shareLink, tenge } from "@/lib/utils";
@@ -89,11 +89,13 @@ export function VenuePage() {
       </div>
 
       <div className="relative -mt-8 px-4">
+        {/* Печать — только у мест с рейтингом 4.9: так она остаётся знаком отбора */}
+        {v.rating >= 4.9 && <Stamp size={84} className="absolute -top-12 right-4 z-10" />}
         <div className="flex items-center gap-2">
           <img src={categoryById[v.category].icon} alt="" className="size-7" />
           <span className="text-[13px] font-medium text-ink-2">{v.cuisine}</span>
         </div>
-        <h1 className="t-hero mt-2">{v.name}</h1>
+        <h1 className="t-editorial mt-2 !text-[48px] pr-20">{v.name}</h1>
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px] text-ink-2">
           <span className="flex items-center gap-1 font-semibold text-ink">
             <Star className="size-4 fill-[#ffb400] text-[#ffb400]" /> {v.rating}
@@ -129,7 +131,7 @@ export function VenuePage() {
         {/* редакция */}
         <div className="mt-7 rounded-[22px] bg-paper p-5">
           <div className="t-micro mb-2">Почему нам нравится</div>
-          <p className="text-[19px] font-medium leading-snug text-balance">«{v.why}»</p>
+          <p className="t-editorial-sm text-balance">«{v.why}»</p>
           <p className="mt-3 text-[14.5px] leading-relaxed text-ink-2">{v.about}</p>
         </div>
 
@@ -226,7 +228,7 @@ function FavButton({ venue }: { venue: Venue }) {
         <motion.span key={String(on)} className="block" initial={{ scale: 0.3 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 14 }}>
           <Heart className={cx("size-5", on && "fill-current")} />
         </motion.span>
-        <Burst k={b} color="#ff4d3d" />
+        <Burst k={b} color="#2f5be0" />
       </span>
       {on ? "В избранном" : "Избранное"}
     </button>
@@ -246,7 +248,7 @@ function VenuePromoRow({ promo, index }: { promo: Promo; index: number }) {
     >
       <div data-img className="relative shrink-0 overflow-hidden rounded-[16px]">
         <Img src={promo.photo} w={200} h={200} className="size-[92px] object-cover" />
-        <span className="absolute left-1.5 top-1.5 rounded-[8px] bg-hot px-1.5 py-0.5 text-[12px] font-bold text-white">{promo.badge}</span>
+        <span className="absolute left-1.5 top-1.5 rounded-full bg-white px-2 py-0.5 text-[12px] font-bold text-ink">{promo.badge}</span>
       </div>
       <span className="min-w-0 flex-1">
         <span className="line-clamp-2 block text-[15.5px] font-semibold leading-snug">{promo.title}</span>

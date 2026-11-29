@@ -102,8 +102,8 @@ export function VenueAvatar({ venue, size = 36, ring = false }: { venue: Venue; 
       style={{
         width: size,
         height: size,
-        padding: ring ? 2 : 0,
-        background: ring ? `conic-gradient(from 200deg, ${venue.accent}, #ff4d3d, #ffc531, ${venue.accent})` : undefined,
+        padding: ring ? 1.5 : 0,
+        background: ring ? "var(--color-ink)" : undefined,
       }}
     >
       <img
@@ -210,7 +210,7 @@ export function SaveButton({ promo, variant = "icon" }: { promo: Promo; variant?
       className={cx(
         "press grid size-10 place-items-center rounded-full",
         variant === "glass" ? "frost text-ink" : "",
-        saved ? "text-accent" : "text-ink",
+        "text-ink",
       )}
     >
       {icon}
@@ -229,7 +229,7 @@ export function Burst({ k, color = "#2f5be0" }: { k: number; color?: string }) {
               <motion.span
                 key={i}
                 className="absolute left-1/2 top-1/2 size-1.5 rounded-full"
-                style={{ background: i % 2 ? color : "#ff4d3d" }}
+                style={{ background: i % 2 ? color : "#111214" }}
                 initial={{ x: "-50%", y: "-50%", scale: 1 }}
                 animate={{ x: `calc(-50% + ${Math.cos(a) * 22}px)`, y: `calc(-50% + ${Math.sin(a) * 22}px)`, scale: 0 }}
                 transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
@@ -285,7 +285,7 @@ export function SubscribeButton({ venue, compact = false }: { venue: Venue; comp
       className={cx(
         "press relative flex items-center justify-center gap-2 rounded-full font-semibold transition-colors",
         compact ? "h-9 px-3.5 text-[13px]" : "h-[52px] flex-1 rounded-[18px] text-[15px]",
-        on ? "bg-stone text-ink" : "bg-accent text-white shadow-[0_10px_24px_-12px_rgb(47_91_224/0.8)]",
+        on ? "bg-stone text-ink" : "bg-ink text-white shadow-[0_12px_26px_-14px_rgb(17_18_20/0.8)]",
       )}
     >
       <span className="relative">
@@ -365,7 +365,7 @@ export function Chip3D({ active, icon, label, onClick }: { active?: boolean; ico
       onClick={onClick}
       className={cx(
         "press flex h-11 shrink-0 items-center gap-2 rounded-full pl-2 pr-4 text-[15px] font-semibold transition-colors",
-        active ? "bg-accent text-white shadow-[0_12px_26px_-12px_rgb(47_91_224/0.9)]" : "bg-white text-ink shadow-[var(--shadow-soft)]",
+        active ? "bg-ink text-white" : "bg-white text-ink shadow-[var(--shadow-soft)]",
         !icon && "pl-4",
       )}
     >
@@ -405,5 +405,38 @@ export function Img({ src, w, h, className, alt = "" }: { src: string; w: number
       onLoad={() => setLoaded(true)}
       className={cx("transition-[opacity,filter,transform] duration-700", loaded ? "opacity-100 blur-0" : "opacity-0 blur-md", className)}
     />
+  );
+}
+
+/* ─── Печать «Выбор Hostess» ───────────────────────────────
+   Металлический штамп: текст по окружности медленно вращается (40 с на оборот),
+   в центре — монограмма антиквой. Одна фирменная деталь на экран. */
+export function Stamp({ size = 76, className }: { size?: number; className?: string }) {
+  const id = useRef(`st${Math.random().toString(36).slice(2, 8)}`).current;
+  return (
+    <span className={cx("inline-block shrink-0", className ?? "relative")} style={{ width: size, height: size }} aria-label="Выбор Hostess">
+      <svg viewBox="0 0 100 100" className="absolute inset-0 size-full drop-shadow-[0_8px_14px_rgb(17_18_20/0.28)]">
+        <defs>
+          <linearGradient id={`${id}m`} x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#fbfbfa" />
+            <stop offset="0.35" stopColor="#d9dadc" />
+            <stop offset="0.55" stopColor="#f4f4f2" />
+            <stop offset="1" stopColor="#9fa2a8" />
+          </linearGradient>
+          <path id={`${id}c`} d="M50,50 m-35,0 a35,35 0 1,1 70,0 a35,35 0 1,1 -70,0" />
+        </defs>
+        <circle cx="50" cy="50" r="49" fill={`url(#${id}m)`} />
+        <circle cx="50" cy="50" r="46" fill="none" stroke="rgb(17 18 20 / 0.18)" strokeWidth="0.6" />
+        <circle cx="50" cy="50" r="25" fill="none" stroke="rgb(17 18 20 / 0.22)" strokeWidth="0.6" />
+        <g className="stamp-spin" style={{ transformOrigin: "50px 50px" }}>
+          <text fill="#2a2c31" style={{ font: "600 8.6px var(--font-sans)", letterSpacing: "0.21em" }}>
+            <textPath href={`#${id}c`}>ВЫБОР HOSTESS · АСТАНА · 2026 ·</textPath>
+          </text>
+        </g>
+        <text x="50" y="59.5" textAnchor="middle" fill="#111214" style={{ font: "italic 600 30px var(--font-serif)" }}>
+          H
+        </text>
+      </svg>
+    </span>
   );
 }

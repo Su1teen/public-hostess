@@ -12,7 +12,7 @@ import { Chip3D, Img, LiveChip, SubscribeButton, VenueAvatar, spring, toast, use
 import { AI_SUGGESTIONS, askConcierge, type ConciergeAnswer } from "@/lib/ai";
 import { track } from "@/lib/analytics";
 import { actions } from "@/lib/store";
-import { cx, distanceKm, haptic, kmLabel, shareLink, tenge } from "@/lib/utils";
+import { cx, distanceKm, haptic, kmLabel, promoNow, shareLink, tenge } from "@/lib/utils";
 import { MAPBOX_TOKEN } from "@/lib/map";
 
 type Mode = "promos" | "districts";
@@ -24,7 +24,7 @@ export default function MapScreen({ active }: { active: boolean }) {
   const container = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
-  const pins = useRef(new Map<string, { el: HTMLDivElement; wrap: HTMLDivElement; marker: mapboxgl.Marker }>());
+  const pins = useRef(new Map<string, { el: HTMLDivElement; wrap: HTMLDivElement; marker: mapboxgl.Marker; live: boolean }>());
   const labels = useRef<mapboxgl.Marker[]>([]);
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<Mode>("promos");
@@ -38,7 +38,7 @@ export default function MapScreen({ active }: { active: boolean }) {
   const [H, setH] = useState(800);
   const y = useMotionValue(9999);
   const dragControls = useDragControls();
-  const snaps = useMemo(() => ({ full: 60, half: Math.round(H * 0.42), peek: Math.round(H - 330 - 84) }), [H]);
+  const snaps = useMemo(() => ({ full: 60, half: Math.round(H * 0.42), peek: Math.round(H - 292 - 84) }), [H]);
   const [snap, setSnap] = useState<"peek" | "half" | "full">("peek");
   const goSnap = (s: keyof typeof snaps) => {
     setSnap(s);
@@ -55,8 +55,16 @@ export default function MapScreen({ active }: { active: boolean }) {
   }, [snaps]);
 
   const visibleSheet = () => H - y.get();
-  const latest = useRef({ selectVenue: (_id: string, _fromPin?: boolean) => {}, selectDistrict: (_id: string) => {}, mode: "promos" as Mode });
+  const latest = useRef({ selectVenue: (_id: string, _fromPin?: boolean) => {}, selectDistrict: (_id: string) => {}, declutter: () => {}, mode: "promos" as Mode });
   const meY = useMotionOffset(y, -64);
+  // шторка двигается — пересчитываем, какие выноски помещаются
+  useEffect(() => {
+    let raf = 0;
+    return y.on("change", () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => latest.current.declutter());
+    });
+  }, [y]);
 
   /* ── Map init ────────────────────────── */
   useEffect(() => {
@@ -82,7 +90,7 @@ export default function MapScreen({ active }: { active: boolean }) {
       addMe(m);
       buildPins(m);
       setReady(true);
-      m.flyTo({ center: [CITY_CENTER.lng, CITY_CENTER.lat - 0.012], zoom: 12.4, duration: 1800, curve: 1.2 });
+      frameCity(1800);
     });
     m.on("click", (e) => {
       const f = m.queryRenderedFeatures(e.point, { layers: ["districts-fill"] })[0];
@@ -112,19 +120,23 @@ export default function MapScreen({ active }: { active: boolean }) {
     const set = (layer: string, prop: string, value: unknown) => {
       if (m.getLayer(layer)) m.setPaintProperty(layer, prop as never, value as never);
     };
-    set("land", "background-color", "#f6f6f3");
-    set("water", "fill-color", "#9fd3ff");
-    set("waterway", "line-color", "#9fd3ff");
-    set("landuse", "fill-color", ["match", ["get", "class"], "park", "#d7efd2", "grass", "#dff2d9", "#efefeb"]);
-    set("national-park", "fill-color", "#d7efd2");
+    // Натуральные, но приглушённые тона: город читается и не спорит с метками
+    set("land", "background-color", "#f6f5f2");
+    set("water", "fill-color", "#cddff0");
+    set("waterway", "line-color", "#cddff0");
+    set("landuse", "fill-color", ["match", ["get", "class"], "park", "#dfe9d8", "grass", "#e5eddf", "#efeee9"]);
+    set("national-park", "fill-color", "#dfe9d8");
     for (const l of m.getStyle().layers ?? []) {
       if (l.id.startsWith("poi-label") || l.id.startsWith("transit")) m.setLayoutProperty(l.id, "visibility", "none");
       if (l.type === "line" && (l.id.startsWith("road") || l.id.startsWith("bridge") || l.id.startsWith("tunnel")) && !l.id.includes("case")) {
         m.setPaintProperty(l.id, "line-color", "#ffffff");
       }
+      if (l.type === "line" && /^(road|bridge|tunnel).*case/.test(l.id)) m.setPaintProperty(l.id, "line-color", "#e6e7eb");
+      if (l.type === "fill" && l.id.startsWith("building")) m.setPaintProperty(l.id, "fill-color", "#ecebe6");
       if (l.type === "symbol" && (l.id.includes("label") || l.id.includes("place"))) {
         try {
-          m.setPaintProperty(l.id, "text-color", "#8a8f98");
+          m.setPaintProperty(l.id, "text-color", "#9599a1");
+          m.setPaintProperty(l.id, "text-halo-color", "#f6f5f2");
           m.setLayoutProperty(l.id, "text-font", ["DIN Pro Medium", "Arial Unicode MS Regular"]);
         } catch {
           /* noop */
@@ -167,25 +179,35 @@ export default function MapScreen({ active }: { active: boolean }) {
   function buildPins(m: mapboxgl.Map) {
     venuesWithPromos.forEach((v, i) => {
       const top = [...promosOfVenue(v.id)].sort((a, b) => (b.discount ?? 0) - (a.discount ?? 0))[0];
+      const st = promoNow(top);
       const wrap = document.createElement("div");
+      wrap.className = "ph-pin-wrap";
       const el = document.createElement("div");
       el.className = "ph-pin";
       el.style.opacity = "0";
-      el.style.transform = "scale(0.3) translateY(20px)";
-      el.innerHTML = `<img src="${sized(top.photo, 240, 240)}" alt=""/><span class="ph-pin__badge">${top.badge}</span><span class="ph-pin__label">${v.name}</span>`;
+      el.style.transform = "translateY(14px) scale(0.5)";
+      el.innerHTML = `<div class="ph-pin__card"><img src="${sized(top.photo, 120, 120)}" alt=""/><span><span class="ph-pin__name">${v.name}</span><span class="ph-pin__sub"><i class="${st.live ? "live" : ""}"></i><b>${top.badge}</b>· ${st.live ? "сейчас" : st.label.toLowerCase()}</span></span></div><span class="ph-pin__dot"></span>`;
       wrap.appendChild(el);
       el.addEventListener("click", (e) => {
         e.stopPropagation();
         latest.current.selectVenue(v.id, true);
       });
-      const marker = new mapboxgl.Marker({ element: wrap, anchor: "bottom", offset: [0, -6] }).setLngLat([v.coords.lng, v.coords.lat]).addTo(m);
-      pins.current.set(v.id, { el, wrap, marker });
+      const marker = new mapboxgl.Marker({ element: wrap, anchor: "bottom", offset: [0, 5] }).setLngLat([v.coords.lng, v.coords.lat]).addTo(m);
+      pins.current.set(v.id, { el, wrap, marker, live: st.live });
       const d = distanceKm(v.coords, CITY_CENTER);
       setTimeout(() => {
         el.style.opacity = "";
         el.style.transform = "";
-      }, 700 + d * 140 + i * 18);
+      }, 700 + d * 70 + i * 40);
     });
+    // Без наложений: полные выноски у приоритетных, остальные — точки
+    let raf = 0;
+    const schedule = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => latest.current.declutter());
+    };
+    m.on("move", schedule);
+    m.on("zoomend", schedule);
     districts.forEach((d) => {
       const el = document.createElement("button");
       el.className = "ph-district";
@@ -214,22 +236,24 @@ export default function MapScreen({ active }: { active: boolean }) {
       wrap.style.display = hidden ? "none" : "";
       el.classList.toggle("ph-pin--sel", selected === id);
       wrap.classList.toggle("ph-pin-wrap--sel", selected === id);
+      wrap.classList.toggle("ph-pin-wrap--ai", aiIdx >= 0);
       el.classList.toggle("ph-pin--dim", !inDistrict);
-      el.classList.toggle("ph-pin--ai", aiIdx >= 0 && selected !== id);
-      el.querySelector(".ph-pin__num")?.remove();
-      el.querySelector(".ph-pin__pulse")?.remove();
+      const card = el.querySelector(".ph-pin__card")!;
+      card.querySelector(".ph-pin__num")?.remove();
+      card.querySelector(".ph-pin__pulse")?.remove();
       if (aiIdx >= 0) {
         const n = document.createElement("span");
         n.className = "ph-pin__num";
         n.textContent = String(aiIdx + 1);
-        el.appendChild(n);
+        card.appendChild(n);
         if (aiIdx === 0) {
           const pulse = document.createElement("span");
           pulse.className = "ph-pin__pulse";
-          el.appendChild(pulse);
+          card.appendChild(pulse);
         }
       }
     });
+    declutter();
     labels.current.forEach((mk) => {
       const el = mk.getElement();
       el.style.display = mode === "districts" && !aiIds ? "" : "none";
@@ -239,9 +263,57 @@ export default function MapScreen({ active }: { active: boolean }) {
       m.setPaintProperty(
         "districts-fill",
         "fill-opacity",
-        panel.t === "district" ? ["case", ["==", ["get", "id"], panel.id], 0.75, 0.18] : mode === "districts" ? 0.62 : aiIds ? 0.22 : 0.42,
+        // на крупном масштабе район бледнеет: заливка — ориентир издалека, а не пятно на весь экран
+        fadeByZoom(panel.t === "district" ? ["case", ["==", ["get", "id"], panel.id], 0.75, 0.18] : mode === "districts" ? 0.62 : aiIds ? 0.22 : 0.42),
       );
   }, [ready, mode, cat, panel, aiIds]);
+
+  /** Жадная раскладка: выбранная и подборка ИИ всегда раскрыты, дальше — те, что работают
+   *  сейчас, потом по рейтингу. Выноска, которая наехала бы на уже показанную, сворачивается в точку. */
+  function declutter() {
+    const m = map.current;
+    if (!m) return;
+    const selected = panel.t === "venue" ? panel.id : null;
+    // Зоны интерфейса (шапка с чипами, шторка) считаем занятыми — выноски под них не лезут
+    const W = frame.current?.clientWidth ?? 400;
+    const placed: { x: number; y: number; w: number; h: number }[] = [
+      { x: -999, y: -999, w: W + 2000, h: 999 + 128 },
+      { x: -999, y: y.get() - 6, w: W + 2000, h: 9999 },
+      { x: W - 72, y: y.get() - 74, w: 80, h: 62 }, // кнопка «где я»
+    ];
+    const items = [...pins.current.entries()]
+      .filter(([, p]) => p.wrap.style.display !== "none")
+      .map(([id, p]) => ({ id, p, pt: m.project([venueById[id].coords.lng, venueById[id].coords.lat]) }))
+      .sort((a, b) => prio(b.id, b.p.live) - prio(a.id, a.p.live));
+    function prio(id: string, live: boolean) {
+      if (id === selected) return 1000;
+      if (aiIds?.includes(id)) return 500 - aiIds.indexOf(id);
+      return (live ? 100 : 0) + venueById[id].rating * 10;
+    }
+    for (const { id, p, pt } of items) {
+      const big = id === selected;
+      const card = p.el.querySelector<HTMLElement>(".ph-pin__card")!;
+      const w = (card.offsetWidth || 150) + 4;
+      const h = (card.offsetHeight || 38) + 4;
+      const box = { x: pt.x - w / 2, y: pt.y - h - 20, w, h: h + 14 };
+      const hit = placed.some((b) => box.x < b.x + b.w + 4 && box.x + box.w + 4 > b.x && box.y < b.y + b.h + 4 && box.y + box.h + 4 > b.y);
+      const force = big || (aiIds?.includes(id) ?? false);
+      const collapse = hit && !force;
+      p.el.classList.toggle("ph-pin--collapsed", collapse);
+      if (!collapse) placed.push(box);
+    }
+  }
+
+  /** Кадр «весь город»: все места с акциями в видимой части карты между шапкой и шторкой. */
+  function frameCity(duration: number) {
+    const m = map.current;
+    if (!m) return;
+    const b = new mapboxgl.LngLatBounds();
+    venuesWithPromos.forEach((v) => b.extend([v.coords.lng, v.coords.lat]));
+    const h = frame.current?.clientHeight ?? H;
+    const peek = Math.round(h - 292 - 84);
+    m.fitBounds(b, { padding: { top: 150, bottom: h - peek + 24, left: 36, right: 36 }, duration, maxZoom: 13.6 });
+  }
 
   /* ── Действия ────────────────────────── */
   function fly(center: [number, number], zoom = 14) {
@@ -269,7 +341,7 @@ export default function MapScreen({ active }: { active: boolean }) {
     map.current?.fitBounds(b, { padding: { top: 150, bottom: H * 0.6, left: 30, right: 30 }, duration: 1100 });
   }
 
-  latest.current = { selectVenue, selectDistrict, mode };
+  latest.current = { selectVenue, selectDistrict, declutter, mode };
 
   function openAi() {
     setPanel({ t: "ai" });
@@ -280,7 +352,7 @@ export default function MapScreen({ active }: { active: boolean }) {
     setAi(null);
     setPanel({ t: "nearby" });
     goSnap("peek");
-    map.current?.easeTo({ center: [CITY_CENTER.lng, CITY_CENTER.lat - 0.012], zoom: 12.4, duration: 900, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+    frameCity(900);
   }
 
   function onAiAnswer(ans: ConciergeAnswer) {
@@ -301,7 +373,7 @@ export default function MapScreen({ active }: { active: boolean }) {
   ];
 
   return (
-    <div ref={frame} className="relative size-full overflow-hidden bg-[#f6f6f3]">
+    <div ref={frame} className="relative size-full overflow-hidden bg-[#f6f5f2]">
       <div ref={container} style={{ position: "absolute", inset: 0 }} />
       {!MAPBOX_TOKEN && (
         <div className="absolute inset-0 grid place-items-center p-8 text-center text-ink-2">Нет токена Mapbox: добавьте VITE_MAPBOX_TOKEN в .env.local</div>
@@ -391,6 +463,10 @@ export default function MapScreen({ active }: { active: boolean }) {
   );
 }
 
+function fadeByZoom(v: unknown) {
+  return ["interpolate", ["linear"], ["zoom"], 11, v, 13.2, v, 14.6, typeof v === "number" ? v * 0.22 : ["*", v, 0.22]] as never;
+}
+
 /** Смещение кнопки «я» над шторкой. */
 function useMotionOffset(y: ReturnType<typeof useMotionValue<number>>, d: number) {
   const v = useMotionValue(y.get() + d);
@@ -405,7 +481,7 @@ function AiBar({ onClick }: { onClick: () => void }) {
     <button onClick={onClick} className="press mx-4 flex w-[calc(100%-32px)] items-center gap-3 rounded-[20px] bg-paper p-2 pr-3 text-left">
       <span className="ai-orb size-10 shrink-0" />
       <span className="min-w-0 flex-1">
-        <span className="ai-text block text-[15px] font-semibold">Спросите Hostess</span>
+        <span className="block text-[15px] font-semibold">Спросите консьержа</span>
         <span className="block truncate text-[13px] text-ink-3">«Свидание до 10 тыс, где красиво?»</span>
       </span>
       <span className="grid size-9 place-items-center rounded-full bg-ink text-white">
@@ -429,7 +505,8 @@ function Nearby({ onAi, list, mode, onVenue, onDistrict }: { onAi: () => void; l
             <button key={d.id} onClick={() => onDistrict(d.id)} className="press w-[200px] shrink-0 snap-start text-left">
               <div className="relative overflow-hidden rounded-[20px]">
                 <Img src={d.photo} w={400} h={300} className="aspect-[4/3] w-full object-cover" />
-                <span className="absolute bottom-2 left-2 rounded-[10px] bg-white px-2 py-1 text-[12px] font-semibold" style={{ borderBottom: `3px solid ${d.color}` }}>
+                <span className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-full bg-white px-2.5 py-1 text-[12px] font-semibold">
+                  <i className="size-2 rounded-full" style={{ background: d.color }} />
                   {d.vibe}
                 </span>
               </div>
@@ -459,7 +536,7 @@ function Nearby({ onAi, list, mode, onVenue, onDistrict }: { onAi: () => void; l
             <button key={v.id} onClick={() => onVenue(v.id)} className="press w-[168px] shrink-0 snap-start text-left">
               <div className="relative overflow-hidden rounded-[20px]">
                 <Img src={p.photo} w={340} h={400} className="aspect-[4/4.6] w-full object-cover" />
-                <span className="absolute left-2 top-2 rounded-[10px] bg-hot px-2 py-1 text-[13px] font-bold leading-none text-white">{p.badge}</span>
+                <span className="absolute left-2 top-2 rounded-full bg-white px-2.5 py-1 text-[13px] font-bold leading-none text-ink">{p.badge}</span>
                 <span className="frost-dark absolute bottom-2 left-2 rounded-full px-2 py-0.5 text-[11.5px] text-white">{kmLabel(distanceKm(v.coords))}</span>
               </div>
               <div className="mt-2 truncate text-[14.5px] font-semibold">{v.name}</div>
@@ -495,7 +572,7 @@ function VenuePanel({ venue, onClose }: { venue: Venue; onClose: () => void }) {
         <button onClick={(e) => open.venue(venue, e.currentTarget)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
           <VenueAvatar venue={venue} size={48} ring />
           <span className="min-w-0">
-            <span className="block truncate text-[20px] font-bold tracking-tight">{venue.name}</span>
+            <span className="t-editorial-md block truncate">{venue.name}</span>
             <span className="block truncate text-[13px] text-ink-3">
               {venue.cuisine} · ★ {venue.rating} · {kmLabel(distanceKm(venue.coords))}
             </span>
@@ -534,9 +611,9 @@ function PromoMini({ promo, index }: { promo: Promo; index?: number }) {
     <button onClick={(e) => open.promo(promo, e.currentTarget.firstElementChild)} className="press w-[250px] shrink-0 snap-start text-left">
       <div className="relative overflow-hidden rounded-[20px]">
         <Img src={promo.photo} w={500} h={340} className="aspect-[16/11] w-full object-cover" />
-        <span className="absolute left-2 top-2 rounded-[10px] bg-hot px-2 py-1 text-[14px] font-bold leading-none text-white">{promo.badge}</span>
+        <span className="absolute left-2 top-2 rounded-full bg-white px-2.5 py-1 text-[14px] font-bold leading-none text-ink">{promo.badge}</span>
         {index !== undefined && (
-          <span className="absolute right-2 top-2 grid size-7 place-items-center rounded-full border-2 border-white text-[12px] font-bold text-white" style={{ background: "conic-gradient(#7c6cf2, #ff5a7a, #ffc531, #22c3c9, #7c6cf2)" }}>
+          <span className="absolute right-2 top-2 grid size-7 place-items-center rounded-full border-2 border-white text-[12px] font-bold text-white" style={{ background: "var(--color-ink)" }}>
             {index + 1}
           </span>
         )}
@@ -557,10 +634,11 @@ function DistrictPanel({ id, onClose, onVenue }: { id: string; onClose: () => vo
     <div>
       <div className="flex items-start gap-3 px-4 pt-1">
         <div className="min-w-0 flex-1">
-          <span className="inline-block rounded-[10px] px-2 py-1 text-[12px] font-semibold text-white" style={{ background: d.color }}>
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-stone px-2.5 py-1 text-[12px] font-semibold text-ink-2">
+            <i className="size-2 rounded-full" style={{ background: d.color }} />
             {d.vibe}
           </span>
-          <h2 className="t-display mt-2">{d.name}</h2>
+          <h2 className="t-editorial mt-2">{d.name}</h2>
         </div>
         <button onClick={onClose} aria-label="Закрыть" className="press grid size-9 place-items-center rounded-full bg-stone">
           <X className="size-[18px]" />
@@ -636,8 +714,8 @@ function AiPanel({ answer, onAnswer, onReset, onClose, onFocus, onPick }: { answ
       <div className="flex items-center gap-3 pt-1">
         <span className={cx("ai-orb size-11 shrink-0", thinking >= 0 && "ai-orb--thinking")} />
         <div className="min-w-0 flex-1">
-          <div className="ai-text text-[18px] font-bold">Hostess ИИ</div>
-          <div className="text-[12.5px] text-ink-3">Подбираю по акциям, бюджету и настроению</div>
+          <div className="t-editorial-md">{answer || thinking >= 0 ? "Консьерж Hostess" : "Куда сегодня?"}</div>
+          <div className="text-[12.5px] text-ink-3">Подберу по акциям, бюджету и настроению</div>
         </div>
         <button onClick={onClose} aria-label="Закрыть" className="press grid size-9 place-items-center rounded-full bg-stone">
           <X className="size-[18px]" />
@@ -652,7 +730,7 @@ function AiPanel({ answer, onAnswer, onReset, onClose, onFocus, onPick }: { answ
 
       <AnimatePresence mode="wait">
         {thinking >= 0 && (
-          <motion.div key={thinking} initial={{ opacity: 0, y: 6, filter: "blur(4px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -6 }} className="ai-text mt-4 text-[15px] font-medium">
+          <motion.div key={thinking} initial={{ opacity: 0, y: 6, filter: "blur(4px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -6 }} className="ai-text ai-text--shine mt-4 text-[15px] font-medium">
             {THINKING[thinking]}
           </motion.div>
         )}
@@ -676,7 +754,7 @@ function AiPanel({ answer, onAnswer, onReset, onClose, onFocus, onPick }: { answ
                       <PromoMini promo={p.promo} index={i} />
                       <button onClick={() => onPick(p.venue.id)} className="mt-1.5 w-[250px] text-left text-[12.5px] leading-snug text-ink-2">
                         <span className="font-semibold text-ink">{p.venue.name}</span> · {p.reasons.slice(1, 3).join(" · ")}
-                        <span className="mt-0.5 block font-semibold text-accent">≈ {tenge(p.total)}{answer.intent.people > 1 ? ` на ${answer.intent.people}` : ""} · на карте →</span>
+                        <span className="mt-0.5 block font-semibold text-ink">≈ {tenge(p.total)}{answer.intent.people > 1 ? ` на ${answer.intent.people}` : ""} · на карте →</span>
                       </button>
                     </motion.div>
                   ))}

@@ -38,7 +38,7 @@ export function Splash({ onDone }: { onDone: () => void }) {
         transition={{ duration: 1.8, times: [0, 0.4, 0.75, 1] }}
       />
       <div className="relative flex flex-col items-center">
-        <div className="flex overflow-hidden text-[54px] font-bold tracking-[-0.045em]">
+        <div className="flex overflow-hidden pb-2 font-[family-name:var(--font-serif)] text-[68px] font-semibold italic leading-none tracking-[-0.02em]">
           {word.map((ch, i) => (
             <motion.span
               key={i}
@@ -49,17 +49,9 @@ export function Splash({ onDone }: { onDone: () => void }) {
               {ch}
             </motion.span>
           ))}
-          <motion.span
-            className="text-hot"
-            initial={{ scale: 0 }}
-            animate={{ scale: [0, 1.6, 1] }}
-            transition={{ delay: 1.2, duration: 0.5 }}
-          >
-            .
-          </motion.span>
         </div>
         <motion.div
-          className="mt-1 text-[14px] font-medium text-ink-3"
+          className="t-micro mt-2"
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 1.3 }}

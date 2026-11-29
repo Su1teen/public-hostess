@@ -65,24 +65,18 @@ export function PromoPage() {
       <div className="relative h-[460px] overflow-hidden grain">
         <motion.img src={sized(promo.photo, 1000, 1100)} alt="" style={{ scale: heroScale, y: heroY }} className="size-full object-cover" />
         <div className="absolute inset-0 bg-gradient-to-t from-white via-white/0 to-black/25" />
-        <motion.div
-          initial={{ scale: 0, rotate: -20 }}
-          animate={{ scale: 1, rotate: -5 }}
-          transition={{ type: "spring", stiffness: 260, damping: 12, delay: 0.25 }}
-          className="absolute bottom-16 left-4 rounded-[18px] bg-hot px-4 py-2.5 text-[40px] font-bold leading-none tracking-tight text-white shadow-[0_18px_40px_-14px_rgb(255_77_61/0.9)]"
-        >
-          {promo.badge}
-        </motion.div>
       </div>
 
       <div className="relative -mt-10 px-4">
         <motion.div initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.12, type: "spring", stiffness: 260, damping: 28 }}>
-          <div className="flex flex-wrap items-center gap-2">
+          {/* Крупные цифры как графика: скидка — главный объект экрана */}
+          <BigBadge text={promo.badge} />
+          <div className="mt-4 flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold text-white">{kindLabel[promo.kind]}</span>
             <LiveChip promo={promo} />
             <span className="rounded-full bg-stone px-2.5 py-1 text-[12px] font-medium text-ink-2">{daysLeft(promo.validUntil)}</span>
           </div>
-          <h1 className="t-display mt-3 text-balance">{promo.title}</h1>
+          <h1 className="t-editorial mt-3 text-balance">{promo.title}</h1>
           <p className="mt-2 text-[16px] leading-snug text-ink-2">{promo.subtitle}</p>
 
           <div className="mt-5 flex items-end gap-3">
@@ -103,7 +97,13 @@ export function PromoPage() {
         </motion.div>
 
         {/* заведение */}
-        <button onClick={(e) => open.venue(v, e.currentTarget)} className="press mt-6 flex w-full items-center gap-3 rounded-[20px] bg-paper p-3 text-left">
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={(e) => open.venue(v, e.currentTarget)}
+          onKeyDown={(e) => e.key === "Enter" && open.venue(v, e.currentTarget)}
+          className="press mt-6 flex w-full cursor-pointer items-center gap-3 rounded-[20px] bg-paper p-3 text-left"
+        >
           <VenueAvatar venue={v} size={48} ring />
           <span className="min-w-0 flex-1">
             <span className="block text-[16px] font-semibold">{v.name}</span>
@@ -114,7 +114,7 @@ export function PromoPage() {
           <span onClick={(e) => e.stopPropagation()}>
             <SubscribeButton venue={v} compact />
           </span>
-        </button>
+        </div>
 
         {/* детали */}
         <div className="mt-6 space-y-4">
@@ -162,7 +162,7 @@ export function PromoPage() {
       <div className="mt-8 px-4">
         <div className="rounded-[22px] bg-paper p-5">
           <div className="t-micro mb-2">Почему нам нравится</div>
-          <p className="text-[18px] font-medium leading-snug text-balance">«{v.why}»</p>
+          <p className="t-editorial-sm text-balance">«{v.why}»</p>
           <div className="mt-2 text-[13px] text-ink-3">— Редакция Hostess</div>
         </div>
       </div>
@@ -195,7 +195,7 @@ export function PromoPage() {
             <SaveButton promo={promo} variant="pill" />
             <button
               onClick={() => openOutbound(promo)}
-              className="press flex h-[52px] flex-[1.6] items-center justify-center gap-2 rounded-[18px] bg-ink text-[15px] font-semibold text-white shadow-[0_14px_30px_-14px_rgb(17_18_20/0.8)]"
+              className="press flex h-[52px] min-w-0 flex-[2] items-center justify-center gap-1.5 whitespace-nowrap rounded-[18px] bg-ink px-3 text-[14.5px] font-semibold text-white shadow-[0_14px_30px_-14px_rgb(17_18_20/0.8)]"
             >
               {promo.cta.label}
               <ArrowUpRight className="size-5" />
@@ -215,6 +215,26 @@ function Row({ icon, title, sub }: { icon: React.ReactNode; title: string; sub?:
         <span className="block text-[15px] font-medium">{title}</span>
         {sub && <span className="block text-[13px] text-ink-3">{sub}</span>}
       </span>
+    </div>
+  );
+}
+
+/** Скидка крупным кеглем: символы выезжают по одному, как на табло. */
+function BigBadge({ text }: { text: string }) {
+  const size = text.length <= 5 ? 92 : text.length <= 8 ? 64 : 46;
+  return (
+    <div className="t-hero-num flex overflow-hidden pb-1 text-ink" style={{ fontSize: size }} aria-label={text}>
+      {[...text].map((ch, i) => (
+        <motion.span
+          key={i}
+          initial={{ y: "105%" }}
+          animate={{ y: 0 }}
+          transition={{ type: "spring", stiffness: 300, damping: 26, delay: 0.25 + i * 0.05 }}
+          className="inline-block whitespace-pre"
+        >
+          {ch}
+        </motion.span>
+      ))}
     </div>
   );
 }

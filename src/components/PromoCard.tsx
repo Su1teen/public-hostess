@@ -78,11 +78,11 @@ export function PromoCard({ promo, index = 0 }: { promo: Promo; index?: number }
         <Img src={promo.photo} w={860} h={1000} className="aspect-[4/4.4] w-full object-cover" />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/0 to-black/10" />
         <motion.div
-          initial={{ rotate: -8, scale: 0.6, opacity: 0 }}
-          whileInView={{ rotate: -4, scale: 1, opacity: 1 }}
+          initial={{ scale: 0.7, opacity: 0 }}
+          whileInView={{ scale: 1, opacity: 1 }}
           viewport={{ once: true }}
-          transition={{ type: "spring", stiffness: 300, damping: 14, delay: 0.15 }}
-          className="absolute left-3.5 top-3.5 rounded-[14px] bg-hot px-3 py-1.5 text-[22px] font-bold leading-none tracking-tight text-white shadow-[0_10px_24px_-10px_rgb(255_77_61/0.9)]"
+          transition={{ type: "spring", stiffness: 380, damping: 22, delay: 0.15 }}
+          className="absolute left-3.5 top-3.5 rounded-full bg-white px-3 py-[7px] text-[17px] font-bold leading-none tracking-tight text-ink shadow-[0_6px_18px_-8px_rgb(0_0_0/0.45)]"
         >
           {promo.badge}
         </motion.div>
@@ -92,7 +92,7 @@ export function PromoCard({ promo, index = 0 }: { promo: Promo; index?: number }
           </span>
         )}
         <div className="absolute inset-x-4 bottom-4 text-white">
-          <h3 className="t-title text-balance drop-shadow-[0_2px_10px_rgb(0_0_0/0.35)]">{promo.title}</h3>
+          <h3 className="t-editorial !text-[34px] text-balance drop-shadow-[0_2px_12px_rgb(0_0_0/0.3)]">{promo.title}</h3>
           <p className="mt-1 text-[14px] text-white/85">{promo.subtitle}</p>
         </div>
         <DoubleTapHeart k={heart} />
@@ -147,22 +147,24 @@ export function PromoCard({ promo, index = 0 }: { promo: Promo; index?: number }
 /** Плитка для бесконечной сетки рекомендаций. */
 export function PromoTile({ promo, tall = false }: { promo: Promo; tall?: boolean }) {
   const v = venueById[promo.venueId];
-  const ref = useRef<HTMLButtonElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   const open = useOpen();
   useImpression(ref, v.id, promo.id);
   return (
-    <motion.button
+    <motion.div
       ref={ref}
+      role="button"
+      tabIndex={0}
       initial={{ opacity: 0, y: 24, scale: 0.97 }}
       whileInView={{ opacity: 1, y: 0, scale: 1 }}
       viewport={{ once: true, margin: "-20px" }}
       transition={{ type: "spring", stiffness: 280, damping: 28 }}
       onClick={(e) => open.promo(promo, e.currentTarget.querySelector("[data-img]"))}
-      className="press mb-3 block w-full break-inside-avoid text-left"
+      className="press mb-3 block w-full cursor-pointer break-inside-avoid text-left"
     >
       <div data-img className="relative overflow-hidden rounded-[18px] bg-stone">
         <Img src={promo.photo} w={420} h={tall ? 600 : 440} className={cx("w-full object-cover", tall ? "aspect-[3/4.2]" : "aspect-square")} />
-        <span className="absolute left-2 top-2 rounded-[10px] bg-hot px-2 py-1 text-[13px] font-bold leading-none text-white">{promo.badge}</span>
+        <span className="absolute left-2 top-2 rounded-full bg-white px-2.5 py-1 text-[13px] font-bold leading-none text-ink">{promo.badge}</span>
         <div className="absolute right-1.5 top-1.5" onClick={(e) => e.stopPropagation()}>
           <SaveButton promo={promo} variant="glass" />
         </div>
@@ -174,6 +176,6 @@ export function PromoTile({ promo, tall = false }: { promo: Promo; tall?: boolea
           <span className="truncate">{v.name}</span>
         </div>
       </div>
-    </motion.button>
+    </motion.div>
   );
 }

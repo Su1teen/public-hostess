@@ -42,4 +42,4 @@ npm run dev:phone            # откройте адрес Network: http://192.1
 ## Стек
 
 Vite 7, React 19, TypeScript, Tailwind CSS v4, motion, react-router 7, mapbox-gl 3.
-Шрифт — Geologica (OFL), 3D-иконки — Microsoft Fluent Emoji (MIT), фото — Unsplash.
+Шрифты — Geologica и Cormorant Garamond (OFL), 3D-иконки — Microsoft Fluent Emoji (MIT), фото — Unsplash.
