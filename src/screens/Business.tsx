@@ -1,10 +1,12 @@
 import { motion } from "motion/react";
-import { ChevronRight, Info, Send, TrendingUp } from "lucide-react";
+import { ChevronRight, Info, Package, Send, TrendingUp, Wand2 } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { venueById, venues } from "@/data/venues";
 import { promosOfVenue } from "@/data/promos";
+import { eveningDrops } from "@/data/experiences";
 import { BackButton, PageShell } from "@/components/PageShell";
+import { PosterStudioSheet } from "@/components/PosterStudio";
 import { ICON_STROKE, RollNumber, VenueAvatar, spring, toast } from "@/components/ui";
 import { useEvents, venueStats, type DailyStat, type TrackedEvent } from "@/lib/analytics";
 import { cx, shareLink, tenge, timeAgo } from "@/lib/utils";
@@ -81,6 +83,7 @@ export function BusinessVenue() {
   const v = venueById[id];
   const events = useEvents();
   const [range, setRange] = useState<7 | 30>(30);
+  const [studioOpen, setStudioOpen] = useState(false);
   const stats = useMemo(() => (v ? venueStats(v.id, events, v.followers) : null), [v, events]);
   if (!v || !stats) return null;
 
@@ -95,6 +98,9 @@ export function BusinessVenue() {
   const subs = Math.round(stats.subscribersGained * (range / 30));
   // Оценка потенциальной выручки: ~28% переходов конвертируются в визит × средний чек на двоих
   const estimatedRevenue = Math.round(outbound * 0.28 * v.avgCheck * 1.6);
+  const drop = eveningDrops.find((d) => d.venueId === v.id);
+  const dropsSold = drop ? Math.round((range / 30) * 118) : Math.round((range / 30) * 64);
+  const savedDropRevenue = dropsSold * (drop ? drop.dropPrice : 2490);
 
   return (
     <PageShell>
@@ -169,6 +175,46 @@ export function BusinessVenue() {
         <Kpi label="Переходы по акциям" value={outbound} sub="Instagram, сайт, бронь" />
         <Kpi label="Среднее время" value={stats.avgDwell} suffix=" с" sub="на странице места" />
         <Kpi label="Подписчики / сохр." value={subs} sub={`+${fmt(saves)} сохранений`} />
+      </div>
+
+      {/* Спасённая выручка с Вечерних дропов + AI Poster Studio */}
+      <div className="mt-4 grid grid-cols-1 gap-2.5 px-4">
+        <div className="flex items-center justify-between gap-3 rounded-[22px] bg-surface p-4 shadow-[var(--shadow-hairline)]">
+          <div className="flex items-center gap-3">
+            <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-[#fef3c7] text-[#b45309]">
+              <Package className="size-5" strokeWidth={ICON_STROKE} />
+            </span>
+            <div>
+              <div className="text-[12px] text-ink-3">Спасённая выручка · Вечерние дропы ({range} дн.)</div>
+              <div className="mt-0.5 text-[20px] font-semibold tracking-[-0.02em] text-ink t-num">
+                +{tenge(savedDropRevenue)}
+              </div>
+              <div className="text-[11.5px] text-live">{dropsSold} боксов разобрано · 0% списаний</div>
+            </div>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setStudioOpen(true)}
+          className="obsidian-gold press flex items-center justify-between gap-3 rounded-[22px] p-4 text-left text-white"
+        >
+          <div className="flex items-center gap-3">
+            <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-[#e5b95c]/18 text-[#e5b95c]">
+              <Wand2 className="size-5" strokeWidth={ICON_STROKE} />
+            </span>
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[#e5b95c]">
+                AI Poster Studio
+              </div>
+              <div className="mt-0.5 text-[15.5px] font-semibold text-white">
+                Собрать постер 4:5 и Stories за 10 сек
+              </div>
+              <div className="text-[12px] text-white/65">1 фото → фирменная афиша Hostess + экспорт в Instagram</div>
+            </div>
+          </div>
+          <ChevronRight className="size-4 shrink-0 text-[#e5b95c]" />
+        </button>
       </div>
 
       {/* График просмотров */}
@@ -259,6 +305,8 @@ export function BusinessVenue() {
           </div>
         </div>
       </div>
+
+      <PosterStudioSheet venue={v} open={studioOpen} onClose={() => setStudioOpen(false)} />
     </PageShell>
   );
 }

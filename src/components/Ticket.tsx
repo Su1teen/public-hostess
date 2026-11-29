@@ -1,8 +1,9 @@
 import { motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from "motion/react";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy, MapPin, Smartphone } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Promo, Venue } from "@/data/types";
 import qrcodegen from "@/lib/qrcodegen";
+import { actions, userStore } from "@/lib/store";
 import { cx, haptic } from "@/lib/utils";
 import { spring, toast } from "./ui";
 
@@ -16,6 +17,7 @@ import { spring, toast } from "./ui";
 export function Ticket({ promo, venue }: { promo: Promo; venue: Venue }) {
   const ref = useRef<HTMLDivElement>(null);
   const [activated, setActivated] = useState(false);
+  const walletAdded = userStore.use((s) => s.walletPassAdded);
 
   const px = useMotionValue(0.5);
   const py = useMotionValue(0.5);
@@ -179,6 +181,35 @@ export function Ticket({ promo, venue }: { promo: Promo; venue: Venue }) {
           </div>
         </div>
       </motion.div>
+
+      {/* Apple Wallet Geofencing Pass — напоминает на экране блокировки в 300 м от заведения */}
+      <button
+        type="button"
+        onClick={() => {
+          haptic(10);
+          actions.setWalletPassAdded();
+          toast({
+            title: "Купон добавлен в Apple Wallet",
+            body: `Напомнит на экране блокировки, когда вы будете в 300 м от ${venue.name}`,
+          });
+        }}
+        className="press mt-2.5 flex w-full items-center justify-between gap-2 rounded-[18px] bg-surface px-3.5 py-2.5 text-left shadow-[var(--shadow-hairline)]"
+      >
+        <span className="flex min-w-0 items-center gap-2.5">
+          <span className="grid size-8 shrink-0 place-items-center rounded-[10px] bg-ink text-white">
+            <Smartphone className="size-4" />
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-[13px] font-semibold text-ink">
+              {walletAdded ? "В Apple Wallet · гео-триггер активен" : "Добавить в Apple Wallet"}
+            </span>
+            <span className="flex items-center gap-1 truncate text-[11.5px] text-ink-3">
+              <MapPin className="size-3 shrink-0" /> Напомнит в 300 м от {venue.name}
+            </span>
+          </span>
+        </span>
+        {walletAdded && <Check className="size-4 shrink-0 text-live" strokeWidth={2.4} />}
+      </button>
     </div>
   );
 }

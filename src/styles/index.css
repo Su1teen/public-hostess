@@ -244,6 +244,35 @@ input:focus-visible {
     0 20px 44px -22px rgb(18 19 22 / 0.32);
 }
 
+/* Локальный физический объект Hostess Elite: обсидиан × тёплое шампань-золото */
+@utility obsidian-gold {
+  background:
+    radial-gradient(120% 90% at 88% 8%, rgb(229 185 92 / 0.22) 0%, transparent 54%),
+    radial-gradient(100% 90% at 10% 100%, rgb(255 255 255 / 0.06) 0%, transparent 50%),
+    linear-gradient(145deg, #17181d 0%, #0d0e11 56%, #131217 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(229 185 92 / 0.34),
+    inset 0 -1px 0 rgb(255 255 255 / 0.06),
+    0 0 0 0.5px rgb(229 185 92 / 0.26),
+    0 26px 52px -24px rgb(8 8 10 / 0.72);
+}
+
+/* Мягкий стеклянный градиент для нижнего края постеров (Apple TV+ / iOS 26 стиль) */
+@utility glass-bleed {
+  backdrop-filter: saturate(175%) blur(18px);
+  -webkit-backdrop-filter: saturate(175%) blur(18px);
+  mask-image: linear-gradient(to top, black 52%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to top, black 52%, transparent 100%);
+}
+
+/* Цветное атмосферное свечение вокруг журнальных постеров */
+@utility poster-ambient {
+  box-shadow:
+    0 0 0 0.5px rgb(18 19 22 / 0.08),
+    0 22px 46px -22px color-mix(in oklab, var(--glow, #121316) 54%, rgb(18 19 22 / 0.35)),
+    0 8px 18px -10px rgb(18 19 22 / 0.16);
+}
+
 /* Ультра-деликатное микрозерно для физических карточек */
 @utility micro-grain {
   position: relative;
@@ -684,6 +713,68 @@ input:focus-visible {
   box-shadow:
     0 0 0 8px rgb(39 84 212 / 0.16),
     0 3px 8px rgb(18 19 22 / 0.28);
+}
+
+/* Живой пин друга на карте (слой Hostess Elite Social на настоящей карте Mapbox) */
+.av-friend {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  z-index: 15;
+  transition: transform 260ms var(--ease-spring);
+}
+.av-friend:active {
+  transform: scale(0.92);
+}
+.av-friend__ring {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 2.5px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0e9a57, #38bdf8);
+  box-shadow:
+    0 0 0 2px #ffffff,
+    0 8px 20px -6px rgb(14 154 87 / 0.55);
+}
+.av-friend__ring--sel {
+  transform: scale(1.16);
+  background: linear-gradient(135deg, #e5b95c, #2754d4);
+}
+.av-friend__ring img {
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 1.5px solid #ffffff;
+}
+.av-friend__dot {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #0e9a57;
+  border: 2px solid #ffffff;
+}
+.av-friend__tag {
+  margin-top: 4px;
+  padding: 2.5px 7px;
+  border-radius: 999px;
+  background: rgb(18 19 22 / 0.88);
+  color: #ffffff;
+  font: 600 10.5px/1.1 var(--font-sans);
+  white-space: nowrap;
+  box-shadow: 0 4px 12px -4px rgb(18 19 22 / 0.45);
+}
+
+/* Бейдж вечернего дропа на карте */
+.av-pin__badge--drop {
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: #ffffff;
 }
 
 @media (prefers-reduced-motion: reduce) {

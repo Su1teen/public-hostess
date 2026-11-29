@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { Bookmark, Compass, Map, UserRound } from "lucide-react";
+import { Compass, Map, UserRound, Wallet } from "lucide-react";
 import { useNavigate } from "react-router";
 import { userStore } from "@/lib/store";
 import { cx, haptic } from "@/lib/utils";
@@ -9,13 +9,13 @@ const tabs = [
   { path: "/", label: "Лента", Icon: Compass },
   { path: "/map", label: "Карта", Icon: Map },
   { path: "ai", label: "ИИ", Icon: null },
-  { path: "/saved", label: "Моё", Icon: Bookmark },
+  { path: "/saved", label: "Кошелёк", Icon: Wallet },
   { path: "/profile", label: "Профиль", Icon: UserRound },
 ] as const;
 
 export function BottomNav({ active, hidden = false }: { active: string; hidden?: boolean }) {
   const navigate = useNavigate();
-  const saved = userStore.use((s) => s.savedPromos.length);
+  const badgeCount = userStore.use((s) => s.reservedDrops.length + s.bookedEvents.length);
 
   return (
     <motion.nav
@@ -76,15 +76,15 @@ export function BottomNav({ active, hidden = false }: { active: string; hidden?:
               )}
               <span className="relative">
                 <Icon className="size-[21px]" strokeWidth={on ? 2.1 : ICON_STROKE} />
-                {t.path === "/saved" && saved > 0 && (
+                {t.path === "/saved" && badgeCount > 0 && (
                   <motion.span
-                    key={saved}
+                    key={badgeCount}
                     initial={{ scale: 1.4 }}
                     animate={{ scale: 1 }}
                     transition={spring.snappy}
-                    className="absolute -right-2.5 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[9.5px] font-semibold text-white t-num"
+                    className="absolute -right-2.5 -top-1 grid h-4 min-w-4 place-items-center rounded-full bg-[#d97706] px-1 text-[9.5px] font-semibold text-white t-num"
                   >
-                    {saved}
+                    {badgeCount}
                   </motion.span>
                 )}
               </span>

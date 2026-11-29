@@ -42,6 +42,19 @@ export type AppNotification = {
   read?: boolean;
 };
 
+export type ReservedDrop = {
+  dropId: string;
+  code: string;
+  reservedAt: number;
+};
+
+export type BookedEvent = {
+  eventId: string;
+  code: string;
+  guests: number;
+  bookedAt: number;
+};
+
 type UserState = {
   savedPromos: string[];
   favVenues: string[];
@@ -50,23 +63,38 @@ type UserState = {
   invited: string[];
   onboarded: boolean;
   aiCollections: { id: string; title: string; promoIds: string[]; at: number }[];
+  reservedDrops: ReservedDrop[];
+  bookedEvents: BookedEvent[];
+  claimedSlots: Record<string, string>;
+  walletPassAdded: boolean;
 };
 
-export const userStore = createStore<UserState>("ph.user.v1", {
-  savedPromos: [],
-  favVenues: [],
-  subscriptions: [],
+export const userStore = createStore<UserState>("ph.user.v2", {
+  savedPromos: ["panorama-sunset-set", "orangery-date"],
+  favVenues: ["panorama-18", "khlebnaya"],
+  subscriptions: ["khlebnaya", "panorama-18"],
   notifications: [
+    {
+      id: "drop-alert",
+      title: "Хлебная лавка выложила 3 вечерних бокса",
+      body: "Выпечка на 6 400 ₸ за 2 190 ₸ — самовывоз сегодня с 20:00 до 21:00.",
+      venueId: "khlebnaya",
+      at: Date.now() - 1000 * 60 * 12,
+    },
     {
       id: "welcome",
       title: "Добро пожаловать в Hostess",
-      body: "Подпишитесь на любимые места — пришлём, когда у них появится новая акция.",
-      at: Date.now() - 1000 * 60 * 40,
+      body: "Подпишитесь на любимые места — пришлём, когда появятся вечерние дропы или новые скидки.",
+      at: Date.now() - 1000 * 60 * 48,
     },
   ],
   invited: [],
   onboarded: false,
   aiCollections: [],
+  reservedDrops: [],
+  bookedEvents: [],
+  claimedSlots: {},
+  walletPassAdded: false,
 });
 
 const toggleIn = (arr: string[], id: string) => (arr.includes(id) ? arr.filter((x) => x !== id) : [id, ...arr]);
@@ -87,5 +115,38 @@ export const actions = {
       ...s,
       aiCollections: [{ id: Math.random().toString(36).slice(2), title, promoIds, at: Date.now() }, ...s.aiCollections],
     })),
+  reserveDrop: (dropId: string) => {
+    const code = `DRP-${dropId.slice(-4).toUpperCase()}-${Math.floor(10 + Math.random() * 89)}`;
+    userStore.set((s) => {
+      if (s.reservedDrops.some((d) => d.dropId === dropId)) return s;
+      return {
+        ...s,
+        reservedDrops: [{ dropId, code, reservedAt: Date.now() }, ...s.reservedDrops],
+      };
+    });
+    return code;
+  },
+  cancelDrop: (dropId: string) =>
+    userStore.set((s) => ({
+      ...s,
+      reservedDrops: s.reservedDrops.filter((d) => d.dropId !== dropId),
+    })),
+  bookEvent: (eventId: string, guests = 2) => {
+    const code = `EVT-${eventId.slice(-4).toUpperCase()}-${Math.floor(10 + Math.random() * 89)}`;
+    userStore.set((s) => {
+      if (s.bookedEvents.some((e) => e.eventId === eventId)) return s;
+      return {
+        ...s,
+        bookedEvents: [{ eventId, code, guests, bookedAt: Date.now() }, ...s.bookedEvents],
+      };
+    });
+    return code;
+  },
+  claimSlot: (offerId: string, time: string) =>
+    userStore.set((s) => ({
+      ...s,
+      claimedSlots: { ...s.claimedSlots, [offerId]: time },
+    })),
+  setWalletPassAdded: () => userStore.set((s) => ({ ...s, walletPassAdded: true })),
   setOnboarded: () => userStore.set((s) => ({ ...s, onboarded: true })),
 };

@@ -87,4 +87,101 @@ export type Friend = {
   gender: "m" | "f";
   avatar: string;
   savedPromoIds: string[];
+  online?: boolean;
+  venueId?: string;
+  status?: string;
+  coords?: LngLat;
+  updatedMinAgo?: number;
+};
+
+export type EveningDrop = {
+  id: string;
+  venueId: string;
+  title: string;
+  contentsHint: string;
+  dietaryTag: string;
+  originalPrice: number;
+  dropPrice: number;
+  totalBoxes: number;
+  leftBoxes: number;
+  pickupWindow: string;
+  closesAtHour: number;
+  photo: string;
+  accent: string;
+};
+
+export type TimeSlot = {
+  time: string;
+  discount: number;
+  seatsLeft: number;
+};
+
+export type TimeYieldOffer = {
+  id: string;
+  venueId: string;
+  promoId: string;
+  title: string;
+  subtitle: string;
+  basePrice: number;
+  photo: string;
+  slots: TimeSlot[];
+};
+
+export type CityEvent = {
+  id: string;
+  venueId: string;
+  dayKey: string;
+  dayLabel: string;
+  dateNum: string;
+  time: string;
+  title: string;
+  subtitle: string;
+  category: string;
+  price: number;
+  kaspi004?: boolean;
+  spotsLeft: number;
+  photo: string;
+  accent: string;
+  friendIds: string[];
+};
+
+export type NativeStorySlide = {
+  kicker: string;
+  title: string;
+  body: string;
+  photo: string;
+  venueId?: string;
+  promoId?: string;
+  metric?: string;
+};
+
+export type NativeStory = {
+  id: string;
+  sponsor: string;
+  tag: string;
+  accent: string;
+  slides: NativeStorySlide[];
+};
+
+export type LoyaltyCard = {
+  id: string;
+  venueId: string;
+  tier: "Silver" | "Gold" | "Platinum" | "Black";
+  points: number;
+  cashbackPct: number;
+  visits: number;
+  photo: string;
+  tint: string;
+  cardNo: string;
+};
+
+export type VenueStoryPost = {
+  id: string;
+  friendId: string;
+  venueId: string;
+  promoId?: string;
+  caption: string;
+  ago: string;
+  photo: string;
+  likes: number;
 };

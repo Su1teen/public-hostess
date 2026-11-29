@@ -5,10 +5,20 @@ import { useNavigate } from "react-router";
 import { promos } from "@/data/promos";
 import { venueById } from "@/data/venues";
 import { collections, friends, ME, moodMeta } from "@/data/meta";
+import { timeYieldOffers } from "@/data/experiences";
 import { sized } from "@/data/images";
-import type { Promo } from "@/data/types";
+import type { EveningDrop, Promo } from "@/data/types";
 import { PromoCard } from "@/components/PromoCard";
 import { StoriesRow } from "@/components/Stories";
+import { DropSheet, EveningDropsRail } from "@/components/EveningDrops";
+import {
+  EditorialPosterCard,
+  EliteSecretDropCard,
+  EventsSection,
+  NativeStoryCard,
+  TimeYieldCard,
+} from "@/components/EditorialCards";
+import { VenueStoriesGrid } from "@/components/VenueStoriesGrid";
 import {
   AiMark,
   ICON_STROKE,
@@ -23,7 +33,13 @@ import { userStore } from "@/lib/store";
 import { cx, plural, promoNow, seededShuffle, tenge } from "@/lib/utils";
 
 type FeedItem =
+  | { t: "poster"; promo: Promo; key: string }
   | { t: "promo"; promo: Promo; key: string }
+  | { t: "timeyield"; idx: number; key: string }
+  | { t: "events"; key: string }
+  | { t: "native"; key: string }
+  | { t: "venuestories"; key: string }
+  | { t: "elite"; key: string }
   | { t: "collection"; id: string; key: string }
   | { t: "ending"; key: string }
   | { t: "friends"; key: string }
@@ -40,9 +56,21 @@ function buildPage(page: number, mood: string | null): FeedItem[] {
   const list = seededShuffle(pool, page * 7 + 3 + (mood?.length ?? 0));
   const items: FeedItem[] = [];
   list.forEach((promo, i) => {
-    items.push({ t: "promo", promo, key: `${page}-${promo.id}` });
-    if (i === 1) items.push(page % 2 === 0 ? { t: "ending", key: `${page}-ending` } : { t: "friends", key: `${page}-friends` });
+    // Чередуем крупные журнальные постеры 4:5 (DICE × Apple Today) и чистые карточки акций
+    const isPoster = i === 0 || (i % 4 === 3 && Boolean(promo.hot || (promo.discount ?? 0) >= 30));
+    items.push({ t: isPoster ? "poster" : "promo", promo, key: `${page}-${promo.id}` });
+
+    if (!mood && page === 0 && i === 0) items.push({ t: "timeyield", idx: 0, key: `${page}-ty-0` });
+    if (i === 1) {
+      items.push(page === 0 ? { t: "events", key: `${page}-events` } : { t: "ending", key: `${page}-ending` });
+    }
+    if (!mood && page === 0 && i === 2) items.push({ t: "native", key: `${page}-native` });
+    if (i === 3) {
+      items.push(page % 2 === 0 ? { t: "venuestories", key: `${page}-vstories` } : { t: "friends", key: `${page}-friends` });
+    }
     if (i === 4) items.push({ t: "collection", id: collections[page % collections.length].id, key: `${page}-col` });
+    if (!mood && page === 0 && i === 5) items.push({ t: "elite", key: `${page}-elite` });
+    if (!mood && page === 1 && i === 0) items.push({ t: "timeyield", idx: 1, key: `${page}-ty-1` });
     if (i === 8) {
       const vs = Object.keys(venueById);
       items.push({ t: "spotlight", venueId: vs[(page * 5) % vs.length], key: `${page}-spot` });
@@ -56,6 +84,7 @@ const FEED_MOODS = ["date", "friends", "budget", "view", "party", "breakfast", "
 export function Feed() {
   const [mood, setMood] = useState<string | null>(null);
   const [pages, setPages] = useState(1);
+  const [activeDrop, setActiveDrop] = useState<EveningDrop | null>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const unread = userStore.use((s) => s.notifications.filter((n) => !n.read).length);
@@ -77,90 +106,105 @@ export function Feed() {
   const greet = hour < 5 ? "Доброй ночи" : hour < 12 ? "Доброе утро" : hour < 18 ? "Добрый день" : "Добрый вечер";
 
   return (
-    <div ref={scroller} className="scroll-y no-scrollbar h-full bg-canvas pb-nav">
-      {/* Шапка с многослойным ProgressiveBlur — контент мягко тает без наложений */}
-      <header className="sticky top-0 z-20">
-        <ProgressiveBlur edge="top" height={86} tint="#faf9f6" />
-        <div className="relative flex items-center gap-3 px-4 pb-2.5 pt-safe">
-          <button type="button" onClick={() => navigate("/profile")} className="press shrink-0">
-            <img
-              src={sized(ME.avatar, 80, 80)}
-              className="size-9 rounded-full object-cover ring-1 ring-ink/10"
-              alt="Профиль"
-            />
-          </button>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[11.5px] font-medium text-ink-3">{greet} · Астана</div>
-            <div className="truncate text-[21px] font-semibold leading-tight tracking-[-0.03em] text-ink">
-              Hostess
+    <div className="relative h-full bg-canvas">
+      <div ref={scroller} className="scroll-y no-scrollbar h-full bg-canvas pb-nav">
+        {/* Шапка с многослойным ProgressiveBlur — контент мягко тает без наложений */}
+        <header className="sticky top-0 z-20">
+          <ProgressiveBlur edge="top" height={86} tint="#faf9f6" />
+          <div className="relative flex items-center gap-3 px-4 pb-2.5 pt-safe">
+            <button type="button" onClick={() => navigate("/profile")} className="press shrink-0">
+              <img
+                src={sized(ME.avatar, 80, 80)}
+                className="size-9 rounded-full object-cover ring-1 ring-ink/10"
+                alt="Профиль"
+              />
+            </button>
+            <div className="min-w-0 flex-1">
+              <div className="truncate text-[11.5px] font-medium text-ink-3">{greet} · Астана</div>
+              <div className="truncate text-[21px] font-semibold leading-tight tracking-[-0.03em] text-ink">
+                Hostess
+              </div>
             </div>
+            <button
+              type="button"
+              onClick={() => navigate("/map?ai=1")}
+              className="press liquid-glass flex h-9 items-center gap-1.5 rounded-full pl-2.5 pr-3.5 text-[13px] font-semibold text-ink"
+            >
+              <AiMark size={15} tone="accent" />
+              <span>Спросить</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate("/notifications")}
+              aria-label="Уведомления"
+              className="press liquid-glass relative grid size-9 place-items-center rounded-full text-ink"
+            >
+              <Bell className="size-[18px]" strokeWidth={ICON_STROKE} />
+              {unread > 0 && (
+                <motion.span
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white t-num"
+                >
+                  {unread}
+                </motion.span>
+              )}
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={() => navigate("/map?ai=1")}
-            className="press liquid-glass flex h-9 items-center gap-1.5 rounded-full pl-2.5 pr-3.5 text-[13px] font-semibold text-ink"
-          >
-            <AiMark size={15} tone="accent" />
-            <span>Спросить</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => navigate("/notifications")}
-            aria-label="Уведомления"
-            className="press liquid-glass relative grid size-9 place-items-center rounded-full text-ink"
-          >
-            <Bell className="size-[18px]" strokeWidth={ICON_STROKE} />
-            {unread > 0 && (
-              <motion.span
-                initial={{ scale: 0 }}
-                animate={{ scale: 1 }}
-                className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white t-num"
-              >
-                {unread}
-              </motion.span>
-            )}
-          </button>
-        </div>
-      </header>
+        </header>
 
-      <StoriesRow />
+        <StoriesRow />
 
-      {/* Чипы настроений с круглыми живыми мини-фотографиями */}
-      <div className="rail gap-2 pb-4 pt-3">
-        <PhotoChip
-          label="Всё"
-          active={!mood}
-          onClick={() => {
-            setMood(null);
-            setPages(1);
-            scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
-          }}
-        />
-        {FEED_MOODS.map((m) => (
+        {/* Чипы настроений с круглыми живыми мини-фотографиями */}
+        <div className="rail gap-2 pb-4 pt-3">
           <PhotoChip
-            key={m}
-            label={moodMeta[m].label}
-            photo={moodMeta[m].photo}
-            active={mood === m}
+            label="Всё"
+            active={!mood}
             onClick={() => {
-              setMood(m);
+              setMood(null);
               setPages(1);
+              scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
             }}
           />
-        ))}
+          {FEED_MOODS.map((m) => (
+            <PhotoChip
+              key={m}
+              label={moodMeta[m].label}
+              photo={moodMeta[m].photo}
+              active={mood === m}
+              onClick={() => {
+                setMood(m);
+                setPages(1);
+              }}
+            />
+          ))}
+        </div>
+
+        {/* Главный ежедневный драйвер: Вечерние дропы / Боксы дня */}
+        {!mood && <EveningDropsRail onSelectDrop={setActiveDrop} />}
+
+        {/* Динамическая журнальная лента с 6 визуальными форматами */}
+        {items.map((it) => {
+          if (it.t === "poster") return <EditorialPosterCard key={it.key} promo={it.promo} />;
+          if (it.t === "promo") return <PromoCard key={it.key} promo={it.promo} />;
+          if (it.t === "timeyield") return <TimeYieldCard key={it.key} offer={timeYieldOffers[it.idx]} />;
+          if (it.t === "events") return <EventsSection key={it.key} />;
+          if (it.t === "native") return <NativeStoryCard key={it.key} />;
+          if (it.t === "venuestories") return <VenueStoriesGrid key={it.key} />;
+          if (it.t === "elite") return <EliteSecretDropCard key={it.key} onOpenWallet={() => navigate("/saved")} />;
+          if (it.t === "collection") return <CollectionCard key={it.key} id={it.id} />;
+          if (it.t === "ending") return <EndingRail key={it.key} />;
+          if (it.t === "friends") return <FriendsCard key={it.key} />;
+          return <Spotlight key={it.key} venueId={it.venueId} />;
+        })}
+
+        <div ref={sentinel} className="px-4 pb-6">
+          <div className="skeleton h-[380px] rounded-[26px]" />
+        </div>
       </div>
 
-      {items.map((it) => {
-        if (it.t === "promo") return <PromoCard key={it.key} promo={it.promo} />;
-        if (it.t === "collection") return <CollectionCard key={it.key} id={it.id} />;
-        if (it.t === "ending") return <EndingRail key={it.key} />;
-        if (it.t === "friends") return <FriendsCard key={it.key} />;
-        return <Spotlight key={it.key} venueId={it.venueId} />;
-      })}
-
-      <div ref={sentinel} className="px-4 pb-6">
-        <div className="skeleton h-[380px] rounded-[26px]" />
-      </div>
+      {/* Шторка вечернего дропа поверх всего */}
+      <DropSheet drop={activeDrop} onClose={() => setActiveDrop(null)} />
     </div>
   );
 }

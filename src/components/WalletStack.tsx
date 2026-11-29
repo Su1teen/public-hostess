@@ -1,0 +1,421 @@
+import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from "motion/react";
+import { Check, Crown, MapPin, Nfc, Package, QrCode, Smartphone, Sparkles, Ticket as TicketIcon, X } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { cityEvents, dropById, loyaltyCards } from "@/data/experiences";
+import { venueById } from "@/data/venues";
+import type { LoyaltyCard } from "@/data/types";
+import qrcodegen from "@/lib/qrcodegen";
+import { actions, userStore } from "@/lib/store";
+import { cx, haptic, tenge } from "@/lib/utils";
+import { AppPortal, ICON_STROKE, Img, VenueAvatar, spring, toast, useOpen } from "./ui";
+
+export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => void }) {
+  const s = userStore.use();
+  const [selectedCard, setSelectedCard] = useState<LoyaltyCard | null>(null);
+  const open = useOpen();
+
+  const totalPoints = loyaltyCards.reduce((sum, c) => sum + c.points, 0);
+  const totalVisits = loyaltyCards.reduce((sum, c) => sum + c.visits, 0) + s.reservedDrops.length;
+  const toBlack = Math.max(0, 91 - totalVisits);
+
+  return (
+    <div className="space-y-5">
+      {/* 1. Статус-карта резидента Hostess Elite (обсидиан × шампань-золото + 3D блик) */}
+      <ResidentPassCard
+        points={totalPoints}
+        visits={totalVisits}
+        toBlack={toBlack}
+        walletAdded={s.walletPassAdded}
+        onAddWallet={() => {
+          haptic(12);
+          actions.setWalletPassAdded();
+          toast({
+            title: "Hostess Pass добавлен в Apple Wallet",
+            body: "Карта напомнит о дропах и баллах в 300 м от любимых мест",
+          });
+        }}
+      />
+
+      {/* 2. Забронированные вечерние дропы и билеты (если есть) */}
+      {(s.reservedDrops.length > 0 || s.bookedEvents.length > 0) && (
+        <section>
+          <div className="t-micro mb-2.5 flex items-center gap-1.5">
+            <Sparkles className="size-3 text-[#b45309]" /> Активные пропуска на сегодня
+          </div>
+          <div className="space-y-2.5">
+            {s.reservedDrops.map((r) => {
+              const d = dropById[r.dropId];
+              if (!d) return null;
+              const v = venueById[d.venueId];
+              return (
+                <button
+                  key={r.dropId}
+                  type="button"
+                  onClick={() => onOpenDrop?.(d.id)}
+                  className="press flex w-full items-center gap-3 rounded-[22px] bg-surface p-3 text-left shadow-[var(--shadow-soft)]"
+                >
+                  <Img src={d.photo} w={120} h={120} className="size-14 shrink-0 rounded-[14px] object-cover" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#b45309]">
+                      <Package className="size-3" /> Вечерний бокс · {v.name}
+                    </div>
+                    <div className="truncate text-[14.5px] font-semibold text-ink">{d.title}</div>
+                    <div className="text-[12px] text-ink-3">{d.pickupWindow}</div>
+                  </div>
+                  <span className="grid size-10 shrink-0 place-items-center rounded-[13px] bg-ink text-white">
+                    <QrCode className="size-4" strokeWidth={ICON_STROKE} />
+                  </span>
+                </button>
+              );
+            })}
+
+            {s.bookedEvents.map((b) => {
+              const ev = cityEvents.find((e) => e.id === b.eventId);
+              if (!ev) return null;
+              const v = venueById[ev.venueId];
+              return (
+                <div
+                  key={b.eventId}
+                  className="flex items-center gap-3 rounded-[22px] bg-surface p-3 shadow-[var(--shadow-soft)]"
+                >
+                  <Img src={ev.photo} w={120} h={120} className="size-14 shrink-0 rounded-[14px] object-cover" />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-[11px] font-semibold text-accent">
+                      <TicketIcon className="size-3" /> Билет · {ev.dayLabel} {ev.time}
+                    </div>
+                    <div className="truncate text-[14.5px] font-semibold text-ink">{ev.title}</div>
+                    <div className="t-mono text-[11.5px] text-ink-3">
+                      {b.code} · {v.name}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* 3. Фото-текстурная стопка карт лояльности Apple Wallet */}
+      <section>
+        <div className="mb-3 flex items-end justify-between">
+          <div>
+            <div className="t-micro">Карты заведений · Apple Wallet</div>
+            <h2 className="t-title mt-0.5">Лояльность в одном касании</h2>
+          </div>
+          <span className="t-mono shrink-0 whitespace-nowrap text-[11.5px] font-medium text-ink-3">1 балл = 1 ₸</span>
+        </div>
+
+        {/* Стопка с чистым нахлёстом: нажатие открывает QR ПОВЕРХ всего (исправлен баг hostess-elite!) */}
+        <div className="relative pt-1">
+          {loyaltyCards.map((card, index) => {
+            const v = venueById[card.venueId];
+            return (
+              <motion.button
+                key={card.id}
+                type="button"
+                whileTap={{ scale: 0.985 }}
+                whileHover={{ y: -6 }}
+                transition={spring.snappy}
+                onClick={() => {
+                  haptic(8);
+                  setSelectedCard(card);
+                }}
+                style={{
+                  marginTop: index === 0 ? 0 : -64,
+                  zIndex: index + 1,
+                }}
+                className="relative block h-[138px] w-full overflow-hidden rounded-[24px] text-left text-white shadow-[0_-8px_24px_-12px_rgb(18_19_22/0.42),0_14px_28px_-16px_rgb(18_19_22/0.55)] ring-1 ring-white/18"
+              >
+                <Img src={card.photo} w={760} h={320} className="absolute inset-0 size-full object-cover" />
+                <div
+                  className="pointer-events-none absolute inset-0"
+                  style={{
+                    background: `linear-gradient(115deg, color-mix(in oklab, ${card.tint} 88%, #000) 0%, color-mix(in oklab, ${card.tint} 62%, transparent) 55%, rgb(10 10 14 / 0.85) 100%)`,
+                  }}
+                />
+
+                <div className="relative flex h-full flex-col justify-between p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <VenueAvatar venue={v} size={30} />
+                      <div className="min-w-0">
+                        <div className="truncate text-[16px] font-semibold tracking-[-0.02em] text-white">
+                          {v.name}
+                        </div>
+                        <div className="text-[11px] text-white/65">
+                          Кэшбэк {card.cashbackPct}% · {card.visits} визитов
+                        </div>
+                      </div>
+                    </div>
+                    <span
+                      className={cx(
+                        "shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold uppercase tracking-[0.1em]",
+                        card.tier === "Black"
+                          ? "bg-[#e5b95c] text-ink"
+                          : "border border-white/25 bg-white/12 text-white",
+                      )}
+                    >
+                      {card.tier}
+                    </span>
+                  </div>
+
+                  <div className="flex items-end justify-between">
+                    <div className="t-mono text-[11px] tracking-[0.14em] text-white/55">{card.cardNo}</div>
+                    <div className="text-right">
+                      <span className="text-[20px] font-semibold tracking-[-0.02em] text-white t-num">
+                        {card.points.toLocaleString("ru-RU")}
+                      </span>
+                      <span className="ml-1 text-[12px] text-[#e5b95c]">б</span>
+                    </div>
+                  </div>
+                </div>
+              </motion.button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Чистая модальная шторка QR + NFC ПОВЕРХ стопки и BottomNav (портал z-[120]) */}
+      <AppPortal>
+        <AnimatePresence>
+          {selectedCard && (
+            <LoyaltyCardModal
+              card={selectedCard}
+              onClose={() => setSelectedCard(null)}
+              onOpenVenue={() => {
+                const v = venueById[selectedCard.venueId];
+                setSelectedCard(null);
+                open.venue(v);
+              }}
+            />
+          )}
+        </AnimatePresence>
+      </AppPortal>
+    </div>
+  );
+}
+
+function ResidentPassCard({
+  points,
+  visits,
+  toBlack,
+  walletAdded,
+  onAddWallet,
+}: {
+  points: number;
+  visits: number;
+  toBlack: number;
+  walletAdded: boolean;
+  onAddWallet: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const px = useMotionValue(0.5);
+  const py = useMotionValue(0.5);
+  const sx = useSpring(px, { stiffness: 180, damping: 24 });
+  const sy = useSpring(py, { stiffness: 180, damping: 24 });
+  const rotY = useTransform(sx, [0, 1], [-6, 6]);
+  const rotX = useTransform(sy, [0, 1], [5, -5]);
+  const gx = useTransform(sx, [0, 1], ["12%", "88%"]);
+  const gy = useTransform(sy, [0, 1], ["12%", "88%"]);
+  const glare = useMotionTemplate`radial-gradient(circle at ${gx} ${gy}, rgb(229 185 92 / 0.25) 0%, transparent 56%)`;
+
+  const progress = Math.min(100, Math.round((visits / 91) * 100));
+
+  return (
+    <div style={{ perspective: 900 }}>
+      <motion.div
+        ref={ref}
+        onPointerMove={(e) => {
+          const r = ref.current?.getBoundingClientRect();
+          if (!r) return;
+          px.set((e.clientX - r.left) / r.width);
+          py.set((e.clientY - r.top) / r.height);
+        }}
+        onPointerLeave={() => {
+          px.set(0.5);
+          py.set(0.5);
+        }}
+        style={{ rotateX: rotX, rotateY: rotY, transformStyle: "preserve-3d" }}
+        className="obsidian-gold micro-grain relative overflow-hidden rounded-[28px] p-5 text-white"
+      >
+        <motion.div className="pointer-events-none absolute inset-0" style={{ background: glare }} />
+
+        <div className="relative">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#e5b95c]">
+              <Crown className="size-3.5" /> Hostess Platinum
+            </span>
+            <span className="t-mono text-[11px] text-white/55">1 б = 1 ₸</span>
+          </div>
+
+          <div className="mt-4 flex items-end justify-between gap-3">
+            <div>
+              <div className="text-[11.5px] text-white/55">Единый баланс баллов</div>
+              <div className="mt-0.5 text-[34px] font-semibold leading-none tracking-[-0.035em] text-white t-num">
+                {points.toLocaleString("ru-RU")}
+                <span className="ml-1 text-[18px] text-[#e5b95c]">₸</span>
+              </div>
+            </div>
+            <div className="text-right">
+              <div className="text-[11.5px] text-white/55">Визиты</div>
+              <div className="text-[20px] font-semibold text-white t-num">{visits}</div>
+            </div>
+          </div>
+
+          {/* Прогресс до Black */}
+          <div className="mt-4">
+            <div className="flex items-center justify-between text-[11.5px]">
+              <span className="text-white/70">{toBlack > 0 ? `До статуса Black — ${toBlack} визита` : "Статус Black открыт"}</span>
+              <span className="t-mono text-[#e5b95c]">{progress}%</span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/12">
+              <motion.div
+                className="h-full rounded-full bg-gradient-to-r from-[#e5b95c] to-[#f8df9d]"
+                initial={{ width: 0 }}
+                animate={{ width: `${progress}%` }}
+                transition={spring.gentle}
+              />
+            </div>
+          </div>
+
+          {/* Кнопка Apple Wallet с геофенсингом */}
+          <button
+            type="button"
+            onClick={onAddWallet}
+            className={cx(
+              "press mt-4 flex h-10 w-full items-center justify-center gap-2 rounded-[14px] text-[13px] font-semibold transition-colors",
+              walletAdded
+                ? "border border-white/15 bg-white/10 text-white"
+                : "bg-white text-ink",
+            )}
+          >
+            {walletAdded ? (
+              <>
+                <Check className="size-4 text-[#4ade80]" strokeWidth={2.4} /> В Apple Wallet · гео-напоминания вкл.
+              </>
+            ) : (
+              <>
+                <Smartphone className="size-4" strokeWidth={ICON_STROKE} /> Добавить в Apple Wallet
+              </>
+            )}
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+function LoyaltyCardModal({
+  card,
+  onClose,
+  onOpenVenue,
+}: {
+  card: LoyaltyCard;
+  onClose: () => void;
+  onOpenVenue: () => void;
+}) {
+  const v = venueById[card.venueId];
+  const [nfcDone, setNfcDone] = useState(false);
+
+  const qr = useMemo(() => {
+    const q = qrcodegen.QrCode.encodeText(
+      `https://hostess.kz/loyalty/${card.id}/${card.cardNo.replace(/\s/g, "")}`,
+      qrcodegen.QrCode.Ecc.MEDIUM,
+    );
+    const cells: string[] = [];
+    for (let y = 0; y < q.size; y++) {
+      for (let x = 0; x < q.size; x++) {
+        if (q.getModule(x, y)) cells.push(`M${x},${y}h1v1h-1z`);
+      }
+    }
+    return { size: q.size, d: cells.join("") };
+  }, [card.cardNo, card.id]);
+
+  return (
+    <motion.div
+      className="absolute inset-0 z-[120] flex items-end bg-ink/55 backdrop-blur-[5px]"
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      onClick={onClose}
+    >
+      <motion.div
+        initial={{ y: "100%" }}
+        animate={{ y: 0 }}
+        exit={{ y: "100%" }}
+        transition={spring.sheet}
+        onClick={(e) => e.stopPropagation()}
+        className="w-full rounded-t-[30px] bg-canvas px-5 pt-4 shadow-[0_-24px_60px_-18px_rgb(0_0_0/0.5)]"
+        style={{ paddingBottom: "calc(var(--sab) + 24px)" }}
+      >
+        <div className="mb-3 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <VenueAvatar venue={v} size={34} ring />
+            <div>
+              <div className="text-[16px] font-semibold tracking-[-0.015em] text-ink">{v.name}</div>
+              <div className="text-[12px] text-ink-3">
+                {card.tier} · кэшбэк {card.cashbackPct}% · {tenge(card.points)} доступно
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрыть"
+            className="press grid size-9 place-items-center rounded-full bg-stone text-ink"
+          >
+            <X className="size-4" strokeWidth={2.2} />
+          </button>
+        </div>
+
+        {/* Большой чистый QR, который НИКОГДА не перекрывается другими картами */}
+        <div className="obsidian-gold micro-grain flex flex-col items-center rounded-[26px] p-5 text-center text-white">
+          <div className="rounded-[18px] bg-white p-3.5 shadow-lg">
+            <svg viewBox={`-1 -1 ${qr.size + 2} ${qr.size + 2}`} className="size-[164px]" aria-label={card.cardNo}>
+              <rect x="-1" y="-1" width={qr.size + 2} height={qr.size + 2} fill="#ffffff" />
+              <path d={qr.d} fill="#121316" />
+            </svg>
+          </div>
+          <div className="t-mono mt-3 text-[15px] font-semibold tracking-[0.14em] text-[#e5b95c]">{card.cardNo}</div>
+          <div className="mt-1 text-[12px] text-white/65">Покажите официанту для списания или начисления баллов</div>
+        </div>
+
+        {/* NFC Check-in (Blackbird) + Геофенсинг */}
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              haptic(14);
+              setNfcDone(true);
+              toast({
+                title: `NFC чекин · ${v.name}`,
+                body: "+250 приветственных баллов начислено в ваш кошелёк",
+              });
+            }}
+            className={cx(
+              "press flex h-11 items-center justify-center gap-1.5 rounded-[15px] text-[13px] font-semibold transition-colors",
+              nfcDone ? "bg-live text-white" : "bg-ink text-white",
+            )}
+          >
+            {nfcDone ? (
+              <>
+                <Check className="size-4" strokeWidth={2.4} /> Чекин +250 б
+              </>
+            ) : (
+              <>
+                <Nfc className="size-4 text-[#e5b95c]" /> Hostess NFC
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenVenue}
+            className="press flex h-11 items-center justify-center gap-1.5 rounded-[15px] bg-surface text-[13px] font-semibold text-ink shadow-[var(--shadow-hairline)]"
+          >
+            <MapPin className="size-4 text-ink-2" /> Страница места
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}

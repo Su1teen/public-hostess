@@ -1,14 +1,16 @@
 import { motion } from "motion/react";
-import { BarChart3, Bell, ChevronRight, Copy, Download, Send, UserPlus } from "lucide-react";
+import { BarChart3, Bell, ChevronRight, Copy, Crown, Download, Map, Package, Send, UserPlus, Wallet } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { friends, ME } from "@/data/meta";
 import { promoById } from "@/data/promos";
 import { venueById } from "@/data/venues";
+import { dropById, loyaltyCards } from "@/data/experiences";
 import { sized } from "@/data/images";
+import { VenueStoriesGrid } from "@/components/VenueStoriesGrid";
 import { ICON_STROKE, Img, askNotificationPermission, spring, toast, useOpen } from "@/components/ui";
 import { actions, userStore } from "@/lib/store";
-import { cx, haptic, savedVerb, shareLink } from "@/lib/utils";
+import { cx, haptic, savedVerb, shareLink, tenge } from "@/lib/utils";
 
 const CODE = "AIGERIM-7Q";
 const GOAL = 3;
@@ -22,11 +24,20 @@ export function Profile() {
   const invited = s.invited.length;
   const link = `${location.origin}/?invite=${CODE}`;
 
+  const totalPoints = loyaltyCards.reduce((acc, c) => acc + c.points, 0);
+  const rescuedBoxes = 12 + s.reservedDrops.length;
+  const savedFromDrops =
+    48600 +
+    s.reservedDrops.reduce((acc, r) => {
+      const d = dropById[r.dropId];
+      return acc + (d ? d.originalPrice - d.dropPrice : 0);
+    }, 0);
+
   const invite = async (name?: string) => {
     haptic(10);
     const r = await shareLink(
       "Hostess",
-      "Смотри, тут все акции и скидки Астаны на одной карте. Заходи по моему приглашению — нам обоим откроются закрытые акции",
+      "Смотри, тут все акции, вечерние боксы и события Астаны на одной карте. Заходи по моему приглашению — нам обоим откроются закрытые акции",
       link,
     );
     if (r === "copied") toast({ title: "Ссылка-приглашение скопирована" });
@@ -41,34 +52,80 @@ export function Profile() {
 
   return (
     <div className="scroll-y no-scrollbar h-full bg-canvas pb-nav">
+      {/* Шапка резидента (мост к Hostess Elite) */}
       <div className="px-4 pt-safe">
         <div className="mt-3 flex items-center gap-3.5">
-          <img
-            src={sized(ME.avatar, 160, 160)}
-            className="size-[64px] rounded-full object-cover ring-2 ring-surface shadow-[var(--shadow-soft)]"
-            alt=""
-          />
-          <div>
-            <h1 className="t-display">{ME.name}</h1>
-            <div className="t-caption mt-0.5">Астана · в Hostess с ноября</div>
+          <div className="relative shrink-0">
+            <img
+              src={sized(ME.avatar, 160, 160)}
+              className="size-[66px] rounded-full object-cover ring-2 ring-[#e5b95c] shadow-[var(--shadow-soft)]"
+              alt=""
+            />
+            <span className="absolute -bottom-1 -right-1 grid size-6 place-items-center rounded-full bg-ink text-[#e5b95c] ring-2 ring-canvas">
+              <Crown className="size-3.5" />
+            </span>
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h1 className="t-display truncate">{ME.name}</h1>
+              <span className="rounded-full bg-ink px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-[#e5b95c]">
+                Platinum
+              </span>
+            </div>
+            <div className="t-caption mt-0.5">@aigerim · Астана · 87 визитов</div>
           </div>
         </div>
 
+        {/* 3 живые KPI-плитки паспорта города */}
         <div className="mt-5 grid grid-cols-3 gap-2">
-          {[
-            ["Сохранено", s.savedPromos.length],
-            ["Подписки", s.subscriptions.length],
-            ["Друзья", friends.length + invited],
-          ].map(([l, n]) => (
-            <div key={String(l)} className="rounded-[18px] bg-surface p-3.5 shadow-[var(--shadow-hairline)]">
-              <div className="text-[22px] font-semibold tracking-[-0.02em] t-num">{n}</div>
-              <div className="mt-0.5 text-[12px] text-ink-3">{l}</div>
+          <button
+            type="button"
+            onClick={() => navigate("/saved")}
+            className="press rounded-[18px] bg-surface p-3.5 text-left shadow-[var(--shadow-hairline)]"
+          >
+            <div className="text-[20px] font-semibold tracking-[-0.02em] text-ink t-num">
+              {(totalPoints / 1000).toFixed(1)}k
             </div>
-          ))}
+            <div className="mt-0.5 text-[11.5px] text-ink-3">Баллов (₸)</div>
+          </button>
+          <div className="rounded-[18px] bg-surface p-3.5 shadow-[var(--shadow-hairline)]">
+            <div className="text-[20px] font-semibold tracking-[-0.02em] text-[#b45309] t-num">{rescuedBoxes}</div>
+            <div className="mt-0.5 text-[11.5px] text-ink-3">Боксов спасено</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate("/map?friends=1")}
+            className="press rounded-[18px] bg-surface p-3.5 text-left shadow-[var(--shadow-hairline)]"
+          >
+            <div className="text-[20px] font-semibold tracking-[-0.02em] text-live t-num">
+              {friends.filter((f) => f.online).length}
+            </div>
+            <div className="mt-0.5 text-[11.5px] text-ink-3">Друзей онлайн</div>
+          </button>
+        </div>
+
+        {/* Полоса сэкономленной выгоды на вечерних дропах */}
+        <div className="mt-2.5 flex items-center justify-between rounded-[18px] bg-surface px-4 py-3 shadow-[var(--shadow-hairline)]">
+          <div className="flex items-center gap-2.5">
+            <span className="grid size-9 place-items-center rounded-[12px] bg-[#fef3c7] text-[#b45309]">
+              <Package className="size-4" strokeWidth={ICON_STROKE} />
+            </span>
+            <div>
+              <div className="text-[12px] text-ink-3">Сэкономлено на акциях и дропах</div>
+              <div className="text-[16px] font-semibold tracking-[-0.015em] text-ink t-num">{tenge(savedFromDrops)}</div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate("/saved")}
+            className="press inline-flex items-center gap-1 rounded-full bg-ink px-3 py-1.5 text-[12px] font-semibold text-white"
+          >
+            <Wallet className="size-3.5 text-[#e5b95c]" /> Кошелёк
+          </button>
         </div>
       </div>
 
-      {/* Сатиновая титановая карта приглашения — без навязчивого бегущего блика */}
+      {/* Сатиновая титановая карта приглашения */}
       <div className="mt-5 px-4">
         <div className="titanium micro-grain relative overflow-hidden rounded-[26px] p-5 text-ink">
           <div className="relative">
@@ -80,7 +137,7 @@ export function Profile() {
             </div>
             <h2 className="t-display mt-5">Позовите трёх друзей</h2>
             <p className="mt-1.5 text-[13.5px] leading-snug text-ink-2">
-              и откройте закрытые акции с повышенной скидкой — их видят только гости по приглашению
+              и откройте закрытые ужины Hostess Elite с повышенным кэшбэком до 15%
             </p>
             <div className="mt-4 flex gap-1.5">
               {Array.from({ length: GOAL }, (_, i) => (
@@ -125,19 +182,38 @@ export function Profile() {
         </div>
       </div>
 
-      {/* Друзья */}
-      <div className="mt-7 px-4">
-        <h2 className="t-title">Друзья</h2>
+      {/* 2-колоночные сторис друзей из заведений (Hostess Elite Social) */}
+      <div className="mt-7">
+        <VenueStoriesGrid title="Сторис друзей" subtitle="Кто где сейчас — нажмите на тег места" />
+      </div>
+
+      {/* Друзья и Карта друзей */}
+      <div className="px-4">
+        <div className="flex items-center justify-between">
+          <h2 className="t-title">Друзья</h2>
+          <button
+            type="button"
+            onClick={() => navigate("/map?friends=1")}
+            className="press inline-flex items-center gap-1.5 rounded-full bg-live-soft px-3 py-1 text-[12px] font-semibold text-live"
+          >
+            <Map className="size-3.5" /> На карте
+          </button>
+        </div>
         <div className="mt-3 divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
           {friends.map((f) => {
             const last = promoById[f.savedPromoIds[0]];
             return (
               <div key={f.id} className="flex items-center gap-3 px-3.5 py-2.5">
-                <img src={sized(f.avatar, 96, 96)} className="size-11 shrink-0 rounded-full object-cover" alt="" />
+                <div className="relative shrink-0">
+                  <img src={sized(f.avatar, 96, 96)} className="size-11 rounded-full object-cover" alt="" />
+                  {f.online && (
+                    <span className="absolute bottom-0 right-0 size-3 rounded-full border-2 border-white bg-live" />
+                  )}
+                </div>
                 <div className="min-w-0 flex-1">
                   <div className="text-[14.5px] font-semibold tracking-[-0.01em]">{f.name}</div>
                   <div className="truncate text-[12px] text-ink-3">
-                    {savedVerb(f.gender)} «{last.title}» · {venueById[last.venueId].name}
+                    {f.status ?? `${savedVerb(f.gender)} «${last.title}» · ${venueById[last.venueId].name}`}
                   </div>
                 </div>
                 <button
@@ -188,8 +264,14 @@ export function Profile() {
       {/* Настройки и Бизнес */}
       <div className="mt-7 space-y-2 px-4">
         <Row
+          icon={<BarChart3 className="size-[18px] text-accent" strokeWidth={ICON_STROKE} />}
+          title="Hostess для заведений"
+          sub="Аналитика, AI Poster Studio и спасённая выручка с дропов"
+          onClick={() => navigate("/business")}
+        />
+        <Row
           icon={<Bell className="size-[18px]" strokeWidth={ICON_STROKE} />}
-          title="Уведомления об акциях"
+          title="Уведомления о дропах и акциях"
           sub={
             perm === "granted"
               ? "Включены"
@@ -206,16 +288,10 @@ export function Profile() {
           title="Установить как приложение"
           sub="Поделиться → «На экран Домой» (iPhone) или меню → «Установить» (Android)"
         />
-        <Row
-          icon={<BarChart3 className="size-[18px] text-accent" strokeWidth={ICON_STROKE} />}
-          title="Hostess для заведений"
-          sub="Аналитика: просмотры, переходы, время и оценка выручки"
-          onClick={() => navigate("/business")}
-        />
       </div>
 
       <p className="mt-6 px-4 text-center text-[11.5px] text-ink-3">
-        Демо-версия Public Hostess · Астана
+        Public Hostess × Elite · Астана
       </p>
     </div>
   );

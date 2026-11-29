@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useSpring, useTransform } from "motion/react";
 import {
   Bell,
@@ -611,12 +612,22 @@ export function InviteTray({ promo, onClose }: { promo: Promo; onClose: () => vo
           </button>
         </div>
 
-        {/* Мини-открытка приглашения */}
-        <div className="mt-4 flex items-center gap-3 rounded-[18px] bg-paper p-2.5">
-          <img src={sized(promo.photo, 120, 120)} alt="" className="size-12 shrink-0 rounded-[12px] object-cover" />
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[14px] font-semibold">{venue.name} · {promo.badge}</div>
-            <div className="truncate text-[12.5px] text-ink-2">{promo.title}</div>
+        {/* Partiful-style визуальная афиша-приглашение */}
+        <div
+          style={{ ["--glow" as string]: venue.accent }}
+          className="poster-ambient relative mt-4 overflow-hidden rounded-[22px] bg-ink text-white"
+        >
+          <img src={sized(promo.photo, 600, 320)} alt="" className="h-[132px] w-full object-cover opacity-80" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/88 via-black/35 to-black/20" />
+          <div className="absolute inset-x-3.5 top-3 flex items-center justify-between">
+            <span className="t-mono text-[10px] tracking-[0.14em] text-[#e5b95c]">HOSTESS INVITE</span>
+            <span className="rounded-full bg-white px-2.5 py-0.5 text-[12px] font-semibold text-ink t-num">
+              {promo.badge}
+            </span>
+          </div>
+          <div className="absolute inset-x-3.5 bottom-3">
+            <div className="text-[11.5px] text-white/75">{venue.name} · {promo.schedule}</div>
+            <div className="truncate text-[17px] font-semibold leading-tight tracking-[-0.02em]">{promo.title}</div>
           </div>
         </div>
 
@@ -691,4 +702,10 @@ export function InviteTray({ promo, onClose }: { promo: Promo; onClose: () => vo
       </motion.div>
     </motion.div>
   );
+}
+
+/** Портал в корневой #app-frame — гарантирует, что модальные шторки ВСЕГДА поверх BottomNav. */
+export function AppPortal({ children }: { children: ReactNode }) {
+  const host = typeof document !== "undefined" ? document.getElementById("app-frame") ?? document.body : null;
+  return host ? createPortal(children, host) : null;
 }
