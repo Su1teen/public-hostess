@@ -8,7 +8,8 @@
     "dev:phone": "vite --host",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host",
-    "typecheck": "tsc -b"
+    "typecheck": "tsc -b",
+    "start": "serve -s dist -l tcp://0.0.0.0:${PORT:-3000} --no-clipboard"
   },
   "dependencies": {
     "@fontsource-variable/geologica": "^5.3.0",
@@ -18,7 +19,8 @@
     "motion": "^14.14.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "react-router": "^7.18.7"
+    "react-router": "^7.18.7",
+    "serve": "^14.2.8"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -29,5 +31,8 @@
     "tailwindcss": "^4.3.5",
     "typescript": "5.8",
     "vite": "^7.3.8"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }
