@@ -1,0 +1,114 @@
+import type { LngLat, Promo } from "@/data/types";
+import { USER_LOCATION } from "@/data/meta";
+
+export { clsx as cx } from "clsx";
+
+export const tenge = (n: number) => `${Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ")} ₸`;
+
+export const compact = (n: number) =>
+  n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(".", ",")} тыс.` : String(n);
+
+export function distanceKm(c: LngLat, from: LngLat = USER_LOCATION) {
+  const rad = Math.PI / 180;
+  const dLat = (c.lat - from.lat) * rad;
+  const dLng = (c.lng - from.lng) * rad;
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(from.lat * rad) * Math.cos(c.lat * rad) * Math.sin(dLng / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(a));
+}
+
+export const kmLabel = (km: number) => (km < 1 ? `${Math.round(km * 1000)} м` : `${km.toFixed(1).replace(".", ",")} км`);
+
+/** Статус акции «сейчас»: действует / начнётся / закончилась сегодня. */
+export function promoNow(p: Promo, now = new Date()) {
+  if (!p.hours) return { live: true, label: "Действует весь день", endsInMin: undefined as number | undefined };
+  const [from, to] = p.hours;
+  const h = now.getHours() + now.getMinutes() / 60;
+  const hh = h < 6 && to > 24 ? h + 24 : h;
+  if (hh >= from && hh < to) {
+    const endsInMin = Math.round((to - hh) * 60);
+    return { live: true, label: `Ещё ${fmtMin(endsInMin)}`, endsInMin };
+  }
+  if (hh < from) return { live: false, label: `С ${pad(from)}:00`, endsInMin: undefined };
+  return { live: false, label: `Завтра с ${pad(from % 24)}:00`, endsInMin: undefined };
+}
+
+const pad = (n: number) => String(n % 24).padStart(2, "0");
+
+export function fmtMin(m: number) {
+  if (m < 60) return `${m} мин`;
+  const h = Math.floor(m / 60);
+  const r = m % 60;
+  return r ? `${h} ч ${r} мин` : `${h} ч`;
+}
+
+export function daysLeft(iso: string, now = new Date()) {
+  const d = Math.ceil((new Date(iso + "T23:59:59").getTime() - now.getTime()) / 86400000);
+  if (d <= 0) return "последний день";
+  if (d === 1) return "остался 1 день";
+  const mod10 = d % 10;
+  const mod100 = d % 100;
+  const word = mod10 === 1 && mod100 !== 11 ? "день" : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14) ? "дня" : "дней";
+  return `ещё ${d} ${word}`;
+}
+
+export function timeAgo(t: number) {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return "только что";
+  if (m < 60) return `${m} мин назад`;
+  const h = Math.round(m / 60);
+  if (h < 24) return `${h} ч назад`;
+  return `${Math.round(h / 24)} дн назад`;
+}
+
+/** Тактильный отклик: Android — vibrate, iOS 18+ — переключатель <input switch>. */
+let hapticEl: HTMLLabelElement | null = null;
+export function haptic(ms = 10) {
+  try {
+    if ("vibrate" in navigator && navigator.vibrate(ms)) return;
+  } catch {
+    /* noop */
+  }
+  try {
+    if (!hapticEl) {
+      hapticEl = document.createElement("label");
+      hapticEl.style.cssText = "position:fixed;left:-9999px;opacity:0;pointer-events:none";
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.setAttribute("switch", "");
+      hapticEl.appendChild(input);
+      document.body.appendChild(hapticEl);
+    }
+    hapticEl.click();
+  } catch {
+    /* noop */
+  }
+}
+
+/** Детерминированное перемешивание (для бесконечных лент). */
+export function seededShuffle<T>(arr: T[], seed: number) {
+  const a = [...arr];
+  let s = seed || 1;
+  for (let i = a.length - 1; i > 0; i--) {
+    s = (s * 9301 + 49297) % 233280;
+    const j = Math.floor((s / 233280) * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+export async function shareLink(title: string, text: string, url: string) {
+  try {
+    if (navigator.share) {
+      await navigator.share({ title, text, url });
+      return "shared" as const;
+    }
+  } catch {
+    return "cancelled" as const;
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    return "copied" as const;
+  } catch {
+    return "failed" as const;
+  }
+}
