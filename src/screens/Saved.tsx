@@ -103,9 +103,9 @@ export function Saved() {
                   {s.savedPromos.length > 0 && (
                     <section>
                       <h2 className="t-title mb-3">Сохранённые акции</h2>
-                      <div className="columns-2 gap-3">
+                      <div className="grid grid-cols-2 gap-3">
                         {s.savedPromos.map(
-                          (id, i) => promoById[id] && <PromoTile key={id} promo={promoById[id]} tall={i % 3 === 0} />,
+                          (id) => promoById[id] && <PromoTile key={id} promo={promoById[id]} />,
                         )}
                       </div>
                     </section>

@@ -8,7 +8,7 @@ import { promosOfVenue } from "@/data/promos";
 import { sized } from "@/data/images";
 import type { Venue } from "@/data/types";
 import { track } from "@/lib/analytics";
-import { haptic } from "@/lib/utils";
+import { haptic, quoteText } from "@/lib/utils";
 import { ICON_STROKE, SaveButton, VenueAvatar, spring } from "./ui";
 
 const STORY_MS = 5200;
@@ -249,7 +249,7 @@ function StoryViewer({
               <>
                 <div className="t-micro !text-white/60">Выбор редакции</div>
                 <p className="mt-2 text-[22px] font-medium leading-snug tracking-[-0.02em] text-balance">
-                  «{v.why}»
+                  {quoteText(v.why)}
                 </p>
               </>
             )}

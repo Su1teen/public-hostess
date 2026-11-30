@@ -22,7 +22,7 @@ import {
 } from "@/components/ui";
 import { track, useDwell } from "@/lib/analytics";
 import { actions, userStore } from "@/lib/store";
-import { compact, cx, distanceKm, haptic, kmLabel, shareLink, tenge } from "@/lib/utils";
+import { compact, cx, distanceKm, haptic, kmLabel, quoteText, shareLink, tenge, typograph } from "@/lib/utils";
 import { staticMap } from "@/lib/map";
 
 const Instagram = ({ className }: { className?: string }) => (
@@ -121,13 +121,13 @@ export function VenuePage() {
           </div>
         </motion.div>
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#faf9f6] via-transparent to-black/25" />
-        <div className="absolute bottom-14 left-1/2 flex -translate-x-1/2 gap-1.5">
+        <div className="absolute bottom-14 left-1/2 flex -translate-x-1/2 gap-1.5 rounded-full bg-black/30 px-2.5 py-1.5 backdrop-blur-sm">
           {v.photos.map((_, i) => (
             <motion.span
               key={i}
-              animate={{ width: i === slide ? 18 : 6, opacity: i === slide ? 1 : 0.45 }}
+              animate={{ width: i === slide ? 16 : 6, opacity: i === slide ? 1 : 0.55 }}
               transition={spring.base}
-              className="h-1.5 rounded-full bg-white shadow-sm"
+              className="h-1.5 rounded-full bg-white"
             />
           ))}
         </div>
@@ -143,16 +143,18 @@ export function VenuePage() {
 
         <h1 className="t-hero mt-2.5">{v.name}</h1>
 
-        <div className="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13.5px] text-ink-2 t-num">
-          <span className="inline-flex items-center gap-1 font-semibold text-ink">
-            <Star className="size-3.5 fill-ink text-ink" /> {v.rating}
-          </span>
-          <span className="text-ink-3">·</span>
-          <span>{v.reviews.toLocaleString("ru-RU")} отзывов</span>
-          <span className="text-ink-3">·</span>
-          <span>~{tenge(v.avgCheck)}</span>
-          <span className="text-ink-3">·</span>
-          <span>{compact(v.followers)} подписчиков</span>
+        {/* Чистая 2-строчная сводка без висячих точек при переносе */}
+        <div className="mt-2.5 space-y-1 text-[13.5px] text-ink-2 t-num">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <span className="inline-flex items-center gap-1 font-semibold text-ink">
+              <Star className="size-3.5 fill-ink text-ink" /> {v.rating}
+            </span>
+            <span>· {v.reviews.toLocaleString("ru-RU")}&nbsp;отзывов</span>
+            <span>· чек&nbsp;{tenge(v.avgCheck)}</span>
+          </div>
+          <div className="text-[12.5px] text-ink-3">
+            {compact(v.followers)} подписчиков · {districtById[v.districtId].name} · {kmLabel(distanceKm(v.coords))}
+          </div>
         </div>
 
         {/* Единое сохранение места + тихий переключатель уведомлений */}
@@ -160,12 +162,12 @@ export function VenuePage() {
           <UnifiedSaveVenueButton venue={v} />
         </div>
 
-        {/* Быстрые якоря по разделам заведения — меню в 1 тап! */}
-        <div className="mt-3 flex gap-2">
+        {/* Навигация внутри страницы — отдельный segmented bar (не путается с внешними ссылками!) */}
+        <div className="mt-3.5 flex rounded-[16px] bg-stone/90 p-1">
           <button
             type="button"
             onClick={() => promosRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            className="press flex-1 rounded-full bg-surface py-2 text-center text-[13px] font-semibold text-ink shadow-[var(--shadow-hairline)]"
+            className="press flex-1 rounded-[12px] bg-surface py-2 text-center text-[13px] font-semibold text-ink shadow-[var(--shadow-soft)]"
           >
             Акции · {promos.length}
           </button>
@@ -173,7 +175,7 @@ export function VenuePage() {
             <button
               type="button"
               onClick={() => menuRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-              className="press flex-1 rounded-full bg-surface py-2 text-center text-[13px] font-semibold text-ink shadow-[var(--shadow-hairline)]"
+              className="press flex-1 rounded-[12px] py-2 text-center text-[13px] font-semibold text-ink-2 hover:text-ink"
             >
               {v.category === "food" || v.category === "coffee" || v.category === "bar" ? "Меню" : "Прайс"}
             </button>
@@ -181,13 +183,13 @@ export function VenuePage() {
           <button
             type="button"
             onClick={() => infoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            className="press flex-1 rounded-full bg-surface py-2 text-center text-[13px] font-semibold text-ink shadow-[var(--shadow-hairline)]"
+            className="press flex-1 rounded-[12px] py-2 text-center text-[13px] font-semibold text-ink-2 hover:text-ink"
           >
             Адрес
           </button>
         </div>
 
-        {/* Ссылки на соцсети и карты */}
+        {/* Внешние ссылки с явной стрелкой ↗ */}
         <div className={cx("mt-2.5 grid gap-2", v.socials.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
           {v.socials.map((s) => (
             <a
@@ -196,35 +198,39 @@ export function VenuePage() {
               target="_blank"
               rel="noreferrer"
               onClick={() => track("outbound_click", v.id)}
-              className="press flex h-11 items-center justify-center gap-1.5 rounded-[14px] bg-surface text-[13px] font-semibold text-ink shadow-[var(--shadow-hairline)]"
+              className={cx(
+                "press flex h-10 items-center justify-center rounded-[14px] bg-paper font-medium text-ink",
+                v.socials.length === 3 ? "gap-1 px-2 text-[12px]" : "gap-1.5 px-2.5 text-[13px]",
+              )}
             >
               {ctaIcon(s.kind)}
-              {s.label}
+              <span className="truncate">{s.label}</span>
+              <ArrowUpRight className="size-3 shrink-0 text-ink-3" strokeWidth={2} />
             </a>
           ))}
         </div>
 
-        {/* Редакционная заметка */}
-        <div className="mt-6 rounded-[22px] bg-paper p-4">
-          <div className="t-micro mb-1.5">Почему нам нравится</div>
-          <p className="text-[16px] font-medium leading-snug tracking-[-0.015em] text-ink">«{v.why}»</p>
-          <p className="mt-2.5 text-[14px] leading-relaxed text-ink-2">{v.about}</p>
+        {/* Редакционная заметка (без uppercase-кикера и с правильными русскими кавычками) */}
+        <div className="mt-5 rounded-[22px] bg-paper p-4">
+          <p className="text-[15.5px] font-semibold leading-snug tracking-[-0.015em] text-ink text-pretty">
+            {quoteText(v.why)}
+          </p>
+          <p className="mt-2 text-[14px] leading-relaxed text-ink-2 text-pretty">{typograph(v.about)}</p>
         </div>
 
-        {/* Теги и настроения */}
+        {/* Единообразные теги без смешивания фото-кружков и серых плашек */}
         <div className="mt-4 flex flex-wrap gap-1.5">
           {v.moods.map((m) => (
             <span
               key={m}
-              className="inline-flex items-center gap-1.5 rounded-full bg-surface py-1 pl-1.5 pr-3 text-[12.5px] font-medium text-ink shadow-[var(--shadow-hairline)]"
+              className="rounded-full bg-surface px-3 py-1.5 text-[12.5px] font-medium text-ink shadow-[var(--shadow-hairline)]"
             >
-              <img src={sized(moodMeta[m].photo, 48, 48)} alt="" className="size-5 rounded-full object-cover" />
-              {moodMeta[m].label}
+              {typograph(moodMeta[m].label)}
             </span>
           ))}
           {v.features.map((f) => (
             <span key={f} className="rounded-full bg-paper px-3 py-1.5 text-[12.5px] font-medium text-ink-2">
-              {f}
+              {typograph(f)}
             </span>
           ))}
         </div>

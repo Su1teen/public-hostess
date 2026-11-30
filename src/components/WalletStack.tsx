@@ -161,10 +161,9 @@ export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => v
                       </div>
                     </div>
                     <div className="shrink-0 text-right">
-                      <span className="text-[17px] font-semibold tracking-[-0.02em] text-white t-num">
-                        {card.points.toLocaleString("ru-RU")}
+                      <span className="text-[16.5px] font-semibold tracking-[-0.02em] text-white t-num">
+                        {tenge(card.points)}
                       </span>
-                      <span className="ml-0.5 text-[12px] text-[#e5b95c]">б</span>
                     </div>
                   </div>
 
@@ -199,7 +198,7 @@ export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => v
               <span className="text-[13px] font-semibold tracking-[-0.01em] text-white/90">
                 Ваши карты · {loyaltyCards.length} заведений
               </span>
-              <span className="t-mono text-[11px] text-[#e5b95c]">1 б = 1 ₸</span>
+              <span className="text-[11.5px] font-medium text-[#e5b95c] t-num">1 балл = 1&nbsp;₸</span>
             </button>
           )}
         </div>
@@ -274,34 +273,33 @@ function ResidentPassCard({
             <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#e5b95c]">
               <Crown className="size-3.5" /> Hostess Platinum
             </span>
-            <span className="t-mono text-[11px] text-white/55">1 б = 1 ₸</span>
+            <span className="text-[11.5px] font-medium text-white/60 t-num">1 балл = 1&nbsp;₸</span>
           </div>
 
           <div className="mt-4 flex items-end justify-between gap-3">
             <div>
-              <div className="text-[12px] text-white/55">Доступно к списанию</div>
-              <div className="mt-1 text-[34px] font-semibold leading-none tracking-[-0.035em] text-white t-num">
-                {points.toLocaleString("ru-RU")}
-                <span className="ml-1 text-[18px] text-[#e5b95c]">₸</span>
+              <div className="text-[12px] text-white/60">Доступно к списанию</div>
+              <div className="mt-1 text-[32px] font-semibold leading-none tracking-[-0.03em] text-white t-num">
+                {tenge(points)}
               </div>
             </div>
             <div className="text-right">
-              <div className="text-[12px] text-white/55">Визиты</div>
+              <div className="text-[12px] text-white/60">Визиты</div>
               <div className="text-[20px] font-semibold text-white t-num">{visits}</div>
             </div>
           </div>
 
           <div className="mt-4">
             <div className="flex items-center justify-between text-[11.5px]">
-              <span className="text-white/70">{toBlack > 0 ? `До статуса Black — ${toBlack} визита` : "Статус Black открыт"}</span>
-              <span className="t-mono text-[#e5b95c]">{progress}%</span>
+              <span className="text-white/75">{toBlack > 0 ? `До статуса Black — ${toBlack} визита` : "Статус Black открыт"}</span>
+              <span className="font-semibold text-[#e5b95c] t-num">{progress}%</span>
             </div>
-            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/12">
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/14">
               <motion.div
                 className="h-full rounded-full bg-gradient-to-r from-[#e5b95c] to-[#f8df9d]"
-                initial={{ width: 0 }}
+                initial={false}
                 animate={{ width: `${progress}%` }}
-                transition={spring.gentle}
+                transition={spring.base}
               />
             </div>
           </div>

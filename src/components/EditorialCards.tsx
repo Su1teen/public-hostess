@@ -10,7 +10,7 @@ import type { CityEvent, NativeStory, Promo, TimeYieldOffer } from "@/data/types
 import qrcodegen from "@/lib/qrcodegen";
 import { actions, userStore } from "@/lib/store";
 import { track } from "@/lib/analytics";
-import { cx, distanceKm, haptic, kmLabel, tenge } from "@/lib/utils";
+import { cx, distanceKm, haptic, kmLabel, plural, tenge, typograph } from "@/lib/utils";
 import { AppPortal, Img, RollNumber, SaveButton, VenueAvatar, spring, toast, useOpen } from "./ui";
 
 /**
@@ -70,17 +70,17 @@ export function EditorialPosterCard({ promo, hero = false }: { promo: Promo; her
 
           {/* Чистая журнальная композиция с контрастом 6:1 */}
           <div className="absolute inset-x-5 bottom-5">
-            <div className="flex items-baseline gap-2.5">
+            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
               <span className="text-[36px] font-semibold leading-none tracking-[-0.04em] text-white t-num">
                 {promo.badge}
               </span>
-              <span className="text-[12.5px] font-medium text-white/75">{promo.schedule}</span>
+              <span className="whitespace-nowrap text-[12.5px] font-medium text-white/75">{promo.schedule}</span>
             </div>
 
             <h2 className="mt-2.5 text-[27px] font-semibold leading-[1.07] tracking-[-0.03em] text-balance text-white">
-              {promo.title}
+              {typograph(promo.title)}
             </h2>
-            <p className="mt-1.5 line-clamp-1 text-[14px] text-white/78">{promo.subtitle}</p>
+            <p className="mt-1.5 line-clamp-1 text-[14px] text-white/78">{typograph(promo.subtitle)}</p>
 
             <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/15 pt-3.5">
               <div className="flex items-baseline gap-2">
@@ -128,7 +128,7 @@ export function TimeYieldCard({ offer }: { offer: TimeYieldOffer }) {
           <span className="text-[12px] text-ink-3">Раньше — выгоднее</span>
         </div>
         <div className="flex items-center gap-3">
-          <Img src={offer.photo} w={140} h={140} className="size-13 shrink-0 rounded-[15px] object-cover" />
+          <Img src={offer.photo} w={140} h={140} eager className="size-13 shrink-0 rounded-[15px] object-cover" />
           <div className="min-w-0 flex-1">
             <h3 className="truncate text-[17px] font-semibold tracking-[-0.02em] text-ink">{offer.title}</h3>
             <p className="mt-0.5 truncate text-[13px] text-ink-2">
@@ -171,12 +171,12 @@ export function TimeYieldCard({ offer }: { offer: TimeYieldOffer }) {
           <div>
             <div className="flex items-baseline gap-2">
               <span className="text-[21px] font-semibold tracking-[-0.025em] text-ink">
-                <RollNumber value={finalPrice} /> ₸
+                <RollNumber value={finalPrice} suffix={" ₸"} />
               </span>
               <span className="text-[12.5px] text-ink-3 line-through t-num">{tenge(offer.basePrice)}</span>
             </div>
-            <div className="text-[12px] text-ink-3">
-              В {slot.time} свободно {slot.seatsLeft} стол.
+            <div className="mt-0.5 text-[12px] text-ink-3">
+              В {slot.time} свободно {plural(slot.seatsLeft, ["столик", "столика", "столиков"])}
             </div>
           </div>
 
@@ -194,7 +194,7 @@ export function TimeYieldCard({ offer }: { offer: TimeYieldOffer }) {
               if (p) open.promo(p);
             }}
             className={cx(
-              "press flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4.5 text-[13px] font-semibold transition-colors",
+              "press flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-semibold transition-colors",
               claimedTime === slot.time ? "bg-live text-white" : "bg-ink text-white",
             )}
           >
@@ -203,7 +203,7 @@ export function TimeYieldCard({ offer }: { offer: TimeYieldOffer }) {
                 <Check className="size-3.5" strokeWidth={2.4} /> Закреплено
               </>
             ) : (
-              <>Взять {slot.time}</>
+              <>Бронь на {slot.time}</>
             )}
           </button>
         </div>
@@ -271,7 +271,7 @@ export function NativeStoryCard({ story = nativeStories[0] }: { story?: NativeSt
               transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
               className="absolute inset-0"
             >
-              <Img src={slide.photo} w={840} h={900} className="size-full object-cover" />
+              <Img src={slide.photo} w={840} h={900} eager className="size-full object-cover" />
             </motion.div>
           </AnimatePresence>
 
@@ -293,9 +293,9 @@ export function NativeStoryCard({ story = nativeStories[0] }: { story?: NativeSt
           <div className="absolute inset-x-5 bottom-5 z-20">
             <div className="t-mono text-[11px] tracking-[0.1em] text-white/70">{slide.kicker}</div>
             <h3 className="mt-1.5 text-[23px] font-semibold leading-[1.1] tracking-[-0.025em] text-balance">
-              {slide.title}
+              {typograph(slide.title)}
             </h3>
-            <p className="mt-1.5 text-[13.5px] leading-snug text-white/80">{slide.body}</p>
+            <p className="mt-1.5 text-[13.5px] leading-snug text-white/80 text-pretty">{typograph(slide.body)}</p>
 
             <div className="mt-4 flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5">
@@ -382,7 +382,7 @@ export function EventsSection({ variant = "full" }: { variant?: "full" | "rail" 
                 )}
               >
                 <span className="text-[13px] font-semibold">{d.label}</span>
-                <span className={cx("text-[12px] t-num", on ? "text-white/65" : "text-ink-3")}>{d.dateNum}</span>
+                <span className={cx("text-[12px] t-num", on ? "text-white/80" : "text-ink-3")}>{d.dateNum}</span>
               </button>
             );
           })}
@@ -602,9 +602,9 @@ function EventSheetBody({
         ) : (
           <div className="mt-5 flex items-center gap-2">
             <div className="min-w-0">
-              <div className="text-[12px] text-ink-3">{event.dateNum} · {event.time}</div>
+              <div className="text-[12px] text-ink-3">Билет</div>
               <div className="text-[21px] font-semibold tracking-[-0.025em] t-num">
-                {event.price === 0 ? "Бесплатно" : tenge(event.price)}
+                {event.price === 0 ? "Бесплатно" : `от\u00A0${tenge(event.price)}`}
               </div>
             </div>
             <div className="ml-auto flex items-center gap-2">

@@ -81,7 +81,7 @@ export function VenueStoriesGrid({
                     <MapPin className="size-2.5 shrink-0" />
                     <span className="truncate">{v.name}</span>
                   </button>
-                  <p className="line-clamp-2 text-[12px] leading-snug text-white/90">{st.caption}</p>
+                  <p className="line-clamp-3 text-[12px] leading-snug text-white/92">{st.caption}</p>
                 </div>
               </div>
             </div>

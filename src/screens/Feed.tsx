@@ -28,7 +28,7 @@ import {
   useOpen,
 } from "@/components/ui";
 import { userStore } from "@/lib/store";
-import { cx, distanceKm, haptic, plural, seededShuffle, tenge } from "@/lib/utils";
+import { cx, distanceKm, haptic, plural, quoteText, seededShuffle, tenge } from "@/lib/utils";
 
 type Lens = "today" | "drops" | "events";
 type SortMode = "recommended" | "nearest" | "discount";
@@ -169,7 +169,7 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
 
   const LENSES: { id: Lens; label: string; count?: number }[] = [
     { id: "today", label: "Акции" },
-    { id: "drops", label: "Боксы −65%", count: dropsLeft },
+    { id: "drops", label: "Боксы", count: dropsLeft },
     { id: "events", label: "Афиша" },
   ];
 
@@ -215,7 +215,7 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
                 className="press flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-surface px-3.5 text-left shadow-[var(--shadow-hairline)]"
               >
                 <Search className="size-4 shrink-0 text-ink-3" strokeWidth={ICON_STROKE} />
-                <span className="truncate text-[14px] text-ink-3">Найти место, блюдо или акцию…</span>
+                <span className="truncate text-[13.5px] text-ink-3">Поиск мест, блюд, акций</span>
               </button>
               <button
                 type="button"
@@ -664,7 +664,7 @@ function Spotlight({ venueId }: { venueId: string }) {
             <ChevronRight className="size-4" strokeWidth={2} />
           </button>
         </div>
-        <p className="mt-2.5 text-[14px] leading-relaxed text-ink-2">«{v.why}»</p>
+        <p className="mt-2.5 text-[14px] leading-relaxed text-ink-2 text-pretty">{quoteText(v.why)}</p>
         <div className="mt-3.5 flex">
           <SubscribeButton venue={v} compact />
         </div>

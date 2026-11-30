@@ -722,8 +722,8 @@ export default function MapScreen({
   const chips: { id: string; label: string; icon: React.ReactNode; on: boolean; click: () => void }[] = [
     {
       id: "all",
-      label: "Все акции",
-      icon: <Flame className="size-4" strokeWidth={ICON_STROKE} />,
+      label: "Все",
+      icon: <Flame className="size-3.5" strokeWidth={ICON_STROKE} />,
       on: mode === "promos" && !cat && !ai && !showFriends,
       click: () => {
         setMode("promos");
@@ -735,8 +735,8 @@ export default function MapScreen({
     },
     {
       id: "drops",
-      label: "Боксы −65%",
-      icon: <Package className="size-4" strokeWidth={ICON_STROKE} />,
+      label: "Боксы",
+      icon: <Package className="size-3.5" strokeWidth={ICON_STROKE} />,
       on: mode === "promos" && cat === "drops" && !ai,
       click: () => {
         setMode("promos");
@@ -748,7 +748,7 @@ export default function MapScreen({
     {
       id: "districts",
       label: "Районы",
-      icon: <Layers className="size-4" strokeWidth={ICON_STROKE} />,
+      icon: <Layers className="size-3.5" strokeWidth={ICON_STROKE} />,
       on: mode === "districts" && !ai,
       click: () => {
         const next = mode === "districts" ? "promos" : "districts";
@@ -764,7 +764,7 @@ export default function MapScreen({
     {
       id: "friends",
       label: `Друзья · ${friends.filter((f) => f.online).length}`,
-      icon: <Users className="size-4" strokeWidth={ICON_STROKE} />,
+      icon: <Users className="size-3.5" strokeWidth={ICON_STROKE} />,
       on: showFriends && !ai,
       click: () => {
         setMode("promos");
@@ -809,7 +809,7 @@ export default function MapScreen({
           >
             <Search className="size-4 shrink-0 text-ink-2" strokeWidth={ICON_STROKE} />
             <span className="truncate text-[13.5px] font-medium text-ink-2">
-              {ai ? `Маршрут ИИ · ${plural(ai.picks.length, ["место", "места", "мест"])}` : "Поиск места на карте…"}
+              {ai ? `Маршрут ИИ · ${plural(ai.picks.length, ["место", "места", "мест"])}` : "Поиск на карте…"}
             </span>
           </button>
           <button
@@ -1055,21 +1055,21 @@ function MapCategorySheet({
                   <X className="size-4" strokeWidth={2.2} />
                 </button>
               </div>
+              <button
+                type="button"
+                onClick={() => onSelect(selected === "date" ? null : "date")}
+                className={cx(
+                  "press mb-2.5 flex w-full items-center gap-2.5 rounded-[18px] p-3 text-left text-[13.5px] font-semibold transition-colors",
+                  selected === "date"
+                    ? "bg-ink text-white"
+                    : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
+                )}
+              >
+                <Heart className="size-4 shrink-0" strokeWidth={ICON_STROKE} />
+                <span className="flex-1 truncate">Подборка: Для свидания</span>
+                {selected === "date" && <Check className="size-4 text-[#e5b95c]" strokeWidth={2.4} />}
+              </button>
               <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => onSelect(selected === "date" ? null : "date")}
-                  className={cx(
-                    "press flex items-center gap-2.5 rounded-[18px] p-3 text-left text-[13.5px] font-semibold transition-colors",
-                    selected === "date"
-                      ? "bg-ink text-white"
-                      : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
-                  )}
-                >
-                  <Heart className="size-4 shrink-0" strokeWidth={ICON_STROKE} />
-                  <span className="flex-1 truncate">Свидание</span>
-                  {selected === "date" && <Check className="size-4 text-[#e5b95c]" strokeWidth={2.4} />}
-                </button>
                 {categories.map((c) => {
                   const on = selected === c.id;
                   return (
@@ -1343,10 +1343,14 @@ function VenuePanel({ venue, onClose }: { venue: Venue; onClose: () => void }) {
           className="flex min-w-0 flex-1 items-center gap-3 text-left"
         >
           <VenueAvatar venue={venue} size={46} ring />
-          <span className="min-w-0">
+          <span className="min-w-0 flex-1">
             <span className="t-title block truncate">{venue.name}</span>
-            <span className="block truncate text-[12.5px] text-ink-2">
-              {venue.cuisine} · ★ {venue.rating} · {kmLabel(distanceKm(venue.coords))}
+            <span className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-ink-2 t-num">
+              <span className="shrink-0 font-semibold text-ink">★ {venue.rating}</span>
+              <span className="shrink-0 text-ink-3">·</span>
+              <span className="shrink-0">{kmLabel(distanceKm(venue.coords))}</span>
+              <span className="shrink-0 text-ink-3">·</span>
+              <span className="min-w-0 truncate">{venue.cuisine}</span>
             </span>
           </span>
         </button>

@@ -143,58 +143,27 @@ export function Profile() {
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
           >
-            {/* Одна спокойная полоса статистики */}
+            {/* Одна спокойная полоса статистики в едином формате тенге */}
             <div className="px-5">
               <div className="grid grid-cols-3 divide-x divide-line rounded-[22px] bg-surface py-4 text-center shadow-[var(--shadow-hairline)]">
                 <button type="button" onClick={() => navigate("/saved")} className="press px-2">
-                  <div className="text-[19px] font-semibold tracking-[-0.02em] text-ink t-num">
-                    {(totalPoints / 1000).toFixed(1)}k ₸
+                  <div className="text-[18px] font-semibold tracking-[-0.02em] text-ink t-num">
+                    {tenge(totalPoints)}
                   </div>
-                  <div className="mt-0.5 text-[12px] text-ink-3">Баллов</div>
+                  <div className="mt-0.5 text-[12px] text-ink-3">Бонусами</div>
                 </button>
                 <button type="button" onClick={() => navigate("/?tab=drops")} className="press px-2">
-                  <div className="text-[19px] font-semibold tracking-[-0.02em] text-[#b45309] t-num">
+                  <div className="text-[18px] font-semibold tracking-[-0.02em] text-[#b45309] t-num">
                     {rescuedBoxes}
                   </div>
                   <div className="mt-0.5 text-[12px] text-ink-3">Боксов</div>
                 </button>
                 <button type="button" onClick={() => setTab("friends")} className="press px-2">
-                  <div className="text-[19px] font-semibold tracking-[-0.02em] text-live t-num">
+                  <div className="text-[18px] font-semibold tracking-[-0.02em] text-live t-num">
                     {onlineFriends}
                   </div>
                   <div className="mt-0.5 text-[12px] text-ink-3">Друзей онлайн</div>
                 </button>
-              </div>
-            </div>
-
-            {/* Настройки и Бизнес (выше, чтобы легко найти Hostess Studio) */}
-            <div className="mt-6 px-5">
-              <div className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
-                <Row
-                  icon={<BarChart3 className="size-[18px] text-accent" strokeWidth={ICON_STROKE} />}
-                  title="Hostess Studio для заведений"
-                  sub="ИИ-аналитик, креативы, меню, финансы и маркетинг"
-                  onClick={() => navigate("/business")}
-                />
-                <Row
-                  icon={<Bell className="size-[18px]" strokeWidth={ICON_STROKE} />}
-                  title="Уведомления о боксах и акциях"
-                  sub={
-                    perm === "granted"
-                      ? "Включены"
-                      : perm === "denied"
-                        ? "Запрещены в настройках браузера"
-                        : perm === "unsupported"
-                          ? "На iPhone — после «На экран Домой»"
-                          : "Нажмите, чтобы включить"
-                  }
-                  onClick={async () => setPerm((await askNotificationPermission()) as NotificationPermission)}
-                />
-                <Row
-                  icon={<Download className="size-[18px]" strokeWidth={ICON_STROKE} />}
-                  title="Установить как приложение"
-                  sub="Поделиться → «На экран Домой» (iPhone) или меню → «Установить» (Android)"
-                />
               </div>
             </div>
 
@@ -207,8 +176,8 @@ export function Profile() {
                     <span className="t-mono text-[10.5px] font-medium tracking-[0.14em] text-ink-2">HOSTESS PASS</span>
                   </div>
                   <h2 className="t-title mt-3.5">Позовите трёх друзей</h2>
-                  <p className="mt-1 text-[13.5px] leading-snug text-ink-2">
-                    Откроются закрытые ужины и повышенный кэшбэк до 15%
+                  <p className="mt-1 text-[13.5px] leading-snug text-ink-2 text-pretty">
+                    Откроются закрытые ужины и ранний доступ к вечерним боксам
                   </p>
                   <div className="mt-4 flex gap-1.5">
                     {Array.from({ length: GOAL }, (_, i) => (
@@ -253,7 +222,45 @@ export function Profile() {
               </div>
             </div>
 
-            <p className="mt-7 px-5 text-center text-[11.5px] text-ink-3">Public Hostess · Астана</p>
+            {/* Настройки приложения */}
+            <div className="mt-6 px-5">
+              <div className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
+                <Row
+                  icon={<Bell className="size-[18px]" strokeWidth={ICON_STROKE} />}
+                  title="Уведомления о боксах и акциях"
+                  sub={
+                    perm === "granted"
+                      ? "Включены"
+                      : perm === "denied"
+                        ? "Запрещены в настройках браузера"
+                        : perm === "unsupported"
+                          ? "Доступны после установки на экран «Домой»"
+                          : "Нажмите, чтобы включить"
+                  }
+                  onClick={async () => setPerm((await askNotificationPermission()) as NotificationPermission)}
+                />
+                <Row
+                  icon={<Download className="size-[18px]" strokeWidth={ICON_STROKE} />}
+                  title="Установить на экран «Домой»"
+                  sub="Через кнопку «Поделиться» в Safari или меню Chrome"
+                />
+              </div>
+            </div>
+
+            {/* Отдельный блок для владельцев заведений */}
+            <div className="mt-6 px-5">
+              <div className="mb-2 px-1 text-[12.5px] font-semibold text-ink-3">Для заведений</div>
+              <div className="overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
+                <Row
+                  icon={<BarChart3 className="size-[18px] text-ink" strokeWidth={ICON_STROKE} />}
+                  title="Hostess Studio"
+                  sub="ИИ-аналитик, креативы, меню, финансы и маркетинг"
+                  onClick={() => navigate("/business")}
+                />
+              </div>
+            </div>
+
+            <p className="mt-7 px-5 text-center text-[11.5px] text-ink-3">Hostess · Астана</p>
           </motion.div>
         )}
 
@@ -306,7 +313,7 @@ export function Profile() {
               <div className="mb-3">
                 <h2 className="t-title">Сохранили на этой неделе</h2>
                 <div className="t-caption mt-0.5">
-                  {plural(friends.length, ["друг", "друга", "друзей"])} уже в Hostess
+                  {plural(onlineFriends, ["друг", "друга", "друзей"])} онлайн · всего {friends.length}
                 </div>
               </div>
               <div className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">

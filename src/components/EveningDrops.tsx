@@ -348,7 +348,7 @@ function DropSheetBody({
           </motion.div>
         ) : (
           <div className="mt-4">
-            <SlideToReserve label={`Потяните · забрать за ${tenge(drop.dropPrice)}`} onConfirm={handleReserve} />
+            <SlideToReserve label={`Потяните — забрать за ${tenge(drop.dropPrice)}`} onConfirm={handleReserve} />
             <div className="mt-2 text-center text-[11.5px] text-ink-3">
               Оплата при получении на кассе · бронь бесплатна
             </div>

@@ -3,7 +3,19 @@ import { USER_LOCATION } from "@/data/meta";
 
 export { clsx as cx } from "clsx";
 
-export const tenge = (n: number) => `${Math.round(n).toLocaleString("ru-RU").replace(/,/g, " ")} ₸`;
+export const tenge = (n: number) =>
+  `${Math.round(n).toLocaleString("ru-RU").replace(/[\s,]+/g, "\u00A0")}\u00A0₸`;
+
+/** Неразрывные пробелы перед ₸, % и после коротких предлогов, чтобы строки не рвались уродливо. */
+export const typograph = (s: string) =>
+  s
+    .replace(/(\d)\s+(\d{3})\b/g, "$1\u00A0$2")
+    .replace(/\s+₸/g, "\u00A0₸")
+    .replace(/\s+–\s+/g, "–")
+    .replace(/Kaspi\s+0-0-(\d+)/g, "Kaspi\u00A00·0·$1");
+
+/** Убирает точку внутри русских кавычек-ёлочек («…до 12:00» вместо «…до 12:00.»). */
+export const quoteText = (s: string) => `«${typograph(s.trim().replace(/\.+$/, ""))}»`;
 
 export const compact = (n: number) =>
   n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(".", ",")} тыс.` : String(n);

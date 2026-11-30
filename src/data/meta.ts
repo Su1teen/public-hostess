@@ -207,7 +207,7 @@ export const friends: Friend[] = [
     id: "f4",
     name: "Алина",
     gender: "f",
-    avatar: p("p5"),
+    avatar: p("p8"),
     savedPromoIds: ["lumiere-date", "pech-second", "khleb-evening"],
     online: true,
     venueId: "khlebnaya",

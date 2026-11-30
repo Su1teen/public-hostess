@@ -24,7 +24,7 @@ import {
   useOpen,
 } from "@/components/ui";
 import { track, useDwell } from "@/lib/analytics";
-import { cx, daysLeft, distanceKm, haptic, kmLabel, savedVerb, tenge } from "@/lib/utils";
+import { cx, daysLeft, distanceKm, haptic, kmLabel, quoteText, savedVerb, tenge, typograph } from "@/lib/utils";
 import { staticMap } from "@/lib/map";
 
 const PARTY_SIZES = [1, 2, 4, 6] as const;
@@ -125,8 +125,8 @@ export function PromoPage() {
             </span>
           </div>
 
-          <h1 className="t-hero mt-3.5 text-balance">{promo.title}</h1>
-          <p className="mt-2 text-[15.5px] leading-snug text-ink-2">{promo.subtitle}</p>
+          <h1 className="t-hero mt-3.5 text-balance">{typograph(promo.title)}</h1>
+          <p className="mt-2 text-[15px] leading-snug text-ink-2 text-pretty">{typograph(promo.subtitle)}</p>
 
           {/* Калькулятор выгоды на компанию с посимвольным одометром */}
           <div className="mt-5 rounded-[22px] bg-surface p-4 shadow-[var(--shadow-soft)]">
@@ -162,7 +162,7 @@ export function PromoPage() {
             <div className="mt-3.5 flex items-end justify-between gap-3">
               <div>
                 <div className="text-[32px] font-semibold leading-none tracking-[-0.035em]">
-                  <RollNumber value={totalPrice} /> ₸
+                  <RollNumber value={totalPrice} suffix={" ₸"} />
                 </div>
                 <div className="mt-1.5 text-[12.5px] text-ink-3 t-num">
                   {promo.oldPrice ? (
@@ -179,7 +179,7 @@ export function PromoPage() {
                 <div className="rounded-[14px] bg-live-soft px-3 py-2 text-right">
                   <div className="text-[11px] font-medium text-live">Экономия</div>
                   <div className="text-[16px] font-semibold text-live">
-                    <RollNumber value={totalSavings} /> ₸
+                    <RollNumber value={totalSavings} suffix={" ₸"} />
                   </div>
                 </div>
               )}
@@ -281,7 +281,9 @@ export function PromoPage() {
 
         <div className="mt-5 px-4">
           <div className="rounded-[22px] bg-paper p-4">
-            <p className="text-[15px] font-medium leading-snug tracking-[-0.012em] text-ink">«{v.why}»</p>
+            <p className="text-[15px] font-medium leading-snug tracking-[-0.012em] text-ink text-pretty">
+              {quoteText(v.why)}
+            </p>
             <div className="mt-1.5 text-[12px] text-ink-3">— Редакция Hostess</div>
           </div>
         </div>

@@ -13,15 +13,17 @@ function similarity(a: Promo, b: Promo, mode: Mode) {
   const vb = venueById[b.venueId];
   let s = 0;
   if (mode === "similar") {
+    if (va.category === vb.category) s += 8;
     s += a.moods.filter((m) => b.moods.includes(m)).length * 2.2;
-    if (va.districtId === vb.districtId) s += 1.4;
-    if (va.category === vb.category) s += 1.2;
+    if (va.districtId === vb.districtId) s += 1.6;
     s -= Math.abs(a.pricePerPerson - b.pricePerPerson) / 4500;
   } else if (mode === "budget") {
+    if (va.category === vb.category) s += 3;
     s -= Math.abs(a.pricePerPerson - b.pricePerPerson) / 1200;
     if (b.discount) s += b.discount / 25;
   } else {
     if (va.districtId === vb.districtId) s += 10;
+    if (va.category === vb.category) s += 3;
     s += a.moods.filter((m) => b.moods.includes(m)).length;
   }
   if (a.venueId === b.venueId) s -= 1.2;
@@ -49,20 +51,17 @@ export function EndlessGrid({
   const sentinel = useRef<HTMLDivElement>(null);
 
   const items = useMemo(() => {
-    const first = seedPromo
-      ? [...promos]
-          .sort((a, b) => similarity(seedPromo, b, mode) - similarity(seedPromo, a, mode))
-          .filter((p) => p.id !== seedPromo.id)
-          .slice(0, 10)
-      : seededShuffle(promos, 11).slice(0, 10);
+    const seedCat = seedPromo ? venueById[seedPromo.venueId]?.category : undefined;
+    const pool =
+      seedPromo && mode === "similar" && seedCat
+        ? promos.filter((p) => p.id !== seedPromo.id && venueById[p.venueId]?.category === seedCat)
+        : promos.filter((p) => !seedPromo || p.id !== seedPromo.id);
+    const ordered = seedPromo
+      ? [...pool].sort((a, b) => similarity(seedPromo, b, mode) - similarity(seedPromo, a, mode))
+      : seededShuffle(pool, 11);
 
-    const out: { p: Promo; key: string }[] = first.map((p) => ({ p, key: `${mode}-0-${p.id}` }));
-    for (let i = 1; i < pages; i++) {
-      seededShuffle(promos, i * 31 + (seedPromo?.saves ?? 1) + mode.length)
-        .slice(0, 10)
-        .forEach((p) => out.push({ p, key: `${mode}-${i}-${p.id}` }));
-    }
-    return out;
+    const end = Math.min(ordered.length, pages * 10);
+    return ordered.slice(0, end).map((p) => ({ p, key: `${mode}-${p.id}` }));
   }, [pages, seedPromo, mode]);
 
   useEffect(() => {

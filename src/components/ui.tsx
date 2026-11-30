@@ -280,16 +280,16 @@ function Digit({ d }: { d: number }) {
   const y = useTransform(s, (v) => `${-v * 10}%`);
   return (
     <span
-      className="relative inline-block h-[1.1em] overflow-hidden align-bottom leading-[1.1]"
+      className="relative inline-block h-[1em] overflow-hidden align-baseline leading-none"
       style={{
         width: "0.58em",
-        maskImage: "linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%)",
-        WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, #000 10%, #000 90%, transparent 100%)",
+        maskImage: "linear-gradient(to bottom, transparent 0%, #000 8%, #000 92%, transparent 100%)",
+        WebkitMaskImage: "linear-gradient(to bottom, transparent 0%, #000 8%, #000 92%, transparent 100%)",
       }}
     >
       <motion.span className="absolute inset-x-0 top-0 flex flex-col items-center text-center" style={{ y }}>
         {Array.from({ length: 10 }, (_, i) => (
-          <span key={i} className="h-[1.1em] leading-[1.1]">
+          <span key={i} className="h-[1em] leading-none">
             {i}
           </span>
         ))}
@@ -297,19 +297,20 @@ function Digit({ d }: { d: number }) {
     </span>
   );
 }
-export function RollNumber({ value, className }: { value: number; className?: string }) {
-  const str = Math.round(value).toLocaleString("ru-RU").replace(/,/g, " ");
+export function RollNumber({ value, suffix, className }: { value: number; suffix?: string; className?: string }) {
+  const str = Math.round(value).toLocaleString("ru-RU").replace(/[\s,]+/g, "\u00A0");
   return (
-    <span className={cx("inline-flex items-baseline leading-[1.1] t-num", className)} aria-label={str}>
+    <span className={cx("inline-flex items-baseline whitespace-nowrap leading-none t-num", className)} aria-label={`${str}${suffix ?? ""}`}>
       {[...str].map((ch, i) =>
         /\d/.test(ch) ? (
           <Digit key={str.length - i} d={+ch} />
         ) : (
-          <span key={`s${i}`} className="inline-block leading-[1.1]">
-            {ch === " " ? "\u2009" : ch}
+          <span key={`s${i}`} className="inline-block leading-none">
+            {ch === " " || ch === "\u00A0" ? "\u2009" : ch}
           </span>
         ),
       )}
+      {suffix && <span className="leading-none">{suffix.replace(/ /g, "\u00A0")}</span>}
     </span>
   );
 }
@@ -517,7 +518,7 @@ export function MapChip({
       type="button"
       onClick={onClick}
       className={cx(
-        "press flex h-10 shrink-0 snap-start items-center gap-1.5 rounded-full px-3.5 text-[13.5px] font-semibold tracking-[-0.01em] transition-all duration-200",
+        "press flex h-9 shrink-0 snap-start items-center gap-1.5 rounded-full px-3 text-[12.5px] font-semibold tracking-[-0.01em] transition-all duration-200",
         active
           ? "bg-accent text-white shadow-[0_8px_20px_-6px_rgb(39_84_212/0.55)]"
           : "liquid-glass text-ink",

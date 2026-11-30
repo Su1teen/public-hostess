@@ -4,7 +4,7 @@ import { venueById } from "@/data/venues";
 import { districtById, friends } from "@/data/meta";
 import { sized } from "@/data/images";
 import { track } from "@/lib/analytics";
-import { cx, distanceKm, haptic, kmLabel, savedVerb, shareLink, tenge } from "@/lib/utils";
+import { cx, distanceKm, haptic, kmLabel, savedVerb, shareLink, tenge, typograph } from "@/lib/utils";
 import { Img, SaveButton, VenueAvatar, toast, useOpen, useImpression } from "./ui";
 
 export function openOutbound(p: Promo) {
@@ -70,9 +70,9 @@ export function PromoCard({ promo }: { promo: Promo }) {
           className="press mt-1.5 block w-full text-left"
         >
           <h3 className="text-[19px] font-semibold leading-[1.2] tracking-[-0.022em] text-ink text-balance">
-            {promo.title}
+            {typograph(promo.title)}
           </h3>
-          <p className="mt-0.5 line-clamp-1 text-[13.5px] text-ink-2">{promo.subtitle}</p>
+          <p className="mt-0.5 line-clamp-1 text-[13.5px] text-ink-2">{typograph(promo.subtitle)}</p>
         </button>
 
         <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-2.5">
@@ -145,8 +145,8 @@ export function PromoTile({ promo, tall = false }: { promo: Promo; tall?: boolea
         </div>
       </div>
       <div className="px-0.5 pt-2">
-        <div className="line-clamp-2 text-[13.5px] font-semibold leading-snug tracking-[-0.01em]">
-          {promo.title}
+        <div className="line-clamp-2 text-[13.5px] font-semibold leading-snug tracking-[-0.01em] text-pretty">
+          {typograph(promo.title)}
         </div>
         <div className="mt-1 flex items-center justify-between gap-1.5 text-[12px] text-ink-3">
           <span className="flex min-w-0 items-center gap-1.5">

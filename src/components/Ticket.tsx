@@ -114,10 +114,11 @@ export function Ticket({
             <div className="text-[42px] font-semibold leading-[0.94] tracking-[-0.04em] t-num">
               {promo.badge}
             </div>
-            <div className={cx("text-right text-[12px] leading-snug", activated ? "text-white/65" : "text-ink-2")}>
-              {promo.schedule}
-              <br />
-              до {new Date(promo.validUntil).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}
+            <div className={cx("shrink-0 text-right text-[12px] leading-snug", activated ? "text-white/65" : "text-ink-2")}>
+              <span className="block whitespace-nowrap">{promo.schedule}</span>
+              <span className="block whitespace-nowrap">
+                до {new Date(promo.validUntil).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}
+              </span>
             </div>
           </div>
         </div>
