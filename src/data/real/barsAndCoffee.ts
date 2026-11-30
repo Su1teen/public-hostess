@@ -203,7 +203,6 @@ export const realBarVenues: Venue[] = [
     why: "Эталонная подача мраморного рибая и живого пива собственной варки в камерной обстановке.",
     features: ["Собственная пивоварня", "Стейки Dry Aged", "Энотека", "VIP-залы"],
     followers: 27400,
-    logoDomain: "line-brew.kz",
     menuUrl: "https://line-brew.kz/",
     socials: [ig("linebrewreserve"), site("https://line-brew.kz/", "line-brew.kz"), gis("Line Brew Reserve Астана")],
     accent: "#991b1b",

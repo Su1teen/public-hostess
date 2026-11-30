@@ -9,7 +9,9 @@ import { cx } from "@/lib/utils";
 type DepthListener = (progress: number) => void;
 const depthListeners = new Set<DepthListener>();
 export function emitOverlayDepth(progress: number) {
-  depthListeners.forEach((fn) => fn(progress));
+  if (!Number.isFinite(progress)) return;
+  const clamped = Math.max(0, Math.min(1, progress));
+  depthListeners.forEach((fn) => fn(clamped));
 }
 export function subscribeOverlayDepth(fn: DepthListener) {
   depthListeners.add(fn);
@@ -50,8 +52,10 @@ export function PageShell({
   useEffect(() => {
     emitOverlayDepth(1);
     const unsub = x.on("change", (v) => {
+      const n = typeof v === "number" ? v : parseFloat(String(v));
+      if (!Number.isFinite(n)) return;
       const w = frameRef.current?.clientWidth || 390;
-      const p = Math.max(0, Math.min(1, 1 - v / w));
+      const p = String(v).endsWith("%") ? Math.max(0, Math.min(1, 1 - n / 100)) : Math.max(0, Math.min(1, 1 - n / w));
       emitOverlayDepth(p);
     });
     return () => {

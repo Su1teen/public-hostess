@@ -14,9 +14,21 @@ import { spring, toast } from "./ui";
  * — мягкий 3D-наклон и оптический блик (pointer + гироскоп, без навязчивых подписей);
  * — активация «Показать на кассе».
  */
-export function Ticket({ promo, venue }: { promo: Promo; venue: Venue }) {
+export function Ticket({
+  promo,
+  venue,
+  activated: controlledActivated,
+  onToggleActivated,
+}: {
+  promo: Promo;
+  venue: Venue;
+  activated?: boolean;
+  onToggleActivated?: () => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
-  const [activated, setActivated] = useState(false);
+  const [innerActivated, setInnerActivated] = useState(false);
+  const activated = controlledActivated ?? innerActivated;
+  const toggleActivated = onToggleActivated ?? (() => setInnerActivated((a) => !a));
   const walletAdded = userStore.use((s) => s.walletPassAdded);
 
   const px = useMotionValue(0.5);
@@ -148,7 +160,7 @@ export function Ticket({ promo, venue }: { promo: Promo; venue: Venue }) {
               transition={spring.snappy}
               onClick={() => {
                 haptic(12);
-                setActivated((a) => !a);
+                toggleActivated();
               }}
               className={cx(
                 "mt-3 inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold transition-colors",

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, BellRing, Bookmark, Sparkles } from "lucide-react";
+import { Bookmark, Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { promoById } from "@/data/promos";
@@ -22,15 +22,13 @@ import { userStore } from "@/lib/store";
 import { cx, haptic, timeAgo } from "@/lib/utils";
 
 /**
- * 3 спокойных таба вместо 5 тесных:
- * «Кошелёк» (статус, активные дропы/билеты, Passbook-стопка)
- * «Сохранённые» (акции, избранные места, подборки ИИ)
- * «Подписки» (уведомления о новых дропах и скидках)
+ * 2 кристально понятных раздела:
+ * «Билеты и карты» (статус, активные боксы/билеты на сегодня, карты лояльности)
+ * «Сохранённое» (сохранённые акции, места с уведомлениями и подборки ИИ)
  */
 const TABS = [
-  { id: "wallet", label: "Кошелёк" },
-  { id: "saved", label: "Сохранённые" },
-  { id: "subs", label: "Подписки" },
+  { id: "wallet", label: "Билеты и карты" },
+  { id: "saved", label: "Сохранённое" },
 ] as const;
 
 export function Saved() {
@@ -40,11 +38,11 @@ export function Saved() {
   const navigate = useNavigate();
   const open = useOpen();
 
-  const savedTotal = s.savedPromos.length + s.favVenues.length + s.aiCollections.length;
+  const savedVenueIds = Array.from(new Set([...s.favVenues, ...s.subscriptions]));
+  const savedTotal = s.savedPromos.length + savedVenueIds.length + s.aiCollections.length;
   const counts = {
     wallet: s.reservedDrops.length + s.bookedEvents.length,
     saved: savedTotal,
-    subs: s.subscriptions.length,
   };
 
   return (
@@ -79,7 +77,7 @@ export function Saved() {
                 )}
                 <span className="relative whitespace-nowrap">
                   {t.label}
-                  {counts[t.id] > 0 && <span className="ml-1 text-ink-3 t-num">{counts[t.id]}</span>}
+                  {counts[t.id] > 0 && <span className="ml-1.5 text-ink-3 t-num">{counts[t.id]}</span>}
                 </span>
               </button>
             ))}
@@ -104,7 +102,7 @@ export function Saved() {
                 <div className="space-y-8">
                   {s.savedPromos.length > 0 && (
                     <section>
-                      <h2 className="t-title mb-3">Акции</h2>
+                      <h2 className="t-title mb-3">Сохранённые акции</h2>
                       <div className="columns-2 gap-3">
                         {s.savedPromos.map(
                           (id, i) => promoById[id] && <PromoTile key={id} promo={promoById[id]} tall={i % 3 === 0} />,
@@ -113,24 +111,31 @@ export function Saved() {
                     </section>
                   )}
 
-                  {s.favVenues.length > 0 && (
+                  {savedVenueIds.length > 0 && (
                     <section>
-                      <h2 className="t-title mb-3">Избранные места</h2>
-                      <div className="grid grid-cols-2 gap-3">
-                        {s.favVenues.map((id) => {
+                      <div className="mb-3 flex items-baseline justify-between">
+                        <h2 className="t-title">Любимые места</h2>
+                        <span className="text-[12px] text-ink-3">Уведомления о скидках</span>
+                      </div>
+                      <div className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
+                        {savedVenueIds.map((id) => {
                           const v = venueById[id];
                           if (!v) return null;
                           return (
-                            <button key={id} type="button" onClick={() => open.venue(v)} className="press text-left">
-                              <Img
-                                src={v.photos[0]}
-                                w={400}
-                                h={460}
-                                className="aspect-[4/4.5] w-full rounded-[20px] object-cover shadow-[var(--shadow-hairline)]"
-                              />
-                              <div className="mt-2 truncate text-[14.5px] font-semibold tracking-[-0.012em]">{v.name}</div>
-                              <div className="truncate text-[12px] text-ink-3">{v.cuisine}</div>
-                            </button>
+                            <div key={id} className="flex items-center gap-3 p-3">
+                              <button
+                                type="button"
+                                onClick={() => open.venue(v)}
+                                className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                              >
+                                <VenueAvatar venue={v} size={42} ring />
+                                <span className="min-w-0">
+                                  <span className="block truncate text-[14.5px] font-semibold">{v.name}</span>
+                                  <span className="block truncate text-[12px] text-ink-3">{v.cuisine}</span>
+                                </span>
+                              </button>
+                              <SubscribeButton venue={v} compact />
+                            </div>
                           );
                         })}
                       </div>
@@ -175,50 +180,10 @@ export function Saved() {
               ) : (
                 <Empty
                   icon={<Bookmark className="size-6" strokeWidth={ICON_STROKE} />}
-                  title="Здесь будут ваши сохранения"
-                  text="Сохраняйте акции, любимые места и маршруты ИИ — всё соберётся в одном месте"
+                  title="Пока ничего не сохранено"
+                  text="Нажимайте на закладку в акциях или сохраняйте любимые места — всё соберётся здесь"
                   cta="Открыть ленту"
                   onCta={() => navigate("/")}
-                />
-              ))}
-
-            {tab === "subs" &&
-              (s.subscriptions.length ? (
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2.5 rounded-[18px] bg-accent-soft p-3.5 text-[13px] text-accent">
-                    <BellRing className="size-4 shrink-0" strokeWidth={ICON_STROKE} />
-                    <span>Пришлём уведомление о новых вечерних боксах и скидках этих мест</span>
-                  </div>
-                  <div className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
-                    {s.subscriptions.map((id) => {
-                      const v = venueById[id];
-                      if (!v) return null;
-                      return (
-                        <div key={id} className="flex items-center gap-3 p-3">
-                          <button
-                            type="button"
-                            onClick={() => open.venue(v)}
-                            className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                          >
-                            <VenueAvatar venue={v} size={42} ring />
-                            <span className="min-w-0">
-                              <span className="block truncate text-[14.5px] font-semibold">{v.name}</span>
-                              <span className="block truncate text-[12px] text-ink-3">{v.cuisine}</span>
-                            </span>
-                          </button>
-                          <SubscribeButton venue={v} compact />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : (
-                <Empty
-                  icon={<Bell className="size-6" strokeWidth={ICON_STROKE} />}
-                  title="Подпишитесь на любимые места"
-                  text="Первыми узнавайте о вечерних дропах и новых скидках"
-                  cta="Смотреть на карте"
-                  onCta={() => navigate("/map")}
                 />
               ))}
           </motion.div>

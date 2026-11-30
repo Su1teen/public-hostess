@@ -103,7 +103,7 @@ export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => v
       {/* 3. Turf × Pocket Pass: стопка карт лояльности в тактильном кармане Passbook */}
       <section>
         <div className="mb-4 flex items-baseline justify-between gap-2">
-          <h2 className="t-title">Карты заведений</h2>
+          <h2 className="t-title">Карты лояльности</h2>
           <button
             type="button"
             onClick={() => {
@@ -112,7 +112,7 @@ export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => v
             }}
             className="press shrink-0 whitespace-nowrap text-[12.5px] font-semibold text-accent"
           >
-            {fanned ? "Собрать" : "Раскрыть веер"}
+            {fanned ? "Свернуть" : "Показать все"}
           </button>
         </div>
 
@@ -197,7 +197,7 @@ export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => v
               className="passbook-pocket press relative z-20 -mt-10 flex h-[64px] w-full items-center justify-between rounded-[24px] px-5 text-white"
             >
               <span className="text-[13px] font-semibold tracking-[-0.01em] text-white/90">
-                Hostess Passbook · {loyaltyCards.length} карт
+                Ваши карты · {loyaltyCards.length} заведений
               </span>
               <span className="t-mono text-[11px] text-[#e5b95c]">1 б = 1 ₸</span>
             </button>

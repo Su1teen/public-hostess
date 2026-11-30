@@ -3,13 +3,16 @@ import { AnimatePresence, animate, motion, useDragControls, useMotionValue } fro
 import {
   ArrowUp,
   Bookmark,
+  Check,
   Flame,
   Heart,
   Layers,
   LocateFixed,
   Package,
   RotateCcw,
+  Search,
   Send,
+  SlidersHorizontal,
   Users,
   X,
 } from "lucide-react";
@@ -22,8 +25,10 @@ import { eveningDrops } from "@/data/experiences";
 import { sized } from "@/data/images";
 import type { CategoryId, EveningDrop, Friend, Promo, Venue } from "@/data/types";
 import { DropSheet } from "@/components/EveningDrops";
+import { SearchSheet } from "@/components/SearchSheet";
 import {
   AiMark,
+  AppPortal,
   CategoryIcon,
   ICON_STROKE,
   Img,
@@ -60,9 +65,11 @@ function topPromoOf(venueId: string) {
 export default function MapScreen({
   active,
   onNavHideChange,
+  onOpenAi,
 }: {
   active: boolean;
   onNavHideChange?: (hide: boolean) => void;
+  onOpenAi?: (query?: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
@@ -77,14 +84,16 @@ export default function MapScreen({
   const [activeDrop, setActiveDrop] = useState<EveningDrop | null>(null);
   const [panel, setPanel] = useState<Panel>({ t: "nearby" });
   const [ai, setAi] = useState<ConciergeAnswer | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [catSheetOpen, setCatSheetOpen] = useState(false);
 
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Скрываем нижнюю навигацию, когда открыта карточка места, района или ИИ — никакого обрезания!
+  // Скрываем нижнюю навигацию, когда открыта карточка места, района, ИИ или шторка разделов — никакого перекрытия!
   useEffect(() => {
-    onNavHideChange?.(panel.t !== "nearby");
-  }, [panel.t, onNavHideChange]);
+    onNavHideChange?.(panel.t !== "nearby" || catSheetOpen);
+  }, [panel.t, catSheetOpen, onNavHideChange]);
 
   /* ── Геометрия шторки ──────────────────────────────────── */
   const [H, setH] = useState(800);
@@ -95,8 +104,8 @@ export default function MapScreen({
     () => ({
       full: 54,
       half: Math.round(H * 0.44),
-      // Высота peek вмещает заголовок + строку ИИ + полные карточки карусели НАД BottomNav
-      peek: Math.round(H - 392),
+      // Высота peek вмещает заголовок и полные карточки карусели НАД BottomNav
+      peek: Math.round(H - 344),
       // mini: над BottomNav остаётся только узкая полоска — ручка + заголовок «Акции рядом»
       mini: Math.round(H - (64 + sab + 10) - 84),
     }),
@@ -462,15 +471,25 @@ export default function MapScreen({
     if (active) setTimeout(() => map.current?.resize(), 60);
   }, [active]);
 
-  /* ?ai=1 → открыть ИИ, ?friends=1 → включить слой друзей */
+  /* ?ai=1 → открыть ИИ, ?ai_q=... → маршрут ИИ на карте, ?friends=1 → слой друзей, ?venue=id → место */
   useEffect(() => {
     const q = new URLSearchParams(location.search);
-    if (q.get("ai") === "1") {
+    const aiQ = q.get("ai_q");
+    const vid = q.get("venue");
+    if (aiQ) {
+      const ans = askConcierge(aiQ);
+      setPanel({ t: "ai" });
+      onAiAnswer(ans);
+      navigate("/map", { replace: true });
+    } else if (q.get("ai") === "1") {
       openAi();
       navigate("/map", { replace: true });
     } else if (q.get("friends") === "1") {
       setShowFriends(true);
       setMode("promos");
+      navigate("/map", { replace: true });
+    } else if (vid && venueById[vid]) {
+      selectVenue(vid);
       navigate("/map", { replace: true });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -702,6 +721,31 @@ export default function MapScreen({
 
   const chips: { id: string; label: string; icon: React.ReactNode; on: boolean; click: () => void }[] = [
     {
+      id: "all",
+      label: "Все акции",
+      icon: <Flame className="size-4" strokeWidth={ICON_STROKE} />,
+      on: mode === "promos" && !cat && !ai && !showFriends,
+      click: () => {
+        setMode("promos");
+        setCat(null);
+        setShowFriends(false);
+        setAi(null);
+        setPanel({ t: "nearby" });
+      },
+    },
+    {
+      id: "drops",
+      label: "Боксы −65%",
+      icon: <Package className="size-4" strokeWidth={ICON_STROKE} />,
+      on: mode === "promos" && cat === "drops" && !ai,
+      click: () => {
+        setMode("promos");
+        setCat(cat === "drops" ? null : "drops");
+        setAi(null);
+        setPanel({ t: "nearby" });
+      },
+    },
+    {
       id: "districts",
       label: "Районы",
       icon: <Layers className="size-4" strokeWidth={ICON_STROKE} />,
@@ -718,31 +762,6 @@ export default function MapScreen({
       },
     },
     {
-      id: "all",
-      label: "Все акции",
-      icon: <Flame className="size-4" strokeWidth={ICON_STROKE} />,
-      on: mode === "promos" && !cat && !ai && !showFriends,
-      click: () => {
-        setMode("promos");
-        setCat(null);
-        setShowFriends(false);
-        setAi(null);
-        setPanel({ t: "nearby" });
-      },
-    },
-    {
-      id: "drops",
-      label: "Дропы −65%",
-      icon: <Package className="size-4" strokeWidth={ICON_STROKE} />,
-      on: mode === "promos" && cat === "drops" && !ai,
-      click: () => {
-        setMode("promos");
-        setCat(cat === "drops" ? null : "drops");
-        setAi(null);
-        setPanel({ t: "nearby" });
-      },
-    },
-    {
       id: "friends",
       label: `Друзья · ${friends.filter((f) => f.online).length}`,
       icon: <Users className="size-4" strokeWidth={ICON_STROKE} />,
@@ -753,29 +772,14 @@ export default function MapScreen({
         setAi(null);
       },
     },
-    {
-      id: "date",
-      label: "Свидание",
-      icon: <Heart className="size-4" strokeWidth={ICON_STROKE} />,
-      on: mode === "promos" && cat === "date" && !ai,
-      click: () => {
-        setMode("promos");
-        setCat("date");
-        setAi(null);
-      },
-    },
-    ...categories.map((c) => ({
-      id: c.id,
-      label: c.label,
-      icon: <CategoryIcon id={c.id} className="size-4" />,
-      on: mode === "promos" && cat === c.id && !ai,
-      click: () => {
-        setMode("promos");
-        setCat(c.id);
-        setAi(null);
-      },
-    })),
   ];
+
+  const activeCategoryLabel =
+    cat && cat !== "drops"
+      ? cat === "date"
+        ? "Свидание"
+        : categoryById[cat]?.label
+      : null;
 
   const showLocate = snap !== "full";
 
@@ -791,13 +795,39 @@ export default function MapScreen({
         </div>
       )}
 
-      {/* Верхняя шапка с ProgressiveBlur + Liquid Glass чипами (больше открытой карты как в Cashcaded / Drinkit) */}
+      {/* Чистая верхняя шапка карты: Поиск + Фильтры категорий + ровно 4 режима */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10">
-        <ProgressiveBlur edge="top" height={104} tint="#faf9f5" className="z-0" />
-        <div className="relative z-10 pt-safe text-center">
-          <div className="text-[16.5px] font-semibold tracking-[-0.02em] text-ink">
-            {ai ? `ИИ · ${plural(ai.picks.length, ["место", "места", "мест"])}` : "Астана"}
-          </div>
+        <ProgressiveBlur edge="top" height={124} tint="#faf9f5" className="z-0" />
+        <div className="pointer-events-auto relative z-10 flex items-center gap-2 px-4 pt-safe">
+          <button
+            type="button"
+            onClick={() => {
+              haptic(5);
+              setSearchOpen(true);
+            }}
+            className="press liquid-glass flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full px-3.5 text-left"
+          >
+            <Search className="size-4 shrink-0 text-ink-2" strokeWidth={ICON_STROKE} />
+            <span className="truncate text-[13.5px] font-medium text-ink-2">
+              {ai ? `Маршрут ИИ · ${plural(ai.picks.length, ["место", "места", "мест"])}` : "Поиск места на карте…"}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              haptic(6);
+              setCatSheetOpen(true);
+            }}
+            className={cx(
+              "press flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors",
+              activeCategoryLabel
+                ? "bg-ink text-white shadow-[0_8px_18px_-10px_rgb(18_19_22/0.6)]"
+                : "liquid-glass text-ink",
+            )}
+          >
+            <SlidersHorizontal className="size-3.5" strokeWidth={2} />
+            <span className="max-w-[96px] truncate">{activeCategoryLabel ?? "Разделы"}</span>
+          </button>
         </div>
         <div className="pointer-events-auto relative z-10 rail mt-2 gap-2 pb-2.5">
           {chips.map((c) => (
@@ -890,7 +920,6 @@ export default function MapScreen({
             >
               {panel.t === "nearby" && (
                 <Nearby
-                  onAi={openAi}
                   list={venuesWithPromos.filter((v) => {
                     if (!cat) return true;
                     if (cat === "drops") return Boolean(dropByVenueId[v.id]);
@@ -959,7 +988,121 @@ export default function MapScreen({
       </motion.div>
 
       <DropSheet drop={activeDrop} onClose={() => setActiveDrop(null)} />
+      <SearchSheet
+        open={searchOpen}
+        onClose={() => setSearchOpen(false)}
+        onOpenAi={onOpenAi}
+        onOpenDrop={(d) => setActiveDrop(d)}
+        onPickMapVenue={(vid) => selectVenue(vid)}
+      />
+      <MapCategorySheet
+        open={catSheetOpen}
+        selected={cat === "drops" ? null : cat}
+        onSelect={(next) => {
+          haptic(6);
+          setMode("promos");
+          setCat(next);
+          setAi(null);
+          setPanel({ t: "nearby" });
+          setCatSheetOpen(false);
+        }}
+        onClose={() => setCatSheetOpen(false)}
+      />
     </div>
+  );
+}
+
+function MapCategorySheet({
+  open,
+  selected,
+  onSelect,
+  onClose,
+}: {
+  open: boolean;
+  selected: CategoryId | "date" | null;
+  onSelect: (c: CategoryId | "date" | null) => void;
+  onClose: () => void;
+}) {
+  return (
+    <AppPortal>
+      <AnimatePresence>
+        {open && (
+          <motion.div
+            className="absolute inset-0 z-[130] flex items-end bg-ink/45 backdrop-blur-[4px]"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={onClose}
+          >
+            <motion.div
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={spring.sheet}
+              onClick={(e) => e.stopPropagation()}
+              className="no-scrollbar max-h-[84%] w-full overflow-y-auto rounded-t-[30px] bg-canvas px-5 pt-4 shadow-[0_-22px_56px_-18px_rgb(18_19_22/0.45)]"
+              style={{ paddingBottom: "calc(var(--sab) + 24px)" }}
+            >
+              <div className="mx-auto mb-3.5 h-1 w-9 rounded-full bg-stone-2" />
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="t-title">Разделы на карте</h3>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Закрыть"
+                  className="press grid size-9 place-items-center rounded-full bg-stone text-ink-2"
+                >
+                  <X className="size-4" strokeWidth={2.2} />
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => onSelect(selected === "date" ? null : "date")}
+                  className={cx(
+                    "press flex items-center gap-2.5 rounded-[18px] p-3 text-left text-[13.5px] font-semibold transition-colors",
+                    selected === "date"
+                      ? "bg-ink text-white"
+                      : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
+                  )}
+                >
+                  <Heart className="size-4 shrink-0" strokeWidth={ICON_STROKE} />
+                  <span className="flex-1 truncate">Свидание</span>
+                  {selected === "date" && <Check className="size-4 text-[#e5b95c]" strokeWidth={2.4} />}
+                </button>
+                {categories.map((c) => {
+                  const on = selected === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => onSelect(on ? null : c.id)}
+                      className={cx(
+                        "press flex items-center gap-2.5 rounded-[18px] p-3 text-left text-[13.5px] font-semibold transition-colors",
+                        on ? "bg-ink text-white" : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
+                      )}
+                    >
+                      <CategoryIcon id={c.id} className="size-4 shrink-0" />
+                      <span className="flex-1 truncate">{c.label}</span>
+                      {on && <Check className="size-4 text-[#e5b95c]" strokeWidth={2.4} />}
+                    </button>
+                  );
+                })}
+              </div>
+              {selected && (
+                <button
+                  type="button"
+                  onClick={() => onSelect(null)}
+                  className="press mt-3.5 h-11 w-full rounded-[15px] bg-stone text-[13.5px] font-semibold text-ink"
+                >
+                  Показать все разделы
+                </button>
+              )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </AppPortal>
   );
 }
 
@@ -1053,33 +1196,7 @@ function useMotionOffset(y: ReturnType<typeof useMotionValue<number>>, d: number
 
 /* ─── Панели шторки ─────────────────────────────────────── */
 
-function AiBar({ onClick }: { onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="press mx-4 flex w-[calc(100%-32px)] items-center gap-3 rounded-[20px] bg-paper p-2 pl-2.5 pr-2.5 text-left shadow-[var(--shadow-hairline)]"
-    >
-      <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-white">
-        <AiMark size={17} tone="dark" />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[14px] font-semibold tracking-[-0.01em] text-ink">
-          Спросить ИИ-консьержа
-        </span>
-        <span className="block truncate text-[12px] text-ink-3">
-          «Свидание на двоих до 10 000 ₸, где красиво?»
-        </span>
-      </span>
-      <span className="grid size-8 shrink-0 place-items-center rounded-full bg-surface text-ink shadow-[var(--shadow-hairline)]">
-        <ArrowUp className="size-4" strokeWidth={2} />
-      </span>
-    </button>
-  );
-}
-
 function Nearby({
-  onAi,
   list,
   mode,
   compact = false,
@@ -1089,7 +1206,6 @@ function Nearby({
   onHeaderTap,
   mini = false,
 }: {
-  onAi: () => void;
   list: Venue[];
   mode: Mode;
   compact?: boolean;
@@ -1144,9 +1260,6 @@ function Nearby({
             );
           })}
         </div>
-        <div className="mt-4">
-          <AiBar onClick={onAi} />
-        </div>
       </div>
     );
   }
@@ -1160,9 +1273,7 @@ function Nearby({
         </div>
       </div>
 
-      <AiBar onClick={onAi} />
-
-      <div className="rail mt-3 gap-2.5 pb-1">
+      <div className="rail mt-1 gap-2.5 pb-1">
         {sorted.slice(0, 18).map((v) => {
           const p = topPromoOf(v.id);
           return (
@@ -1288,7 +1399,7 @@ function PromoMini({ promo, index }: { promo: Promo; index?: number }) {
       className="press w-[244px] shrink-0 snap-start text-left"
     >
       <div className="relative overflow-hidden rounded-[18px] bg-stone">
-        <Img src={promo.photo} w={488} h={320} className="aspect-[16/10.5] w-full object-cover" />
+        <Img src={promo.photo} w={488} h={320} eager className="aspect-[16/10.5] w-full object-cover" />
         <span className="absolute left-2 top-2 rounded-full bg-white/95 px-2.5 py-1 text-[13px] font-semibold leading-none text-ink shadow-sm t-num">
           {promo.badge}
         </span>

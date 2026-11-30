@@ -25,7 +25,7 @@ export function BusinessList() {
 
       <div className="mx-4 mt-4 flex gap-2.5 rounded-[18px] bg-accent-soft p-3.5 text-[13px] leading-snug text-accent">
         <Info className="mt-0.5 size-4 shrink-0" strokeWidth={ICON_STROKE} />
-        <span>
+        <span className="min-w-0 flex-1 break-words">
           Кабинет заведения: ИИ-аналитик, креативы для соцсетей, меню, финансы и маркетинг. Откройте любое место — данные демо построены на его реальном меню.
         </span>
       </div>

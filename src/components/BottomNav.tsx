@@ -19,7 +19,15 @@ const tabs = [
  *   внутренняя линза активного таба inset-0 rounded-[27px] (32 - 5 = 27px — идеальная дуга на краях!);
  * — стеклянная линза с верхним бликом и пружинным полётом (layoutId) + мягкий lift иконки.
  */
-export function BottomNav({ active, hidden = false }: { active: string; hidden?: boolean }) {
+export function BottomNav({
+  active,
+  hidden = false,
+  onOpenAi,
+}: {
+  active: string;
+  hidden?: boolean;
+  onOpenAi: () => void;
+}) {
   const navigate = useNavigate();
   const badgeCount = userStore.use((s) => s.reservedDrops.length + s.bookedEvents.length);
 
@@ -51,7 +59,7 @@ export function BottomNav({ active, hidden = false }: { active: string; hidden?:
                 transition={spring.snappy}
                 onClick={() => {
                   haptic(10);
-                  navigate("/map?ai=1");
+                  onOpenAi();
                 }}
                 className="relative z-10 mx-0.5 grid size-[50px] shrink-0 place-items-center rounded-full bg-ink text-white shadow-[0_10px_24px_-8px_rgb(18_19_22/0.7),inset_0_1px_0.5px_rgb(255_255_255/0.28),0_0_0_1px_rgb(255_255_255/0.12)]"
               >

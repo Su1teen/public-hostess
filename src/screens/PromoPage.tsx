@@ -1,10 +1,10 @@
 import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
-import { ArrowUpRight, CalendarClock, Check, MapPin, Send, UserPlus, Users } from "lucide-react";
+import { ArrowUpRight, CalendarClock, Check, MapPin, QrCode, Send, UserPlus, UtensilsCrossed } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { promoById } from "@/data/promos";
 import { venueById } from "@/data/venues";
-import { districtById, friends, kindLabel, moodMeta } from "@/data/meta";
+import { districtById, friends, kindLabel } from "@/data/meta";
 import { sized } from "@/data/images";
 import { BackButton, PageShell } from "@/components/PageShell";
 import { EndlessGrid } from "@/components/Endless";
@@ -12,14 +12,15 @@ import { Ticket } from "@/components/Ticket";
 import { openOutbound, sharePromo } from "@/components/PromoCard";
 import {
   ICON_STROKE,
+  Img,
   InviteTray,
   LiveChip,
   ProgressiveBlur,
   RollNumber,
   SaveButton,
-  SubscribeButton,
   VenueAvatar,
   spring,
+  toast,
   useOpen,
 } from "@/components/ui";
 import { track, useDwell } from "@/lib/analytics";
@@ -32,6 +33,7 @@ export function PromoPage() {
   const { id = "" } = useParams();
   const promo = promoById[id];
   const scrollRef = useRef<HTMLDivElement>(null);
+  const couponRef = useRef<HTMLDivElement>(null);
   const { scrollY } = useScroll({ container: scrollRef });
   const heroScale = useTransform(scrollY, [-180, 0, 360], [1.18, 1, 1.08]);
   const heroY = useTransform(scrollY, [0, 360], [0, 100]);
@@ -39,6 +41,7 @@ export function PromoPage() {
   const open = useOpen();
   const [guests, setGuests] = useState<number>(promo?.moods.includes("date") ? 2 : 1);
   const [inviteOpen, setInviteOpen] = useState(false);
+  const [couponActive, setCouponActive] = useState(false);
 
   useDwell(promo?.venueId, promo?.id);
   useEffect(() => {
@@ -99,13 +102,10 @@ export function PromoPage() {
         </div>
 
         {/* Hero-фото с мягким переходом в тёплый алебастр */}
-        <div className="relative h-[400px] overflow-hidden bg-stone">
-          <motion.img
-            src={sized(promo.photo, 960, 1000)}
-            alt=""
-            style={{ scale: heroScale, y: heroY }}
-            className="size-full object-cover"
-          />
+        <div className="relative h-[380px] overflow-hidden bg-stone">
+          <motion.div style={{ scale: heroScale, y: heroY }} className="size-full">
+            <Img src={promo.photo} w={960} h={1000} eager className="size-full object-cover" />
+          </motion.div>
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#faf9f6] via-transparent to-black/25" />
         </div>
 
@@ -186,7 +186,7 @@ export function PromoPage() {
             </div>
           </div>
 
-          {/* Карточка заведения (без обрезания рейтинга!) */}
+          {/* Карточка заведения + быстрый переход к меню */}
           <div
             role="button"
             tabIndex={0}
@@ -203,13 +203,19 @@ export function PromoPage() {
                 <span className="truncate">{v.cuisine}</span>
               </div>
             </div>
-            <div onClick={(e) => e.stopPropagation()}>
-              <SubscribeButton venue={v} compact />
-            </div>
+            <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-paper px-3 text-[12px] font-semibold text-ink">
+              {v.menu && v.menu.length > 0 ? (
+                <>
+                  <UtensilsCrossed className="size-3.5 text-ink-2" /> Меню
+                </>
+              ) : (
+                "О месте"
+              )}
+            </span>
           </div>
 
-          {/* Детали */}
-          <div className="mt-5 space-y-3.5 rounded-[22px] bg-surface p-4 shadow-[var(--shadow-hairline)]">
+          {/* Единый компактный блок: время, адрес, условия и внешняя ссылка */}
+          <div className="mt-4 space-y-3.5 rounded-[22px] bg-surface p-4 shadow-[var(--shadow-hairline)]">
             <Row
               icon={<CalendarClock className="size-[18px]" strokeWidth={ICON_STROKE} />}
               title={promo.schedule}
@@ -239,48 +245,48 @@ export function PromoPage() {
                 onClick={() => setInviteOpen(true)}
               />
             )}
-            <Row
-              icon={<Users className="size-[18px]" strokeWidth={ICON_STROKE} />}
-              title={`${promo.saves.toLocaleString("ru-RU")} сохранений`}
-              sub="за последние 30 дней"
-            />
-          </div>
 
-          <div className="mt-4 flex flex-wrap gap-1.5">
-            {promo.moods.map((m) => (
-              <span
-                key={m}
-                className="inline-flex items-center gap-1.5 rounded-full bg-surface py-1 pl-1.5 pr-3 text-[12.5px] font-medium text-ink shadow-[var(--shadow-hairline)]"
-              >
-                <img src={sized(moodMeta[m].photo, 48, 48)} alt="" className="size-5 rounded-full object-cover" />
-                {moodMeta[m].label}
-              </span>
-            ))}
-          </div>
+            <div className="border-t border-line pt-3">
+              <div className="mb-2 text-[12.5px] font-semibold text-ink-2">Условия</div>
+              <ul className="space-y-2">
+                {promo.conditions.map((c) => (
+                  <li key={c} className="flex gap-2 text-[14px] leading-snug text-ink-2">
+                    <Check className="mt-0.5 size-4 shrink-0 text-live" strokeWidth={2.2} />
+                    {c}
+                  </li>
+                ))}
+              </ul>
+            </div>
 
-          <h2 className="t-headline mb-3 mt-7">Условия акции</h2>
-          <ul className="space-y-2.5 rounded-[22px] bg-surface p-4 shadow-[var(--shadow-hairline)]">
-            {promo.conditions.map((c) => (
-              <li key={c} className="flex gap-2.5 text-[14.5px] leading-snug text-ink-2">
-                <Check className="mt-0.5 size-4 shrink-0 text-live" strokeWidth={2.2} />
-                {c}
-              </li>
-            ))}
-          </ul>
+            <button
+              type="button"
+              onClick={() => openOutbound(promo)}
+              className="press flex w-full items-center justify-between rounded-[14px] bg-paper px-3.5 py-2.5 text-[13.5px] font-semibold text-ink"
+            >
+              <span>{promo.cta.label}</span>
+              <ArrowUpRight className="size-4 text-ink-2" strokeWidth={2} />
+            </button>
+          </div>
         </div>
 
-        <h2 className="t-headline mb-3 mt-7 px-4">Ваш купон</h2>
-        <Ticket promo={promo} venue={v} />
-
-        <div className="mt-6 px-4">
-          <div className="rounded-[22px] bg-paper p-4">
-            <div className="t-micro mb-1.5">Почему нам нравится</div>
-            <p className="text-[15.5px] font-medium leading-snug tracking-[-0.012em] text-ink">«{v.why}»</p>
-            <div className="mt-2 text-[12px] text-ink-3">— Редакция Hostess</div>
-          </div>
+        <div ref={couponRef} className="scroll-mt-24">
+          <h2 className="t-headline mb-3 mt-6 px-4">Ваш купон на кассе</h2>
+          <Ticket
+            promo={promo}
+            venue={v}
+            activated={couponActive}
+            onToggleActivated={() => setCouponActive((a) => !a)}
+          />
         </div>
 
         <div className="mt-5 px-4">
+          <div className="rounded-[22px] bg-paper p-4">
+            <p className="text-[15px] font-medium leading-snug tracking-[-0.012em] text-ink">«{v.why}»</p>
+            <div className="mt-1.5 text-[12px] text-ink-3">— Редакция Hostess</div>
+          </div>
+        </div>
+
+        <div className="mt-4 px-4">
           <a
             href={`https://2gis.kz/astana/geo/${v.coords.lng},${v.coords.lat}`}
             target="_blank"
@@ -289,24 +295,23 @@ export function PromoPage() {
           >
             <img
               src={staticMap(v.coords, "#2754d4")}
-              alt="Карта проезда"
-              className="h-[156px] w-full object-cover"
+              alt="Карта проезда в 2ГИС"
+              className="h-[148px] w-full object-cover"
               loading="lazy"
             />
           </a>
         </div>
 
-        <div className="mt-9">
+        <div className="mt-8">
           <div className="px-4 pb-3">
-            <div className="t-micro mb-1">Бесконечная подборка</div>
-            <h2 className="t-title">Ещё для вас</h2>
+            <h2 className="t-title">Похожие акции</h2>
           </div>
           <EndlessGrid seedPromo={promo} scrollRoot={scrollRef} />
         </div>
 
         <div className="h-[104px]" />
 
-        {/* Нижняя закреплённая панель действий */}
+        {/* Нижняя закреплённая панель: главный CTA ведёт прямо к купону внутри приложения */}
         <div className="pointer-events-none sticky bottom-0 z-30">
           <div
             className="pointer-events-auto relative px-4 pt-6"
@@ -317,11 +322,16 @@ export function PromoPage() {
               <SaveButton promo={promo} variant="pill" />
               <button
                 type="button"
-                onClick={() => openOutbound(promo)}
-                className="press flex h-[50px] min-w-0 flex-[1.9] items-center justify-center gap-1.5 whitespace-nowrap rounded-[16px] bg-ink px-4 text-[14.5px] font-semibold text-white shadow-[0_14px_30px_-14px_rgb(18_19_22/0.75)]"
+                onClick={() => {
+                  haptic(12);
+                  setCouponActive(true);
+                  couponRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+                  toast({ title: "Купон готов", body: "Покажите QR-код официанту или на кассе" });
+                }}
+                className="press flex h-[50px] min-w-0 flex-[1.9] items-center justify-center gap-2 whitespace-nowrap rounded-[16px] bg-ink px-4 text-[14.5px] font-semibold text-white shadow-[0_14px_30px_-14px_rgb(18_19_22/0.75)]"
               >
-                <span className="truncate">{promo.cta.label}</span>
-                <ArrowUpRight className="size-4 shrink-0" strokeWidth={2} />
+                <QrCode className="size-4 shrink-0" strokeWidth={2} />
+                <span className="truncate">{couponActive ? "Купон активен" : "Показать купон"}</span>
               </button>
             </div>
           </div>

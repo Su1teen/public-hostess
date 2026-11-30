@@ -322,7 +322,7 @@ export function SaveButton({ promo, variant = "icon" }: { promo: Promo; variant?
     haptic(10);
     if (!saved) {
       track("save", promo.venueId, { promoId: promo.id });
-      toast({ title: "Сохранено в «Моё»", image: promo.photo });
+      toast({ title: "Сохранено в «Кошелёк → Сохранённое»", image: promo.photo });
     }
     actions.toggleSave(promo.id);
   };

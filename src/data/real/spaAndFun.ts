@@ -1261,7 +1261,7 @@ export const realFunVenues: Venue[] = [
     rating: 4.7,
     reviews: 590,
     hours: "11:00–23:00",
-    photos: [p("carwash2"), p("neon"), p("people")],
+    photos: [p("neon"), p("clubCrowd"), p("people")],
     moods: ["friends", "family", "budget"],
     about:
       "Доступный крытый картинг в центре правого берега: заезды для взрослых и детей от 5 минут, защитная экипировка и подсчёт времени круга.",
@@ -2358,7 +2358,7 @@ export const realSpaAndFunPromos: Promo[] = [
     schedule: "Пн–Пт, 11:00–18:00",
     hours: [11, 18],
     validUntil: "2026-12-31",
-    photo: p("carwash2"),
+    photo: p("neon"),
     moods: ["friends", "family", "budget"],
     conditions: ["Для взрослых и подростков от 140 см роста"],
     cta: ctaIg("bee-karting"),

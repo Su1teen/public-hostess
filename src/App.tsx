@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useMotionValue, useSpring, useTransform } from "motion/react";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Route, Routes, useLocation } from "react-router";
+import { AiSheet } from "@/components/AiSheet";
 import { BottomNav } from "@/components/BottomNav";
 import { subscribeOverlayDepth } from "@/components/PageShell";
 import { ToastHost } from "@/components/ui";
@@ -28,6 +29,11 @@ export default function App() {
   const [mounted, setMounted] = useState<string[]>([activeTab]);
   const [splash, setSplash] = useState(() => !sessionStorage.getItem("ph.splash"));
   const [mapNavHidden, setMapNavHidden] = useState(false);
+  const [aiSheet, setAiSheet] = useState<{ open: boolean; query?: string }>({ open: false });
+
+  const openAi = useCallback((query?: string) => {
+    setAiSheet({ open: true, query });
+  }, []);
 
   // Spatial Depth Dimming: задний экран уходит в scale(0.94) + скругление при открытии оверлея.
   // Важно: в покое (depth === 0) снимаем transform и will-change, чтобы не создавать Backdrop Root
@@ -89,10 +95,14 @@ export default function App() {
               transition={{ duration: 0.18 }}
               aria-hidden={p !== activeTab}
             >
-              {p === "/" && <Feed />}
+              {p === "/" && <Feed onOpenAi={openAi} />}
               {p === "/map" && (
                 <Suspense fallback={<div className="skeleton size-full" />}>
-                  <MapScreen active={activeTab === "/map" && isTab} onNavHideChange={setMapNavHidden} />
+                  <MapScreen
+                    active={activeTab === "/map" && isTab}
+                    onNavHideChange={setMapNavHidden}
+                    onOpenAi={openAi}
+                  />
                 </Suspense>
               )}
               {p === "/saved" && <Saved />}
@@ -100,7 +110,7 @@ export default function App() {
             </motion.div>
           ))}
 
-          <BottomNav active={activeTab} hidden={hideNav} />
+          <BottomNav active={activeTab} hidden={hideNav} onOpenAi={() => openAi()} />
 
           {/* Мягкое оптическое затемнение при открытом оверлее */}
           {depthActive && (
@@ -133,6 +143,11 @@ export default function App() {
         </AnimatePresence>
 
         <ToastHost />
+        <AiSheet
+          open={aiSheet.open}
+          initialQuery={aiSheet.query}
+          onClose={() => setAiSheet({ open: false })}
+        />
         <AnimatePresence>
           {splash && (
             <Splash

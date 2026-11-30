@@ -36,7 +36,6 @@ export const realRestaurantVenues: Venue[] = [
     followers: 34200,
     socials: [ig("linebrew_astana"), site("https://line-brew.kz"), gis("Line Brew Астана Кенесары 20")],
     accent: "#B45309",
-    logoDomain: "line-brew.kz",
     menuUrl: "https://line-brew.kz",
     menu: [
       {
@@ -179,7 +178,6 @@ export const realRestaurantVenues: Venue[] = [
     followers: 52300,
     socials: [ig("selfievastane"), site("https://selfieastana.kz"), gis("Selfie Astana")],
     accent: "#4F46E5",
-    logoDomain: "selfieastana.kz",
     menuUrl: "https://selfieastana.kz",
     menu: [
       {
@@ -370,7 +368,6 @@ export const realRestaurantVenues: Venue[] = [
     followers: 22400,
     socials: [ig("koreanhouse_astana"), app("https://kamiqr.com", "Меню KamiQR"), gis("Korean House Астана Туран 23")],
     accent: "#E11D48",
-    logoDomain: "kamiqr.com",
     menuUrl: "https://kamiqr.com",
     menu: [
       {

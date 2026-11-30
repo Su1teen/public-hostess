@@ -1,7 +1,7 @@
 import { motion, useScroll, useTransform } from "motion/react";
-import { ArrowUpRight, BarChart3, Clock, Globe, Heart, MapPin, Navigation, Send, Smartphone, Star, UtensilsCrossed } from "lucide-react";
+import { ArrowUpRight, Bell, BellRing, Clock, Globe, Heart, MapPin, Navigation, Send, Smartphone, Star, UtensilsCrossed } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useParams } from "react-router";
 import { venueById } from "@/data/venues";
 import { promosOfVenue } from "@/data/promos";
 import { categoryById, districtById, friends, moodMeta } from "@/data/meta";
@@ -15,7 +15,7 @@ import {
   Img,
   LiveChip,
   ProgressiveBlur,
-  SubscribeButton,
+  askNotificationPermission,
   spring,
   toast,
   useOpen,
@@ -62,7 +62,9 @@ export function VenuePage() {
   const heroY = useTransform(scrollY, [0, 380], [0, 110]);
   const headerBg = useTransform(scrollY, [250, 320], [0, 1]);
   const [slide, setSlide] = useState(0);
-  const navigate = useNavigate();
+  const promosRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const infoRef = useRef<HTMLDivElement>(null);
 
   useDwell(v?.id);
   useEffect(() => {
@@ -71,6 +73,7 @@ export function VenuePage() {
   if (!v) return null;
 
   const promos = promosOfVenue(v.id);
+  const hasMenu = Boolean(v.menu && v.menu.length > 0);
   const fansFriends = friends.filter((f) => f.savedPromoIds.some((pid) => promos.some((p) => p.id === pid)));
 
   return (
@@ -111,7 +114,9 @@ export function VenuePage() {
             onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
           >
             {v.photos.map((ph, i) => (
-              <img key={i} src={sized(ph, 960, 1100)} alt="" className="size-full shrink-0 snap-center object-cover" />
+              <div key={i} className="size-full shrink-0 snap-center">
+                <Img src={ph} w={960} h={1100} eager={i === 0} className="size-full object-cover" />
+              </div>
             ))}
           </div>
         </motion.div>
@@ -150,10 +155,36 @@ export function VenuePage() {
           <span>{compact(v.followers)} подписчиков</span>
         </div>
 
-        {/* Главные кнопки: Подписаться + Избранное */}
-        <div className="mt-5 flex gap-2.5">
-          <SubscribeButton venue={v} />
-          <FavButton venue={v} />
+        {/* Единое сохранение места + тихий переключатель уведомлений */}
+        <div className="mt-5 flex gap-2">
+          <UnifiedSaveVenueButton venue={v} />
+        </div>
+
+        {/* Быстрые якоря по разделам заведения — меню в 1 тап! */}
+        <div className="mt-3 flex gap-2">
+          <button
+            type="button"
+            onClick={() => promosRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="press flex-1 rounded-full bg-surface py-2 text-center text-[13px] font-semibold text-ink shadow-[var(--shadow-hairline)]"
+          >
+            Акции · {promos.length}
+          </button>
+          {hasMenu && (
+            <button
+              type="button"
+              onClick={() => menuRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              className="press flex-1 rounded-full bg-surface py-2 text-center text-[13px] font-semibold text-ink shadow-[var(--shadow-hairline)]"
+            >
+              {v.category === "food" || v.category === "coffee" || v.category === "bar" ? "Меню" : "Прайс"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => infoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="press flex-1 rounded-full bg-surface py-2 text-center text-[13px] font-semibold text-ink shadow-[var(--shadow-hairline)]"
+          >
+            Адрес
+          </button>
         </div>
 
         {/* Ссылки на соцсети и карты */}
@@ -217,7 +248,7 @@ export function VenuePage() {
       </div>
 
       {/* Акции заведения */}
-      <div className="mt-8">
+      <div ref={promosRef} className="mt-8 scroll-mt-24">
         <div className="px-4 pb-3">
           <h2 className="t-title">Акции · {promos.length}</h2>
         </div>
@@ -230,7 +261,7 @@ export function VenuePage() {
 
       {/* Реальное меню / прайс (KamiQR / Wolt / сайт) */}
       {v.menu && v.menu.length > 0 && (
-        <div className="mt-8 px-4">
+        <div ref={menuRef} className="mt-8 scroll-mt-24 px-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="t-title">
               {v.category === "food" || v.category === "coffee" || v.category === "bar" ? "Меню и цены" : "Прайс и позиции"}
@@ -275,8 +306,8 @@ export function VenuePage() {
         </div>
       )}
 
-      {/* Инфо и аналитика владельца */}
-      <div className="mt-8 space-y-3 px-4">
+      {/* Адрес и маршрут (без B2B-блока на клиентском экране) */}
+      <div ref={infoRef} className="mt-8 scroll-mt-24 space-y-3 px-4">
         <h2 className="t-title">Как добраться</h2>
         <a
           href={`https://2gis.kz/astana/geo/${v.coords.lng},${v.coords.lat}`}
@@ -298,26 +329,11 @@ export function VenuePage() {
             <span>Ежедневно {v.hours}</span>
           </div>
         </div>
-
-        <button
-          type="button"
-          onClick={() => navigate(`/business/${v.id}`)}
-          className="press flex w-full items-center gap-3 rounded-[20px] bg-accent-soft/75 p-3.5 text-left"
-        >
-          <span className="grid size-9 shrink-0 place-items-center rounded-[12px] bg-white text-accent shadow-sm">
-            <BarChart3 className="size-[18px]" strokeWidth={ICON_STROKE} />
-          </span>
-          <span className="min-w-0 flex-1 text-[13.5px] leading-snug">
-            <span className="block font-semibold text-ink">Аналитика для владельца</span>
-            <span className="block text-ink-2">Просмотры, переходы и оценка выручки в Hostess</span>
-          </span>
-        </button>
       </div>
 
       <div className="mt-9">
         <div className="px-4 pb-3">
-          <div className="t-micro mb-1">Рядом и похоже</div>
-          <h2 className="t-title">Ещё акции</h2>
+          <h2 className="t-title">Похожие акции рядом</h2>
         </div>
         <EndlessGrid seedPromo={promos[0]} scrollRoot={scrollRef} />
       </div>
@@ -326,29 +342,68 @@ export function VenuePage() {
   );
 }
 
-function FavButton({ venue }: { venue: Venue }) {
-  const on = userStore.use((s) => s.favVenues.includes(venue.id));
+function UnifiedSaveVenueButton({ venue }: { venue: Venue }) {
+  const fav = userStore.use((s) => s.favVenues.includes(venue.id));
+  const sub = userStore.use((s) => s.subscriptions.includes(venue.id));
+  const saved = fav || sub;
+
   return (
-    <button
-      type="button"
-      onClick={() => {
-        haptic(10);
-        if (!on) {
-          track("favorite", venue.id);
-          toast({ title: "Добавлено в избранное", image: venue.photos[0] });
-        }
-        actions.toggleFav(venue.id);
-      }}
-      className={cx(
-        "press flex h-[50px] shrink-0 items-center justify-center gap-2 rounded-[16px] px-4 text-[14.5px] font-semibold transition-colors",
-        on ? "bg-accent-soft text-accent" : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
+    <>
+      <button
+        type="button"
+        onClick={() => {
+          haptic(10);
+          if (saved) {
+            if (fav) actions.toggleFav(venue.id);
+            if (sub) actions.toggleSub(venue.id);
+            toast({ title: "Убрано из сохранённого" });
+          } else {
+            actions.toggleFav(venue.id);
+            actions.toggleSub(venue.id);
+            track("favorite", venue.id);
+            toast({
+              title: `${venue.name} в сохранённом`,
+              body: "Пришлём уведомление о новых скидках и боксах",
+              image: venue.photos[0],
+            });
+          }
+        }}
+        className={cx(
+          "press flex h-[50px] flex-1 items-center justify-center gap-2 rounded-[16px] px-4 text-[14.5px] font-semibold transition-colors",
+          saved
+            ? "bg-stone text-ink"
+            : "bg-ink text-white shadow-[0_10px_22px_-12px_rgb(18_19_22/0.7)]",
+        )}
+      >
+        <motion.span key={String(saved)} initial={{ scale: 0.8 }} animate={{ scale: 1 }} transition={spring.snappy}>
+          <Heart className={cx("size-[18px]", saved && "fill-current text-accent")} strokeWidth={ICON_STROKE} />
+        </motion.span>
+        <span>{saved ? "В избранном" : "Сохранить место"}</span>
+      </button>
+
+      {saved && (
+        <button
+          type="button"
+          aria-label={sub ? "Отключить уведомления" : "Включить уведомления"}
+          onClick={async () => {
+            haptic(8);
+            actions.toggleSub(venue.id);
+            if (!sub) {
+              toast({ title: "Уведомления включены", body: `Сообщим о новых акциях ${venue.name}` });
+              await askNotificationPermission();
+            } else {
+              toast({ title: "Уведомления отключены" });
+            }
+          }}
+          className={cx(
+            "press grid size-[50px] shrink-0 place-items-center rounded-[16px] transition-colors",
+            sub ? "bg-accent-soft text-accent" : "bg-surface text-ink-3 shadow-[var(--shadow-hairline)]",
+          )}
+        >
+          {sub ? <BellRing className="size-[18px]" strokeWidth={ICON_STROKE} /> : <Bell className="size-[18px]" strokeWidth={ICON_STROKE} />}
+        </button>
       )}
-    >
-      <motion.span key={String(on)} initial={{ scale: 0.78 }} animate={{ scale: 1 }} transition={spring.snappy}>
-        <Heart className={cx("size-[18px]", on && "fill-current")} strokeWidth={ICON_STROKE} />
-      </motion.span>
-      <span>{on ? "В избранном" : "Избранное"}</span>
-    </button>
+    </>
   );
 }
 

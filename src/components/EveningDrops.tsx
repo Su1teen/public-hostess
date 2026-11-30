@@ -302,7 +302,7 @@ function DropSheetBody({
 
         <div className="mt-3 flex items-center justify-between rounded-[20px] bg-paper px-4 py-3">
           <div>
-            <div className="text-[11.5px] text-ink-3">Наполнение витрины на ~{tenge(drop.originalPrice)}</div>
+            <div className="text-[11.5px] text-ink-3">Обычная цена набора — {tenge(drop.originalPrice)}</div>
             <div className="mt-0.5 flex items-baseline gap-2">
               <span className="text-[24px] font-semibold tracking-[-0.03em] text-ink t-num">{tenge(drop.dropPrice)}</span>
               <span className="rounded-full bg-live-soft px-2 py-0.5 text-[11.5px] font-semibold text-live t-num">
@@ -348,7 +348,10 @@ function DropSheetBody({
           </motion.div>
         ) : (
           <div className="mt-4">
-            <SlideToReserve label={`Свайп · забрать за ${tenge(drop.dropPrice)}`} onConfirm={handleReserve} />
+            <SlideToReserve label={`Потяните · забрать за ${tenge(drop.dropPrice)}`} onConfirm={handleReserve} />
+            <div className="mt-2 text-center text-[11.5px] text-ink-3">
+              Оплата при получении на кассе · бронь бесплатна
+            </div>
           </div>
         )}
       </div>
@@ -359,7 +362,6 @@ function DropSheetBody({
 function SlideToReserve({ label, onConfirm }: { label: string; onConfirm: () => void }) {
   const trackRef = useRef<HTMLDivElement>(null);
   const x = useMotionValue(0);
-  const [done, setDone] = useState(false);
   const [maxDrag, setMaxDrag] = useState(250);
 
   // Точно измеряем реальную ширину трека: белый кружок (44px) + 6px отступы с каждой стороны = 56px
@@ -380,14 +382,7 @@ function SlideToReserve({ label, onConfirm }: { label: string; onConfirm: () => 
   return (
     <div
       ref={trackRef}
-      onClick={() => {
-        if (!done) {
-          setDone(true);
-          animate(x, maxDrag, { duration: 0.28, ease: [0.16, 1, 0.3, 1] });
-          setTimeout(onConfirm, 140);
-        }
-      }}
-      className="relative flex h-[56px] w-full cursor-pointer items-center overflow-hidden rounded-full bg-ink p-[6px] text-white shadow-[0_14px_30px_-14px_rgb(18_19_22/0.6)] select-none"
+      className="relative flex h-[56px] w-full items-center overflow-hidden rounded-full bg-ink p-[6px] text-white shadow-[0_14px_30px_-14px_rgb(18_19_22/0.6)] select-none"
     >
       <motion.div
         aria-hidden
@@ -409,7 +404,6 @@ function SlideToReserve({ label, onConfirm }: { label: string; onConfirm: () => 
         onClick={(e) => e.stopPropagation()}
         onDragEnd={(_, info) => {
           if (x.get() > maxDrag * 0.62 || info.velocity.x > 550) {
-            setDone(true);
             animate(x, maxDrag, spring.snappy);
             setTimeout(onConfirm, 120);
           } else {

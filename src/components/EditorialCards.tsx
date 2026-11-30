@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from "motion/react";
-import { ArrowUpRight, Check, ChevronRight, Crown, MapPin, Sparkles, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Crown, MapPin, Ticket, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { cityEvents, nativeStories } from "@/data/experiences";
 import { districtById, friends } from "@/data/meta";
@@ -11,7 +11,6 @@ import qrcodegen from "@/lib/qrcodegen";
 import { actions, userStore } from "@/lib/store";
 import { track } from "@/lib/analytics";
 import { cx, distanceKm, haptic, kmLabel, tenge } from "@/lib/utils";
-import { openOutbound } from "./PromoCard";
 import { AppPortal, Img, RollNumber, SaveButton, VenueAvatar, spring, toast, useOpen } from "./ui";
 
 /**
@@ -97,17 +96,9 @@ export function EditorialPosterCard({ promo, hero = false }: { promo: Promo; her
                 <button
                   type="button"
                   onClick={() => open.promo(promo)}
-                  className="press h-10 rounded-full bg-white px-4.5 text-[13px] font-semibold text-ink shadow-md"
+                  className="press h-10 rounded-full bg-white px-5 text-[13px] font-semibold text-ink shadow-md"
                 >
-                  Открыть
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openOutbound(promo)}
-                  aria-label={promo.cta.label}
-                  className="press frost-dark grid size-10 place-items-center rounded-full text-white"
-                >
-                  <ArrowUpRight className="size-4" strokeWidth={2} />
+                  Подробнее
                 </button>
               </div>
             </div>
@@ -132,12 +123,16 @@ export function TimeYieldCard({ offer }: { offer: TimeYieldOffer }) {
   return (
     <section className="mb-10 px-5">
       <div className="border-y border-line py-6">
+        <div className="mb-3 flex items-baseline justify-between gap-2">
+          <h2 className="t-title">Скидка по времени</h2>
+          <span className="text-[12px] text-ink-3">Раньше — выгоднее</span>
+        </div>
         <div className="flex items-center gap-3">
           <Img src={offer.photo} w={140} h={140} className="size-13 shrink-0 rounded-[15px] object-cover" />
           <div className="min-w-0 flex-1">
-            <h3 className="truncate text-[18px] font-semibold tracking-[-0.022em] text-ink">{offer.title}</h3>
+            <h3 className="truncate text-[17px] font-semibold tracking-[-0.02em] text-ink">{offer.title}</h3>
             <p className="mt-0.5 truncate text-[13px] text-ink-2">
-              {v.name} · чем раньше посадка, тем выше скидка
+              {v.name} · выберите время посадки
             </p>
           </div>
         </div>
@@ -239,6 +234,10 @@ export function NativeStoryCard({ story = nativeStories[0] }: { story?: NativeSt
 
   return (
     <section className="mb-10 px-5">
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h2 className="t-title">Готовый маршрут</h2>
+        <span className="text-[12px] text-ink-3">Листайте {step + 1} из {story.slides.length}</span>
+      </div>
       <div
         style={{ ["--glow" as string]: story.accent }}
         className="poster-ambient isolate relative overflow-hidden rounded-[28px] bg-ink text-white [transform:translateZ(0)]"
@@ -299,9 +298,27 @@ export function NativeStoryCard({ story = nativeStories[0] }: { story?: NativeSt
             <p className="mt-1.5 text-[13.5px] leading-snug text-white/80">{slide.body}</p>
 
             <div className="mt-4 flex items-center justify-between gap-2">
-              <span className="text-[12px] text-white/60">
-                {story.sponsor} · {step + 1}/{story.slides.length}
-              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={prev}
+                  aria-label="Предыдущий шаг"
+                  className="press frost-dark grid size-8 place-items-center rounded-full text-white"
+                >
+                  <ChevronLeft className="size-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={next}
+                  aria-label="Следующий шаг"
+                  className="press frost-dark grid size-8 place-items-center rounded-full text-white"
+                >
+                  <ChevronRight className="size-4" />
+                </button>
+                <span className="ml-1 text-[12px] text-white/65 t-num">
+                  {step + 1}/{story.slides.length}
+                </span>
+              </div>
               {(promo || venue) && (
                 <button
                   type="button"
@@ -403,7 +420,7 @@ export function EventsSection({ variant = "full" }: { variant?: "full" | "rail" 
                     </span>
                     {ev.kaspi004 && (
                       <span className="rounded-full bg-[#e11d48] px-2.5 py-1 text-[11px] font-semibold text-white t-num">
-                        0·0·4
+                        Kaspi 0·0·4
                       </span>
                     )}
                   </div>
@@ -596,9 +613,9 @@ function EventSheetBody({
                   href={event.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="press inline-flex h-11 items-center gap-1 rounded-full bg-stone px-4 text-[13px] font-semibold text-ink"
+                  className="press inline-flex h-11 items-center gap-1 rounded-full bg-stone px-3.5 text-[13px] font-semibold text-ink"
                 >
-                  Sxodim <ArrowUpRight className="size-3.5" />
+                  На Sxodim <ArrowUpRight className="size-3.5" />
                 </a>
               )}
               <button
@@ -613,9 +630,9 @@ function EventSheetBody({
                   });
                   toast({ title: "Билет добавлен в Кошелёк!", body: `${event.title} · ${event.time}` });
                 }}
-                className="press flex h-11 items-center gap-1.5 rounded-full bg-ink px-4.5 text-[13.5px] font-semibold text-white shadow-md"
+                className="press flex h-11 items-center gap-1.5 rounded-full bg-ink px-4 text-[13.5px] font-semibold text-white shadow-md"
               >
-                <Sparkles className="size-4 text-[#e5b95c]" /> Билет
+                <Ticket className="size-4 text-[#e5b95c]" /> Взять билет
               </button>
             </div>
           </div>
