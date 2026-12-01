@@ -170,7 +170,15 @@ export function Overview() {
 
       {/* Хроника кампаний — история заведения в Hostess */}
       <Panel>
-        <PanelHead title="Хроника кампаний" sub="Что запускали и чему научились" />
+        <PanelHead
+          title="Хроника кампаний"
+          sub="Что запускали и чему научились"
+          action={
+            <button type="button" onClick={() => go("history")} className="press text-[13px] font-semibold text-accent">
+              Вся история
+            </button>
+          }
+        />
         <div className="relative mt-3">
           <span className="absolute bottom-3 left-[19px] top-3 w-px bg-line-strong" aria-hidden />
           {[...d.campaigns].reverse().map((c) => {

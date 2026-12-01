@@ -18,8 +18,9 @@ const Finance = lazy(() => import("./Finance"));
 const Marketing = lazy(() => import("./Marketing"));
 const DataHub = lazy(() => import("./DataHub"));
 const Billing = lazy(() => import("./Billing"));
+const History = lazy(() => import("./History"));
 
-export type TabId = "overview" | "ai" | "creatives" | "menu" | "finance" | "marketing" | "data" | "billing";
+export type TabId = "overview" | "ai" | "creatives" | "history" | "menu" | "finance" | "marketing" | "data" | "billing";
 
 /** Передача контекста между вкладками: из чата ИИ → в креативы, из меню → в чат и т.д. */
 export type Handoff =
@@ -73,6 +74,7 @@ export default function Studio() {
     { id: "overview", label: "Обзор" },
     { id: "ai", label: "ИИ-аналитик" },
     { id: "creatives", label: "Креативы" },
+    { id: "history", label: "История" },
     { id: "menu", label: W.menu },
     { id: "finance", label: "Финансы" },
     { id: "marketing", label: "Маркетинг" },
@@ -146,6 +148,7 @@ export default function Studio() {
             {tab === "overview" && <Overview />}
             {tab === "ai" && <AiAnalyst />}
             {tab === "creatives" && <Creatives />}
+            {tab === "history" && <History />}
             {tab === "menu" && <MenuLab />}
             {tab === "finance" && <Finance />}
             {tab === "marketing" && <Marketing />}
