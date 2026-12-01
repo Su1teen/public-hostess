@@ -5,7 +5,8 @@ import { useParams, useSearchParams } from "react-router";
 import { venueById } from "@/data/venues";
 import { studioFor, WORDS, type StudioData } from "@/data/studio";
 import { BackButton, PageShell } from "@/components/PageShell";
-import { ICON_STROKE, VenueAvatar, toast } from "@/components/ui";
+import { ICON_STROKE, TokenCoin, VenueAvatar, toast } from "@/components/ui";
+import { useStudioTokens } from "@/lib/studioStore";
 import { cx, haptic, shareLink } from "@/lib/utils";
 import { mln } from "@/components/studio/kit";
 import { Overview } from "./Overview";
@@ -16,8 +17,9 @@ const MenuLab = lazy(() => import("./MenuLab"));
 const Finance = lazy(() => import("./Finance"));
 const Marketing = lazy(() => import("./Marketing"));
 const DataHub = lazy(() => import("./DataHub"));
+const Billing = lazy(() => import("./Billing"));
 
-export type TabId = "overview" | "ai" | "creatives" | "menu" | "finance" | "marketing" | "data";
+export type TabId = "overview" | "ai" | "creatives" | "menu" | "finance" | "marketing" | "data" | "billing";
 
 /** Передача контекста между вкладками: из чата ИИ → в креативы, из меню → в чат и т.д. */
 export type Handoff =
@@ -47,6 +49,7 @@ export default function Studio() {
   const [handoff, setHandoff] = useState<Handoff>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const d = useMemo(() => (v ? studioFor(v) : null), [v]);
+  const { balance } = useStudioTokens(id || "pech");
 
   const go = useCallback(
     (next: TabId, h: Handoff = null) => {
@@ -74,6 +77,7 @@ export default function Studio() {
     { id: "finance", label: "Финансы" },
     { id: "marketing", label: "Маркетинг" },
     { id: "data", label: "Данные" },
+    { id: "billing", label: "Подписка" },
   ];
 
   return (
@@ -81,11 +85,22 @@ export default function Studio() {
       <PageShell scrollRef={scroller}>
         {/* Шапка + вкладки — липкие, со стеклом только там, где под ними едет контент */}
         <header className="sticky top-0 z-30 bg-canvas/88 backdrop-blur-xl backdrop-saturate-150">
-          <div className="flex items-center gap-3 px-4 pt-safe">
+          <div className="flex items-center gap-2.5 px-4 pt-safe">
             <BackButton glass={false} />
             <VenueAvatar venue={v} size={36} />
             <div className="min-w-0 flex-1">
-              <h1 className="truncate text-[17px] font-semibold tracking-[-0.02em]">{v.name}</h1>
+              <div className="flex items-center gap-1.5">
+                <h1 className="truncate text-[17px] font-semibold tracking-[-0.02em]">{v.name}</h1>
+                <button
+                  type="button"
+                  onClick={() => go("billing")}
+                  aria-label={`Осталось ${balance} токенов`}
+                  className="press inline-flex shrink-0 items-center gap-1 rounded-full bg-[#f9ebef] px-2 py-0.5 text-[12px] font-semibold text-[#800020] t-num"
+                >
+                  <TokenCoin size={14} />
+                  <span>{balance}</span>
+                </button>
+              </div>
               <div className="t-caption truncate !text-[12px]">Hostess Studio · {v.cuisine.split("·")[0].trim()}</div>
             </div>
             <button
@@ -135,6 +150,7 @@ export default function Studio() {
             {tab === "finance" && <Finance />}
             {tab === "marketing" && <Marketing />}
             {tab === "data" && <DataHub />}
+            {tab === "billing" && <Billing />}
           </Suspense>
         </motion.div>
       </PageShell>

@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, Check, ChevronRight, Search, SlidersHorizontal, X } from "lucide-react";
+import { Bell, ChevronRight, LayoutGrid, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { promos } from "@/data/promos";
@@ -16,12 +16,12 @@ import {
   NativeStoryCard,
   TimeYieldCard,
 } from "@/components/EditorialCards";
-import { SearchSheet } from "@/components/SearchSheet";
+import { SearchSheet, type FeedSortMode } from "@/components/SearchSheet";
 import {
-  AppPortal,
+  CategoryIcon,
+  HostessWordmark,
   ICON_STROKE,
   Img,
-  PhotoChip,
   ProgressiveBlur,
   SubscribeButton,
   spring,
@@ -31,7 +31,6 @@ import { userStore } from "@/lib/store";
 import { cx, distanceKm, haptic, plural, quoteText, seededShuffle, tenge } from "@/lib/utils";
 
 type Lens = "today" | "drops" | "events";
-type SortMode = "recommended" | "nearest" | "discount";
 
 type FeedItem =
   | { t: "poster"; promo: Promo; key: string }
@@ -47,7 +46,7 @@ function buildPage(
   page: number,
   mood: string | null,
   category: CategoryId | null,
-  sort: SortMode,
+  sort: FeedSortMode,
 ): { items: FeedItem[]; total: number; hasMore: boolean } {
   const pool = promos.filter((p) => {
     const v = venueById[p.venueId];
@@ -92,9 +91,7 @@ function buildPage(
   return { items, total: ordered.length, hasMore: end < ordered.length };
 }
 
-const FEED_MOODS = ["date", "friends", "budget", "view", "party", "breakfast", "family", "late"] as const;
-
-const SORT_LABELS: Record<SortMode, string> = {
+const SORT_LABELS: Record<FeedSortMode, string> = {
   recommended: "Рекомендуемые",
   nearest: "Рядом со мной",
   discount: "Больше скидка",
@@ -108,8 +105,7 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
   });
   const [mood, setMood] = useState<string | null>(null);
   const [category, setCategory] = useState<CategoryId | null>(null);
-  const [sort, setSort] = useState<SortMode>("recommended");
-  const [filterSheetOpen, setFilterSheetOpen] = useState(false);
+  const [sort, setSort] = useState<FeedSortMode>("recommended");
   const [searchOpen, setSearchOpen] = useState(false);
   const [pages, setPages] = useState(1);
   const [activeDrop, setActiveDrop] = useState<EveningDrop | null>(null);
@@ -176,73 +172,56 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
   return (
     <div className="relative h-full bg-canvas">
       <div ref={scroller} className="scroll-y no-scrollbar h-full bg-canvas pb-nav">
-        {/* Чистая шапка: бренд + уведомления, строка поиска + фильтры, 3 понятных раздела */}
+        {/* Ультра-воздушная шапка: Hostess. + круглые иконки Поиск и Уведомления, под ними 3 вкладки */}
         <header className="sticky top-0 z-20">
-          <ProgressiveBlur edge="top" height={164} tint="#faf9f6" />
+          <ProgressiveBlur edge="top" height={116} tint="#faf9f6" />
           <div className="relative px-5 pb-2.5 pt-safe">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-baseline gap-2">
-                <h1 className="text-[24px] font-semibold leading-none tracking-[-0.035em] text-ink">Hostess</h1>
+                <h1>
+                  <HostessWordmark className="text-[25px]" />
+                </h1>
                 <span className="text-[13px] font-medium text-ink-3">Астана</span>
               </div>
-              <button
-                type="button"
-                onClick={() => navigate("/notifications")}
-                aria-label="Уведомления"
-                className="press liquid-glass relative grid size-9 place-items-center rounded-full text-ink"
-              >
-                <Bell className="size-[18px]" strokeWidth={ICON_STROKE} />
-                {unread > 0 && (
-                  <motion.span
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white t-num"
-                  >
-                    {unread}
-                  </motion.span>
-                )}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic(5);
+                    setSearchOpen(true);
+                  }}
+                  aria-label="Поиск и фильтры"
+                  className="press liquid-glass relative grid size-9 place-items-center rounded-full text-ink"
+                >
+                  <Search className="size-[17px]" strokeWidth={ICON_STROKE} />
+                  {activeFilterCount > 0 && (
+                    <span className="absolute -right-0.5 -top-0.5 grid size-4 place-items-center rounded-full bg-ink text-[9.5px] font-semibold text-white t-num">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate("/notifications")}
+                  aria-label="Уведомления"
+                  className="press liquid-glass relative grid size-9 place-items-center rounded-full text-ink"
+                >
+                  <Bell className="size-[18px]" strokeWidth={ICON_STROKE} />
+                  {unread > 0 && (
+                    <motion.span
+                      initial={{ scale: 0 }}
+                      animate={{ scale: 1 }}
+                      className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white t-num"
+                    >
+                      {unread}
+                    </motion.span>
+                  )}
+                </button>
+              </div>
             </div>
 
-            {/* Поиск + Фильтры (Настроение и сортировка) всегда на виду */}
-            <div className="mt-3 flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  haptic(5);
-                  setSearchOpen(true);
-                }}
-                className="press flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full bg-surface px-3.5 text-left shadow-[var(--shadow-hairline)]"
-              >
-                <Search className="size-4 shrink-0 text-ink-3" strokeWidth={ICON_STROKE} />
-                <span className="truncate text-[13.5px] text-ink-3">Поиск мест, блюд, акций</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  haptic(6);
-                  setFilterSheetOpen(true);
-                }}
-                aria-label="Фильтры и сортировка"
-                className={cx(
-                  "press relative flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors",
-                  activeFilterCount > 0
-                    ? "bg-ink text-white shadow-[0_8px_18px_-10px_rgb(18_19_22/0.6)]"
-                    : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
-                )}
-              >
-                <SlidersHorizontal className="size-3.5" strokeWidth={2} />
-                <span>Фильтры</span>
-                {activeFilterCount > 0 && (
-                  <span className="grid size-4 place-items-center rounded-full bg-accent text-[10px] font-bold text-white t-num">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </button>
-            </div>
-
-            {/* 3 ясных раздела города без жаргона */}
-            <div className="mt-2.5 flex rounded-[16px] bg-stone/90 p-1 backdrop-blur-md">
+            {/* 3 ясных раздела города */}
+            <div className="mt-3 flex rounded-[16px] bg-stone/90 p-1 backdrop-blur-md">
               {LENSES.map((tab) => {
                 const on = lens === tab.id;
                 return (
@@ -285,35 +264,53 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="pt-2"
+              className="pt-1.5"
             >
-              {/* 1. Горизонтальная полоса разделов сразу под вкладками */}
+              {/* 1. Горизонтальная полоса разделов с чистыми векторными иконками (без мелких фото) */}
               <div className="rail gap-2 px-5 pb-4">
-                <PhotoChip
-                  label="Всё"
-                  active={!category}
+                <button
+                  type="button"
                   onClick={() => {
                     haptic(5);
                     setCategory(null);
                     setPages(1);
                   }}
-                />
-                {categories.map((c) => (
-                  <PhotoChip
-                    key={c.id}
-                    label={c.label}
-                    photo={c.photo}
-                    active={category === c.id}
-                    onClick={() => {
-                      haptic(6);
-                      setCategory(category === c.id ? null : c.id);
-                      setPages(1);
-                    }}
-                  />
-                ))}
+                  className={cx(
+                    "press inline-flex h-10 shrink-0 snap-start items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold tracking-[-0.01em] transition-colors",
+                    !category
+                      ? "bg-ink text-white shadow-[0_8px_20px_-10px_rgb(18_19_22/0.75)]"
+                      : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
+                  )}
+                >
+                  <LayoutGrid className="size-3.5" strokeWidth={ICON_STROKE} />
+                  <span className="whitespace-nowrap">Всё</span>
+                </button>
+                {categories.map((c) => {
+                  const on = category === c.id;
+                  return (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => {
+                        haptic(6);
+                        setCategory(on ? null : c.id);
+                        setPages(1);
+                      }}
+                      className={cx(
+                        "press inline-flex h-10 shrink-0 snap-start items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold tracking-[-0.01em] transition-colors",
+                        on
+                          ? "bg-ink text-white shadow-[0_8px_20px_-10px_rgb(18_19_22/0.75)]"
+                          : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
+                      )}
+                    >
+                      <CategoryIcon id={c.id} className={cx("size-3.5", on ? "text-white" : "text-ink-2")} />
+                      <span className="whitespace-nowrap">{c.label}</span>
+                    </button>
+                  );
+                })}
               </div>
 
-              {/* Всегда видимая строка активного фильтра со сбросом (не теряется при скролле категорий) */}
+              {/* Всегда видимая строка активного фильтра со сбросом */}
               {filtered && (
                 <div className="mb-5 flex items-center justify-between gap-2 px-5">
                   <div className="min-w-0">
@@ -416,160 +413,23 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
         onClose={() => setSearchOpen(false)}
         onOpenAi={onOpenAi}
         onOpenDrop={(d) => setActiveDrop(d)}
-      />
-      <FilterSheet
-        open={filterSheetOpen}
         selectedMood={mood}
         sort={sort}
         onSelectMood={(m) => {
-          haptic(6);
           setMood(m);
           setPages(1);
         }}
         onSelectSort={(s) => {
-          haptic(6);
           setSort(s);
           setPages(1);
         }}
-        onReset={() => {
+        onResetFilters={() => {
           setMood(null);
           setSort("recommended");
           setPages(1);
-          setFilterSheetOpen(false);
         }}
-        onClose={() => setFilterSheetOpen(false)}
       />
     </div>
-  );
-}
-
-/* Шторка сортировки и настроения вечера */
-function FilterSheet({
-  open,
-  selectedMood,
-  sort,
-  onSelectMood,
-  onSelectSort,
-  onReset,
-  onClose,
-}: {
-  open: boolean;
-  selectedMood: string | null;
-  sort: SortMode;
-  onSelectMood: (m: string | null) => void;
-  onSelectSort: (s: SortMode) => void;
-  onReset: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <AppPortal>
-      <AnimatePresence>
-        {open && (
-          <motion.div
-            className="absolute inset-0 z-[120] flex items-end bg-ink/45 backdrop-blur-[4px]"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={onClose}
-          >
-            <motion.div
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={spring.sheet}
-              onClick={(e) => e.stopPropagation()}
-              className="no-scrollbar max-h-[86%] w-full overflow-y-auto rounded-t-[30px] bg-canvas px-5 pt-4 shadow-[0_-22px_56px_-18px_rgb(18_19_22/0.45)]"
-              style={{ paddingBottom: "calc(var(--sab) + 24px)" }}
-            >
-              <div className="mx-auto mb-3.5 h-1 w-9 rounded-full bg-stone-2" />
-              <div className="mb-4 flex items-center justify-between">
-                <h3 className="t-title">Фильтры и сортировка</h3>
-                <button
-                  type="button"
-                  onClick={onClose}
-                  aria-label="Закрыть"
-                  className="press grid size-9 place-items-center rounded-full bg-stone text-ink-2"
-                >
-                  <X className="size-4" strokeWidth={2.2} />
-                </button>
-              </div>
-
-              {/* Сортировка */}
-              <div className="mb-5">
-                <div className="mb-2 text-[13px] font-semibold text-ink-2">Сначала показывать</div>
-                <div className="grid grid-cols-3 gap-2">
-                  {(["recommended", "nearest", "discount"] as const).map((mode) => {
-                    const on = sort === mode;
-                    return (
-                      <button
-                        key={mode}
-                        type="button"
-                        onClick={() => onSelectSort(mode)}
-                        className={cx(
-                          "press rounded-[15px] px-2.5 py-2.5 text-center text-[12.5px] font-semibold transition-colors",
-                          on ? "bg-ink text-white" : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
-                        )}
-                      >
-                        {SORT_LABELS[mode]}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Настроение и повод */}
-              <div>
-                <div className="mb-2 text-[13px] font-semibold text-ink-2">Настроение и повод</div>
-                <div className="grid grid-cols-2 gap-2">
-                  {FEED_MOODS.map((m) => {
-                    const on = selectedMood === m;
-                    const meta = moodMeta[m];
-                    return (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => onSelectMood(on ? null : m)}
-                        className={cx(
-                          "press flex items-center gap-2.5 rounded-[18px] p-2.5 text-left transition-colors",
-                          on
-                            ? "bg-ink text-white shadow-[0_12px_26px_-14px_rgb(18_19_22/0.6)]"
-                            : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
-                        )}
-                      >
-                        <Img src={meta.photo} w={80} h={80} className="size-8 shrink-0 rounded-full object-cover" />
-                        <span className="min-w-0 flex-1 truncate text-[13.5px] font-semibold tracking-[-0.01em]">
-                          {meta.label}
-                        </span>
-                        {on && <Check className="size-4 shrink-0 text-[#e5b95c]" strokeWidth={2.4} />}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="mt-5 flex gap-2">
-                {(selectedMood || sort !== "recommended") && (
-                  <button
-                    type="button"
-                    onClick={onReset}
-                    className="press h-12 rounded-[16px] bg-stone px-4 text-[14px] font-semibold text-ink"
-                  >
-                    Сбросить
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={onClose}
-                  className="press h-12 flex-1 rounded-[16px] bg-ink text-[14.5px] font-semibold text-white"
-                >
-                  Показать акции
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </AppPortal>
   );
 }
 

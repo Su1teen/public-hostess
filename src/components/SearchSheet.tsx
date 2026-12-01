@@ -1,14 +1,24 @@
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, Calendar, ChevronRight, MapPin, Package, Search, SlidersHorizontal, Star, UtensilsCrossed, X } from "lucide-react";
+import { ArrowRight, Calendar, Check, ChevronRight, MapPin, Package, Search, SlidersHorizontal, Star, UtensilsCrossed, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { venues, venueById } from "@/data/venues";
 import { promos, promosOfVenue } from "@/data/promos";
 import { cityEvents, eveningDrops } from "@/data/experiences";
-import { categoryById, districtById } from "@/data/meta";
+import { categoryById, districtById, moodMeta } from "@/data/meta";
 import type { CityEvent, EveningDrop, Promo, Venue } from "@/data/types";
-import { distanceKm, haptic, kmLabel, plural, tenge } from "@/lib/utils";
+import { cx, distanceKm, haptic, kmLabel, plural, tenge } from "@/lib/utils";
 import { AiMark, AppPortal, ICON_STROKE, Img, VenueAvatar, useOpen } from "./ui";
+
+export type FeedSortMode = "recommended" | "nearest" | "discount";
+
+const SORT_OPTIONS: { id: FeedSortMode; label: string }[] = [
+  { id: "recommended", label: "Рекомендуемые" },
+  { id: "nearest", label: "Рядом" },
+  { id: "discount", label: "Больше скидка" },
+];
+
+const MOOD_OPTIONS = ["date", "friends", "budget", "view", "party", "breakfast", "family", "late"] as const;
 
 const QUICK_QUERIES = [
   "Pech",
@@ -24,9 +34,8 @@ const QUICK_QUERIES = [
 type DishHit = { venue: Venue; section: string; name: string; price: number };
 
 /**
- * Единый мгновенный поиск по всему городу:
+ * Единый мгновенный поиск + фильтры ленты внутри одного чистого окна:
  * 213 заведений, 235 акций, 192 меню с блюдами и ценами, вечерние боксы и афиша.
- * Открывается поверх любого экрана (Feed или Map) без потери контекста.
  */
 export function SearchSheet({
   open,
@@ -34,22 +43,38 @@ export function SearchSheet({
   onOpenAi,
   onOpenDrop,
   onPickMapVenue,
+  selectedMood,
+  sort,
+  onSelectMood,
+  onSelectSort,
+  onResetFilters,
 }: {
   open: boolean;
   onClose: () => void;
   onOpenAi?: (prefill?: string) => void;
   onOpenDrop?: (d: EveningDrop) => void;
   onPickMapVenue?: (venueId: string) => void;
+  selectedMood?: string | null;
+  sort?: FeedSortMode;
+  onSelectMood?: (m: string | null) => void;
+  onSelectSort?: (s: FeedSortMode) => void;
+  onResetFilters?: () => void;
 }) {
   const [query, setQuery] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const openPage = useOpen();
   const navigate = useNavigate();
+
+  const hasFilterControls = Boolean(onSelectMood && onSelectSort);
+  const activeFilterCount = (selectedMood ? 1 : 0) + (sort && sort !== "recommended" ? 1 : 0);
 
   useEffect(() => {
     if (open) {
       const t = setTimeout(() => inputRef.current?.focus(), 200);
       return () => clearTimeout(t);
+    } else {
+      setFiltersOpen(false);
     }
   }, [open]);
 
@@ -182,6 +207,133 @@ export function SearchSheet({
 
             {/* Контент результатов */}
             <div className="scroll-y no-scrollbar flex-1 px-4 pb-10 pt-4">
+              {/* Встроенные фильтры ленты прямо внутри Поиска (сортировка + настроение) */}
+              {hasFilterControls && !results && (
+                <section className="mb-6 rounded-[22px] bg-surface p-3.5 shadow-[var(--shadow-hairline)]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptic(5);
+                      setFiltersOpen((v) => !v);
+                    }}
+                    className="flex w-full items-center justify-between gap-2 text-left"
+                  >
+                    <span className="flex items-center gap-2 text-[14px] font-semibold text-ink">
+                      <SlidersHorizontal className="size-4 text-ink-2" strokeWidth={ICON_STROKE} />
+                      Фильтры ленты
+                      {activeFilterCount > 0 && (
+                        <span className="grid size-5 place-items-center rounded-full bg-ink text-[11px] font-semibold text-white t-num">
+                          {activeFilterCount}
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-[12.5px] font-semibold text-ink-2">
+                      {filtersOpen ? "Свернуть" : "Настроить"}
+                    </span>
+                  </button>
+
+                  {!filtersOpen && activeFilterCount > 0 && (
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      {sort && sort !== "recommended" && (
+                        <span className="rounded-full bg-paper px-2.5 py-1 text-[12px] font-medium text-ink">
+                          {SORT_OPTIONS.find((x) => x.id === sort)?.label}
+                        </span>
+                      )}
+                      {selectedMood && (
+                        <span className="rounded-full bg-paper px-2.5 py-1 text-[12px] font-medium text-ink">
+                          {moodMeta[selectedMood as keyof typeof moodMeta]?.label}
+                        </span>
+                      )}
+                      {onResetFilters && (
+                        <button
+                          type="button"
+                          onClick={onResetFilters}
+                          className="ml-auto text-[12px] font-semibold text-ink-2 underline underline-offset-4"
+                        >
+                          Сбросить
+                        </button>
+                      )}
+                    </div>
+                  )}
+
+                  {filtersOpen && (
+                    <div className="mt-3.5 space-y-4 border-t border-line pt-3.5">
+                      <div>
+                        <div className="mb-2 text-[12px] font-semibold text-ink-3">Сортировка</div>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {SORT_OPTIONS.map((opt) => {
+                            const on = (sort ?? "recommended") === opt.id;
+                            return (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                onClick={() => {
+                                  haptic(5);
+                                  onSelectSort?.(opt.id);
+                                }}
+                                className={cx(
+                                  "press rounded-[13px] px-2 py-2 text-center text-[12px] font-semibold transition-colors",
+                                  on ? "bg-ink text-white" : "bg-paper text-ink",
+                                )}
+                              >
+                                {opt.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="mb-2 text-[12px] font-semibold text-ink-3">Настроение и повод</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {MOOD_OPTIONS.map((m) => {
+                            const on = selectedMood === m;
+                            return (
+                              <button
+                                key={m}
+                                type="button"
+                                onClick={() => {
+                                  haptic(5);
+                                  onSelectMood?.(on ? null : m);
+                                }}
+                                className={cx(
+                                  "press inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12.5px] font-semibold transition-colors",
+                                  on ? "bg-ink text-white" : "bg-paper text-ink",
+                                )}
+                              >
+                                {on && <Check className="size-3.5 text-[#e5b95c]" strokeWidth={2.5} />}
+                                {moodMeta[m].label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="flex gap-2">
+                        {activeFilterCount > 0 && onResetFilters && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onResetFilters();
+                            }}
+                            className="press h-10 rounded-[13px] bg-stone px-3.5 text-[13px] font-semibold text-ink"
+                          >
+                            Сбросить
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={onClose}
+                          className="press h-10 flex-1 rounded-[13px] bg-ink text-[13.5px] font-semibold text-white"
+                        >
+                          Показать ленту
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
+
               {!results ? (
                 <div className="space-y-7">
                   {/* Быстрые запросы */}

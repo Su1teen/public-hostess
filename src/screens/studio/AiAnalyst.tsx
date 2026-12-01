@@ -2,8 +2,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, Check, Image as ImageIcon, CalendarClock, Sparkles, Star } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { DAYS, DAYS_FULL, DISH_CLASS, HOURS, WORDS, promoMath, type PromoMath, type ScenarioId, type StudioData } from "@/data/studio";
-import { AiMark, toast } from "@/components/ui";
-import { studio } from "@/lib/studioStore";
+import { AiMark, TokenCoin, toast } from "@/components/ui";
+import { AI_TOKEN_COST, studio } from "@/lib/studioStore";
 import { cx, haptic } from "@/lib/utils";
 import { Bars, Delta, Heatmap, fmt, kzt, mln, pct, useTypewriter } from "@/components/studio/kit";
 import { UnitEconomics } from "@/components/studio/UnitEconomics";
@@ -241,8 +241,15 @@ export default function AiAnalyst() {
 
   const run = (id: ScenarioId, askOverride?: string) => {
     if (busy) return;
-    haptic(8);
     const sc = scenario(id, d);
+    const label = (askOverride ?? sc.ask).slice(0, 48);
+    if (!studio.spendTokens(d.v.id, AI_TOKEN_COST, `ИИ-аналитик: ${label}`)) {
+      haptic(14);
+      toast({ title: `Недостаточно токенов — нужно ${AI_TOKEN_COST}` });
+      go("billing");
+      return;
+    }
+    haptic(8);
     push({ id: uid(), role: "user", blocks: [{ k: "text", text: askOverride ?? sc.ask }] });
     setBusy(true);
     const aiId = uid();
@@ -342,10 +349,13 @@ export default function AiAnalyst() {
           <input
             value={text}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Спросите про продажи, цены, акции…"
+            placeholder="Спросите про продажи и акции…"
             aria-label="Вопрос ИИ-аналитику"
             className="h-10 min-w-0 flex-1 bg-transparent text-[15px] outline-none placeholder:text-ink-3"
           />
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#f9ebef] px-2 py-1 text-[11px] font-semibold text-[#800020] t-num">
+            <TokenCoin size={12} /> {AI_TOKEN_COST}
+          </span>
           <button
             type="submit"
             disabled={!text.trim() || busy}
@@ -377,6 +387,11 @@ function Intro({ d, onPick }: { d: StudioData; onPick: (s: ScenarioId) => void }
       <p className="t-body mx-auto mt-2 max-w-[300px] text-center text-ink-2">
         Читаю ваши продажи, {W.menu.toLowerCase()}, загрузку и отзывы. Нахожу, где теряются деньги, и собираю акцию с расчётом.
       </p>
+      <div className="mt-3 flex justify-center">
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#f9ebef] px-3 py-1 text-[12px] font-semibold text-[#800020] t-num">
+          <TokenCoin size={14} /> {AI_TOKEN_COST} токенов за разбор
+        </span>
+      </div>
       <div className="mt-6 grid grid-cols-2 gap-2">
         {cards.map((c) => (
           <button

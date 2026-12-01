@@ -1,5 +1,5 @@
 import { motion, useScroll, useTransform } from "motion/react";
-import { ArrowUpRight, Bell, BellRing, Clock, Globe, Heart, MapPin, Navigation, Send, Smartphone, Star, UtensilsCrossed } from "lucide-react";
+import { ArrowUpRight, Bell, BellRing, Calendar, Clock, Globe, Heart, MapPin, MessageCircle, Minus, Navigation, Plus, Send, Smartphone, Star, Users, UtensilsCrossed } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { venueById } from "@/data/venues";
@@ -63,6 +63,7 @@ export function VenuePage() {
   const headerBg = useTransform(scrollY, [250, 320], [0, 1]);
   const [slide, setSlide] = useState(0);
   const promosRef = useRef<HTMLDivElement>(null);
+  const bookingRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const infoRef = useRef<HTMLDivElement>(null);
 
@@ -73,6 +74,7 @@ export function VenuePage() {
   if (!v) return null;
 
   const promos = promosOfVenue(v.id);
+  const isRestaurant = v.category === "food";
   const hasMenu = Boolean(v.menu && v.menu.length > 0);
   const fansFriends = friends.filter((f) => f.savedPromoIds.some((pid) => promos.some((p) => p.id === pid)));
 
@@ -167,15 +169,24 @@ export function VenuePage() {
           <button
             type="button"
             onClick={() => promosRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            className="press flex-1 rounded-[12px] bg-surface py-2 text-center text-[13px] font-semibold text-ink shadow-[var(--shadow-soft)]"
+            className="press flex-1 rounded-[12px] bg-surface py-2 text-center text-[12.5px] font-semibold text-ink shadow-[var(--shadow-soft)]"
           >
             Акции · {promos.length}
           </button>
+          {isRestaurant && (
+            <button
+              type="button"
+              onClick={() => bookingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+              className="press flex-1 rounded-[12px] py-2 text-center text-[12.5px] font-semibold text-ink-2 hover:text-ink"
+            >
+              Бронь
+            </button>
+          )}
           {hasMenu && (
             <button
               type="button"
               onClick={() => menuRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-              className="press flex-1 rounded-[12px] py-2 text-center text-[13px] font-semibold text-ink-2 hover:text-ink"
+              className="press flex-1 rounded-[12px] py-2 text-center text-[12.5px] font-semibold text-ink-2 hover:text-ink"
             >
               {v.category === "food" || v.category === "coffee" || v.category === "bar" ? "Меню" : "Прайс"}
             </button>
@@ -183,7 +194,7 @@ export function VenuePage() {
           <button
             type="button"
             onClick={() => infoRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-            className="press flex-1 rounded-[12px] py-2 text-center text-[13px] font-semibold text-ink-2 hover:text-ink"
+            className="press flex-1 rounded-[12px] py-2 text-center text-[12.5px] font-semibold text-ink-2 hover:text-ink"
           >
             Адрес
           </button>
@@ -264,6 +275,13 @@ export function VenuePage() {
           ))}
         </div>
       </div>
+
+      {/* Бронирование столика → WhatsApp (ТОЛЬКО для ресторанов!) */}
+      {isRestaurant && (
+        <div ref={bookingRef} className="mt-8 scroll-mt-24 px-4">
+          <RestaurantBookingCard venue={v} />
+        </div>
+      )}
 
       {/* Реальное меню / прайс (KamiQR / Wolt / сайт) */}
       {v.menu && v.menu.length > 0 && (
@@ -410,6 +428,163 @@ function UnifiedSaveVenueButton({ venue }: { venue: Venue }) {
         </button>
       )}
     </>
+  );
+}
+
+function venueWhatsappPhone(venueId: string): string {
+  let h = 0;
+  for (let i = 0; i < venueId.length; i++) h = (h * 31 + venueId.charCodeAt(i)) >>> 0;
+  const tail = String(1000000 + (h % 8999999));
+  return `7701${tail}`;
+}
+
+const BOOK_DAYS = ["Сегодня", "Завтра", "Послезавтра"] as const;
+const BOOK_TIMES = ["13:00", "15:00", "18:00", "19:00", "20:00", "21:00", "22:00"] as const;
+
+function RestaurantBookingCard({ venue }: { venue: Venue }) {
+  const [day, setDay] = useState<string>(BOOK_DAYS[0]);
+  const [time, setTime] = useState<string>("19:00");
+  const [guests, setGuests] = useState<number>(2);
+  const [guestName, setGuestName] = useState<string>("Айгерим");
+  const [note, setNote] = useState<string>("");
+
+  const handleWhatsApp = (e: React.FormEvent) => {
+    e.preventDefault();
+    haptic(12);
+    const phone = venueWhatsappPhone(venue.id);
+    const msg = [
+      `Здравствуйте! Хочу забронировать столик в «${venue.name}».`,
+      `Дата: ${day}`,
+      `Время: ${time}`,
+      `Гостей: ${guests}`,
+      guestName.trim() ? `Имя: ${guestName.trim()}` : "",
+      note.trim() ? `Пожелание: ${note.trim()}` : "",
+    ]
+      .filter(Boolean)
+      .join("\n");
+    track("outbound_click", venue.id);
+    toast({ title: "Открываем WhatsApp", body: `${venue.name} · ${day}, ${time} (${guests} чел.)` });
+    window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+  };
+
+  return (
+    <section>
+      <div className="mb-3 flex items-baseline justify-between gap-2">
+        <h2 className="t-title">Забронировать столик</h2>
+        <span className="text-[12px] text-ink-3">Через WhatsApp</span>
+      </div>
+
+      <form onSubmit={handleWhatsApp} className="space-y-4 rounded-[24px] bg-surface p-4 shadow-[var(--shadow-soft)]">
+        {/* Дата */}
+        <div>
+          <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-ink-2">
+            <Calendar className="size-3.5 text-ink-3" strokeWidth={ICON_STROKE} /> Дата
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {BOOK_DAYS.map((d) => (
+              <button
+                key={d}
+                type="button"
+                onClick={() => {
+                  haptic(5);
+                  setDay(d);
+                }}
+                className={cx(
+                  "press rounded-[13px] py-2 text-center text-[12.5px] font-semibold transition-colors",
+                  day === d ? "bg-ink text-white" : "bg-paper text-ink",
+                )}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Время */}
+        <div>
+          <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-ink-2">
+            <Clock className="size-3.5 text-ink-3" strokeWidth={ICON_STROKE} /> Время
+          </div>
+          <div className="rail -mx-4 gap-1.5 px-4">
+            {BOOK_TIMES.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => {
+                  haptic(5);
+                  setTime(t);
+                }}
+                className={cx(
+                  "press shrink-0 rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors t-num",
+                  time === t ? "bg-ink text-white" : "bg-paper text-ink",
+                )}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Гостей */}
+        <div className="flex items-center justify-between rounded-[16px] bg-paper px-3.5 py-2.5">
+          <div className="flex items-center gap-2 text-[13.5px] font-semibold text-ink">
+            <Users className="size-4 text-ink-2" strokeWidth={ICON_STROKE} />
+            Количество гостей
+          </div>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                haptic(5);
+                setGuests((g) => Math.max(1, g - 1));
+              }}
+              aria-label="Меньше гостей"
+              className="press grid size-8 place-items-center rounded-full bg-surface text-ink shadow-[var(--shadow-hairline)]"
+            >
+              <Minus className="size-3.5" strokeWidth={2.2} />
+            </button>
+            <span className="min-w-5 text-center text-[15px] font-semibold text-ink t-num">{guests}</span>
+            <button
+              type="button"
+              onClick={() => {
+                haptic(5);
+                setGuests((g) => Math.min(12, g + 1));
+              }}
+              aria-label="Больше гостей"
+              className="press grid size-8 place-items-center rounded-full bg-surface text-ink shadow-[var(--shadow-hairline)]"
+            >
+              <Plus className="size-3.5" strokeWidth={2.2} />
+            </button>
+          </div>
+        </div>
+
+        {/* Имя и пожелание */}
+        <div className="grid grid-cols-2 gap-2">
+          <input
+            value={guestName}
+            onChange={(e) => setGuestName(e.target.value)}
+            placeholder="Ваше имя"
+            aria-label="Ваше имя"
+            className="h-11 rounded-[14px] bg-paper px-3.5 text-[14px] text-ink placeholder:text-ink-3"
+          />
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="У окна, терраса…"
+            aria-label="Пожелание к столику"
+            className="h-11 rounded-[14px] bg-paper px-3.5 text-[14px] text-ink placeholder:text-ink-3"
+          />
+        </div>
+
+        <button
+          type="submit"
+          className="press flex h-12 w-full items-center justify-center gap-2 rounded-[16px] bg-[#16a34a] text-[14.5px] font-semibold text-white shadow-[0_12px_26px_-12px_rgb(22_163_74/0.65)]"
+        >
+          <MessageCircle className="size-[18px]" strokeWidth={2} />
+          <span>Забронировать в WhatsApp</span>
+        </button>
+      </form>
+    </section>
   );
 }
 

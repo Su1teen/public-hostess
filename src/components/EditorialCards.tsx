@@ -488,8 +488,8 @@ function EventSheet({ event, onClose }: { event: CityEvent | null; onClose: () =
               exit={{ y: "100%" }}
               transition={spring.sheet}
               onClick={(e) => e.stopPropagation()}
-              className="no-scrollbar max-h-[86%] w-full overflow-y-auto rounded-t-[30px] bg-canvas shadow-[0_-20px_50px_-16px_rgb(18_19_22/0.4)]"
-              style={{ paddingBottom: "calc(var(--sab) + 22px)" }}
+              className="no-scrollbar min-h-[78%] max-h-[92%] w-full overflow-y-auto rounded-t-[30px] bg-canvas shadow-[0_-20px_50px_-16px_rgb(18_19_22/0.4)]"
+              style={{ paddingBottom: "calc(var(--sab) + 26px)" }}
             >
               <EventSheetBody
                 event={event}
@@ -534,9 +534,9 @@ function EventSheetBody({
 
   return (
     <div>
-      <div className="relative h-[220px] overflow-hidden bg-ink">
-        <Img src={event.photo} w={840} h={480} eager className="size-full object-cover" />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#faf9f6] via-black/15 to-black/35" />
+      <div className="relative h-[340px] overflow-hidden bg-ink">
+        <Img src={event.photo} w={880} h={720} eager className="size-full object-cover" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#faf9f6] via-black/10 to-black/35" />
         <button
           type="button"
           onClick={onClose}

@@ -1,1 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#111214"/><path d="M168 136v240M344 136v240M168 256h176" stroke="#fff" stroke-width="44" stroke-linecap="round"/><circle cx="392" cy="128" r="28" fill="#ff4d3d"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="116" fill="#FAF9F6"/>
+  <rect x="4" y="4" width="504" height="504" rx="112" fill="none" stroke="#121316" stroke-opacity="0.08" stroke-width="8"/>
+  <!-- Crisp geometric Clarity-City-inspired H -->
+  <path d="M142 130h46v104h116V130h46v252h-46V276H188v106h-46V130z" fill="#121316"/>
+  <!-- Signature burgundy dot bottom-right next to H -->
+  <circle cx="386" cy="356" r="28" fill="#800020"/>
+</svg>

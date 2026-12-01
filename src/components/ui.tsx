@@ -54,7 +54,40 @@ export function CategoryIcon({ id, className = "size-4" }: { id: CategoryId; cla
   return <Icon className={className} strokeWidth={ICON_STROKE} />;
 }
 
-/* ─── Живой знак ИИ-консьержа (без серого «глазка») ────── */
+/* ─── Фирменный логотип Hostess. с бордовой точкой (#800020) ── */
+export function HostessWordmark({ className }: { className?: string }) {
+  return (
+    <span className={cx("inline-flex items-baseline font-semibold leading-none tracking-[-0.038em] text-ink", className)}>
+      Hostess<span className="text-[#800020]">.</span>
+    </span>
+  );
+}
+
+/* ─── Фирменная иконка токена Hostess Studio (монета с H в #800020) ── */
+export function TokenCoin({ size = 18, className }: { size?: number; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      className={cx("shrink-0", className)}
+      aria-hidden
+    >
+      <circle cx="12" cy="12" r="10.25" fill="#800020" />
+      <circle cx="12" cy="12" r="8.2" stroke="#FAF9F6" strokeOpacity="0.34" strokeWidth="1" />
+      <path
+        d="M8.6 7.8v8.4M15.4 7.8v8.4M8.6 12h6.8"
+        stroke="#FAF9F6"
+        strokeWidth="2.05"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/* ─── Живой знак ИИ-консьержа (точка в фирменном #800020) ────── */
 export function AiMark({
   size = 20,
   thinking = false,
@@ -88,7 +121,15 @@ export function AiMark({
           d="M12 2.5C12.55 7.45 16.55 11.45 21.5 12C16.55 12.55 12.55 16.55 12 21.5C11.45 16.55 7.45 12.55 2.5 12C7.45 11.45 11.45 7.45 12 2.5Z"
           fill={color}
         />
-        <circle cx="18.8" cy="5.2" r="1.4" fill={tone === "dark" ? "#93B4FF" : "#2754D4"} />
+        <circle
+          cx="18.8"
+          cy="5.2"
+          r="2.1"
+          fill="#800020"
+          stroke={tone === "dark" ? "#FAF9F6" : "none"}
+          strokeWidth={tone === "dark" ? "0.65" : "0"}
+          strokeOpacity={tone === "dark" ? "0.55" : "0"}
+        />
       </svg>
     </span>
   );

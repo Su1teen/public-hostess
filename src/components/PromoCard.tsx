@@ -22,9 +22,10 @@ export async function sharePromo(p: Promo) {
 }
 
 /**
- * Галерейная карточка акции (v4 UX clarity):
- * — ОДНО главное действие (тап → страница акции с купоном) + ОДНО вторичное (Сохранить);
- * — никаких случайных вылетов во внешний Instagram с ленты.
+ * Галерейная карточка акции (v5):
+ * — иконка + название заведения поверх фото внизу слева (единый стиль со значком скидки и закладкой);
+ * — для ОДЕЖДЫ: без заголовка и подзаголовка — только чистая крупная цена (+18%) и кнопка «Подробнее»;
+ * — для остальных разделов: только заголовок без подзаголовка + укрупнённый блок цены (+18%).
  */
 export function PromoCard({ promo }: { promo: Promo }) {
   const v = venueById[promo.venueId];
@@ -32,6 +33,7 @@ export function PromoCard({ promo }: { promo: Promo }) {
   const open = useOpen();
   useImpression(ref, v.id, promo.id);
   const savedBy = friends.filter((f) => f.savedPromoIds.includes(promo.id));
+  const isClothes = v.category === "clothes";
 
   return (
     <article ref={ref} className="mb-8 px-5">
@@ -41,8 +43,11 @@ export function PromoCard({ promo }: { promo: Promo }) {
           onClick={() => open.promo(promo)}
           className="press block w-full text-left"
         >
-          <Img src={promo.photo} w={840} h={760} className="aspect-[4/3.4] w-full object-cover" />
+          <Img src={promo.photo} w={840} h={760} className="aspect-[4/3.45] w-full object-cover" />
         </button>
+
+        {/* Мягкий нижний градиент под плашкой заведения */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
 
         <span className="pointer-events-none absolute left-3.5 top-3.5 rounded-full bg-white/95 px-3 py-1.5 text-[14px] font-semibold leading-none tracking-[-0.02em] text-ink shadow-sm t-num">
           {promo.badge}
@@ -50,61 +55,77 @@ export function PromoCard({ promo }: { promo: Promo }) {
         <div className="absolute right-2.5 top-2.5">
           <SaveButton promo={promo} variant="glass" />
         </div>
+
+        {/* Бренд / заведение поверх фото внизу слева */}
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            open.venue(v);
+          }}
+          className="press frost-dark absolute bottom-3 left-3 flex max-w-[calc(100%-24px)] items-center gap-2 rounded-full py-1 pl-1 pr-3 text-left"
+        >
+          <VenueAvatar venue={v} size={24} />
+          <span className="min-w-0 truncate text-[12.5px] font-semibold leading-tight text-white">
+            {v.name}
+            {!isClothes && (
+              <span className="font-normal text-white/75">
+                {" "}· {districtById[v.districtId].name} · {kmLabel(distanceKm(v.coords))}
+              </span>
+            )}
+          </span>
+        </button>
       </div>
 
       <div className="mt-3">
-        <button
-          type="button"
-          onClick={() => open.venue(v)}
-          className="press flex max-w-full items-center gap-2 text-left"
-        >
-          <VenueAvatar venue={v} size={22} />
-          <span className="truncate text-[13px] font-medium text-ink-2">
-            {v.name} · {districtById[v.districtId].name} · {kmLabel(distanceKm(v.coords))}
-          </span>
-        </button>
+        {!isClothes && (
+          <button
+            type="button"
+            onClick={() => open.promo(promo)}
+            className="press mb-2.5 block w-full text-left"
+          >
+            <h3 className="text-[19px] font-semibold leading-[1.2] tracking-[-0.022em] text-ink text-balance">
+              {typograph(promo.title)}
+            </h3>
+          </button>
+        )}
 
-        <button
-          type="button"
-          onClick={() => open.promo(promo)}
-          className="press mt-1.5 block w-full text-left"
+        <div
+          className={cx(
+            "flex items-center justify-between gap-3",
+            !isClothes && "border-t border-line pt-3",
+          )}
         >
-          <h3 className="text-[19px] font-semibold leading-[1.2] tracking-[-0.022em] text-ink text-balance">
-            {typograph(promo.title)}
-          </h3>
-          <p className="mt-0.5 line-clamp-1 text-[13.5px] text-ink-2">{typograph(promo.subtitle)}</p>
-        </button>
-
-        <div className="mt-3 flex items-center justify-between gap-3 border-t border-line pt-2.5">
           <div className="min-w-0">
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-[16.5px] font-semibold tracking-[-0.018em] text-ink t-num">
+            <div className="flex items-baseline gap-2">
+              <span className="text-[20px] font-semibold leading-none tracking-[-0.024em] text-ink t-num">
                 {tenge(promo.pricePerPerson)}
               </span>
               {promo.oldPrice && (
-                <span className="text-[12.5px] text-ink-3 line-through t-num">{tenge(promo.oldPrice)}</span>
+                <span className="text-[14px] text-ink-3 line-through t-num">{tenge(promo.oldPrice)}</span>
               )}
             </div>
-            {savedBy.length > 0 ? (
-              <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-ink-3">
-                <img
-                  src={sized(savedBy[0].avatar, 40, 40)}
-                  className="size-4 rounded-full object-cover"
-                  alt=""
-                />
-                <span className="truncate">
-                  {savedBy[0].name} {savedVerb(savedBy[0].gender, 1)}
-                </span>
-              </div>
-            ) : (
-              <div className="mt-0.5 truncate text-[12px] text-ink-3">{promo.schedule}</div>
-            )}
+            {!isClothes &&
+              (savedBy.length > 0 ? (
+                <div className="mt-1 flex items-center gap-1.5 text-[12px] text-ink-3">
+                  <img
+                    src={sized(savedBy[0].avatar, 40, 40)}
+                    className="size-4 rounded-full object-cover"
+                    alt=""
+                  />
+                  <span className="truncate">
+                    {savedBy[0].name} {savedVerb(savedBy[0].gender, 1)}
+                  </span>
+                </div>
+              ) : (
+                <div className="mt-1 truncate text-[12.5px] text-ink-3">{promo.schedule}</div>
+              ))}
           </div>
 
           <button
             type="button"
             onClick={() => open.promo(promo)}
-            className="press flex h-9 shrink-0 items-center rounded-full bg-ink px-4 text-[13px] font-semibold text-white"
+            className="press flex h-10 shrink-0 items-center rounded-full bg-ink px-4.5 text-[13.5px] font-semibold text-white"
           >
             Подробнее
           </button>

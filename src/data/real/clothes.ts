@@ -1676,7 +1676,7 @@ export const realClothesPromos: Promo[] = [
     oldPrice: 24900,
     schedule: "Каждый день в ТРЦ «Хан Шатыр»",
     validUntil: "2026-12-30",
-    photo: p("window"),
+    photo: p("clothes2"),
     moods: ["business", "family"],
     conditions: ["При покупке 2 и более вещей из новой коллекции", "Не суммируется со скидочными позициями"],
     cta: ctaIg("us-polo-khanshatyr"),

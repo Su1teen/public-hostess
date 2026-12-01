@@ -18,8 +18,8 @@ import {
   type TemplateId,
 } from "@/data/creatives";
 import { DAYS, type StudioData } from "@/data/studio";
-import { ICON_STROKE, toast } from "@/components/ui";
-import { studio, studioStore, useVenueList, type PromoDraft } from "@/lib/studioStore";
+import { ICON_STROKE, TokenCoin, toast } from "@/components/ui";
+import { AI_TOKEN_COST, studio, studioStore, useVenueList, type PromoDraft } from "@/lib/studioStore";
 import { cx, haptic } from "@/lib/utils";
 import { CreativeCanvas } from "@/components/studio/CreativeCanvas";
 import { Panel, Segmented, Sheet } from "@/components/studio/kit";
@@ -66,7 +66,7 @@ function defaultSpec(d: StudioData): CreativeSpec {
 }
 
 export default function Creatives() {
-  const { d, handoff, consume } = useStudio();
+  const { d, go, handoff, consume } = useStudio();
   const drafts = useVenueList("drafts", d.v.id);
   const mine = useVenueList("creatives", d.v.id);
   const [spec, setSpec] = useState<CreativeSpec>(() => defaultSpec(d));
@@ -210,8 +210,19 @@ export default function Creatives() {
 
         <div className="mt-4 flex items-center justify-between">
           <span className="text-[13px] font-semibold">Фото</span>
-          <button type="button" onClick={() => setPhotoOpen(true)} className="press flex items-center gap-1 text-[12.5px] font-semibold text-accent">
-            <ImagePlus className="size-3.5" /> ИИ-фото
+          <button
+            type="button"
+            onClick={() => {
+              if (!studio.spendTokens(d.v.id, AI_TOKEN_COST, "ИИ-фото для креатива", "creative")) {
+                toast({ title: "Недостаточно токенов", body: `Нужно ${AI_TOKEN_COST} токенов. Пополните баланс.` });
+                go("billing");
+                return;
+              }
+              setPhotoOpen(true);
+            }}
+            className="press inline-flex items-center gap-1.5 rounded-full bg-[#f9ebef] px-2.5 py-1 text-[12px] font-semibold text-[#800020] t-num"
+          >
+            <ImagePlus className="size-3.5" /> ИИ-фото · <TokenCoin size={13} /> {AI_TOKEN_COST}
           </button>
         </div>
         <div className="rail -mx-4 mt-2 gap-2 px-4">
@@ -244,10 +255,21 @@ export default function Creatives() {
       <div className="grid grid-cols-[1fr_1fr] gap-2 pt-1">
         <button
           type="button"
-          onClick={() => setVariantsOpen(true)}
-          className="press border-beam flex h-12 items-center justify-center gap-2 rounded-[16px] bg-surface text-[14px] font-semibold shadow-[var(--shadow-soft)]"
+          onClick={() => {
+            if (!studio.spendTokens(d.v.id, AI_TOKEN_COST, "ИИ-варианты креатива", "creative")) {
+              toast({ title: "Недостаточно токенов", body: `Нужно ${AI_TOKEN_COST} токенов. Пополните баланс.` });
+              go("billing");
+              return;
+            }
+            setVariantsOpen(true);
+          }}
+          className="press border-beam flex h-12 items-center justify-center gap-1.5 rounded-[16px] bg-surface px-2 text-[13.5px] font-semibold shadow-[var(--shadow-soft)]"
         >
-          <Wand2 className="size-4" strokeWidth={ICON_STROKE} /> ИИ-варианты
+          <Wand2 className="size-4 shrink-0" strokeWidth={ICON_STROKE} />
+          <span>ИИ-варианты</span>
+          <span className="inline-flex items-center gap-0.5 rounded-full bg-[#f9ebef] px-1.5 py-0.5 text-[11px] font-semibold text-[#800020] t-num">
+            <TokenCoin size={12} /> {AI_TOKEN_COST}
+          </span>
         </button>
         <button
           type="button"
