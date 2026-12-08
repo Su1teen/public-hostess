@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUpRight, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router";
 import { venues } from "@/data/venues";
@@ -8,60 +8,95 @@ import { promosOfVenue } from "@/data/promos";
 import { sized } from "@/data/images";
 import type { Venue } from "@/data/types";
 import { track } from "@/lib/analytics";
+import { actions, userStore } from "@/lib/store";
 import { haptic, quoteText } from "@/lib/utils";
 import { ICON_STROKE, SaveButton, VenueAvatar, spring } from "./ui";
 
 const STORY_MS = 5200;
-const storyVenues = venues.filter((v) => promosOfVenue(v.id).length > 0);
+
+/**
+ * Приоритет сторис:
+ * 1) сначала заведения, на которые пользователь подписан;
+ * 2) затем заведения с логотипами и активными акциями.
+ */
+const allStoryVenues: Venue[] = [
+  ...venues.filter((v) => promosOfVenue(v.id).length > 0 && Boolean(v.logoDomain)),
+  ...venues.filter((v) => promosOfVenue(v.id).length > 0 && !v.logoDomain),
+].slice(0, 20);
 
 export function StoriesRow() {
-  const [open, setOpen] = useState<number | null>(null);
-  const [seen, setSeen] = useState<string[]>([]);
-  const markSeen = useCallback((id: string) => setSeen((s) => (s.includes(id) ? s : [...s, id])), []);
+  const seen = userStore.use((s) => s.seenStories);
+  const subs = userStore.use((s) => s.subscriptions);
+  const [viewerQueue, setViewerQueue] = useState<Venue[] | null>(null);
+  const [startIdx, setStartIdx] = useState(0);
+
+  const visibleVenues = useMemo(() => {
+    const unseen = allStoryVenues.filter((v) => !seen.includes(v.id));
+    // Подписки всегда первыми в ряду сторис
+    return [...unseen].sort((a, b) => {
+      const aSub = subs.includes(a.id) ? 1 : 0;
+      const bSub = subs.includes(b.id) ? 1 : 0;
+      return bSub - aSub;
+    });
+  }, [seen, subs]);
+
+  const markSeen = useCallback((id: string) => {
+    actions.markStorySeen(id);
+  }, []);
+
+  if (visibleVenues.length === 0 && !viewerQueue) return null;
 
   return (
     <>
-      <div className="rail gap-3 pb-1 pt-1">
-        {storyVenues.map((v, i) => {
-          const isSeen = seen.includes(v.id);
-          return (
-            <button
-              key={v.id}
-              type="button"
-              onClick={() => {
-                haptic(6);
-                setOpen(i);
-              }}
-              className="press flex w-[66px] shrink-0 snap-start flex-col items-center gap-1.5"
-            >
-              <span
-                className="rounded-full p-[2px]"
-                style={{
-                  background: isSeen
-                    ? "var(--color-stone-2)"
-                    : "linear-gradient(135deg, #121316 0%, #2754d4 100%)",
+      {visibleVenues.length > 0 && (
+        <div className="rail gap-3 px-5 pb-3 pt-1">
+          <AnimatePresence initial={false} mode="popLayout">
+            {visibleVenues.map((v, i) => (
+              <motion.button
+                key={v.id}
+                layout
+                initial={{ opacity: 0, scale: 0.7 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0, scale: 0.45, width: 0, marginRight: -12 }}
+                transition={spring.base}
+                type="button"
+                onClick={() => {
+                  haptic(6);
+                  setViewerQueue(visibleVenues);
+                  setStartIdx(i);
                 }}
+                className="press flex w-[56px] shrink-0 snap-start flex-col items-center gap-1"
               >
-                <span className="block rounded-full border-[2px] border-canvas bg-canvas">
-                  <img
-                    src={sized(v.photos[0], 128, 128)}
-                    alt=""
-                    className="size-[56px] rounded-full object-cover"
-                  />
+                <span
+                  className="grid size-[52px] place-items-center rounded-full p-[2px]"
+                  style={{
+                    background: subs.includes(v.id)
+                      ? "linear-gradient(135deg, #800020 0%, #c81d4e 55%, #e5b95c 100%)"
+                      : "linear-gradient(135deg, #800020 0%, #121316 100%)",
+                  }}
+                >
+                  <span className="grid size-full place-items-center rounded-full border-[2px] border-canvas bg-white">
+                    <VenueAvatar venue={v} size={42} />
+                  </span>
                 </span>
-              </span>
-              <span className="w-full truncate text-center text-[11px] font-medium text-ink-2">
-                {v.name}
-              </span>
-            </button>
-          );
-        })}
-      </div>
+                <span className="w-full truncate text-center text-[10.5px] font-medium leading-tight text-ink-2">
+                  {v.name}
+                </span>
+              </motion.button>
+            ))}
+          </AnimatePresence>
+        </div>
+      )}
 
       {createPortal(
         <AnimatePresence>
-          {open !== null && (
-            <StoryViewer start={open} onSeen={markSeen} onClose={() => setOpen(null)} />
+          {viewerQueue && (
+            <StoryViewer
+              queue={viewerQueue}
+              start={startIdx}
+              onSeen={markSeen}
+              onClose={() => setViewerQueue(null)}
+            />
           )}
         </AnimatePresence>,
         document.getElementById("app-frame") ?? document.body,
@@ -71,10 +106,12 @@ export function StoriesRow() {
 }
 
 function StoryViewer({
+  queue,
   start,
   onClose,
   onSeen,
 }: {
+  queue: Venue[];
   start: number;
   onClose: () => void;
   onSeen: (id: string) => void;
@@ -84,7 +121,7 @@ function StoryViewer({
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
   const navigate = useNavigate();
-  const v: Venue = storyVenues[vi];
+  const v: Venue = queue[vi];
   const promos = promosOfVenue(v.id);
   const slides = [
     ...promos.map((p) => ({ img: p.photo, promo: p })),
@@ -124,7 +161,7 @@ function StoryViewer({
 
   function next() {
     if (si < slides.length - 1) setSi(si + 1);
-    else if (vi < storyVenues.length - 1) {
+    else if (vi < queue.length - 1) {
       setVi(vi + 1);
       setSi(0);
     } else onClose();
@@ -201,7 +238,7 @@ function StoryViewer({
       </div>
 
       <div
-        className="absolute inset-0 top-24 bottom-44 flex"
+        className="absolute inset-0 bottom-44 top-24 flex"
         onPointerDown={() => setPaused(true)}
         onPointerUp={() => setPaused(false)}
         onPointerLeave={() => setPaused(false)}
@@ -227,7 +264,6 @@ function StoryViewer({
                 <h3 className="mt-3 text-[28px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance">
                   {slide.promo.title}
                 </h3>
-                <p className="mt-1.5 text-[14px] text-white/80">{slide.promo.schedule}</p>
                 <div className="mt-4 flex items-center gap-2">
                   <button
                     type="button"
@@ -247,7 +283,6 @@ function StoryViewer({
               </>
             ) : (
               <>
-                <div className="t-micro !text-white/60">Выбор редакции</div>
                 <p className="mt-2 text-[22px] font-medium leading-snug tracking-[-0.02em] text-balance">
                   {quoteText(v.why)}
                 </p>

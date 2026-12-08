@@ -1,44 +1,33 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, ChevronRight, LayoutGrid, Search, X } from "lucide-react";
+import { Bell, LayoutGrid, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { promos } from "@/data/promos";
 import { venueById } from "@/data/venues";
-import { categories, collections, moodMeta } from "@/data/meta";
-import { eveningDrops, timeYieldOffers } from "@/data/experiences";
+import { categories, moodMeta } from "@/data/meta";
+import { eveningDrops } from "@/data/experiences";
 import type { CategoryId, EveningDrop, Promo } from "@/data/types";
 import { PromoCard } from "@/components/PromoCard";
 import { StoriesRow } from "@/components/Stories";
 import { DropSheet, EveningDropsList } from "@/components/EveningDrops";
-import {
-  EditorialPosterCard,
-  EventsSection,
-  NativeStoryCard,
-  TimeYieldCard,
-} from "@/components/EditorialCards";
+import { EditorialPosterCard, EventsSection } from "@/components/EditorialCards";
 import { SearchSheet, type FeedSortMode } from "@/components/SearchSheet";
 import {
   CategoryIcon,
   HostessWordmark,
   ICON_STROKE,
-  Img,
   ProgressiveBlur,
-  SubscribeButton,
   spring,
-  useOpen,
 } from "@/components/ui";
 import { userStore } from "@/lib/store";
-import { cx, distanceKm, haptic, plural, quoteText, seededShuffle, tenge } from "@/lib/utils";
+import { businessStore } from "@/lib/businessStore";
+import { cx, distanceKm, haptic, plural, seededShuffle } from "@/lib/utils";
 
 type Lens = "today" | "drops" | "events";
 
 type FeedItem =
   | { t: "poster"; promo: Promo; key: string }
-  | { t: "promo"; promo: Promo; key: string }
-  | { t: "timeyield"; idx: number; key: string }
-  | { t: "native"; key: string }
-  | { t: "collection"; id: string; key: string }
-  | { t: "spotlight"; venueId: string; key: string };
+  | { t: "promo"; promo: Promo; key: string };
 
 const PAGE_SIZE = 16;
 
@@ -47,9 +36,13 @@ function buildPage(
   mood: string | null,
   category: CategoryId | null,
   sort: FeedSortMode,
-): { items: FeedItem[]; total: number; hasMore: boolean } {
+  subscriptions: string[],
+  hiddenByVenue: Record<string, string[]>,
+): { heroPromo: Promo | null; items: FeedItem[]; total: number; hasMore: boolean } {
   const pool = promos.filter((p) => {
     const v = venueById[p.venueId];
+    if (!v) return false;
+    if (hiddenByVenue[p.venueId]?.includes(p.id)) return false;
     if (category && v.category !== category) return false;
     if (mood && !p.moods.includes(mood as Promo["moods"][number]) && !v.moods.includes(mood as Promo["moods"][number])) {
       return false;
@@ -57,38 +50,54 @@ function buildPage(
     return true;
   });
 
-  let ordered: Promo[];
+  let baseOrdered: Promo[];
   if (sort === "nearest") {
-    ordered = [...pool].sort(
+    baseOrdered = [...pool].sort(
       (a, b) => distanceKm(venueById[a.venueId].coords) - distanceKm(venueById[b.venueId].coords),
     );
   } else if (sort === "discount") {
-    ordered = [...pool].sort((a, b) => (b.discount ?? 0) - (a.discount ?? 0));
+    baseOrdered = [...pool].sort((a, b) => (b.discount ?? 0) - (a.discount ?? 0));
   } else {
-    ordered = seededShuffle(pool, 3 + (mood?.length ?? 0) + (category?.length ?? 0));
+    baseOrdered = seededShuffle(pool, 3 + (mood?.length ?? 0) + (category?.length ?? 0));
+  }
+
+  // Подписки выскакивают выше и чаще в ленте (сначала топ-подписки, затем подмешиваются через каждые 2 карточки)
+  let ordered: Promo[];
+  if (subscriptions.length > 0 && sort === "recommended") {
+    const subSet = new Set(subscriptions);
+    const subPromos = baseOrdered.filter((p) => subSet.has(p.venueId));
+    const otherPromos = baseOrdered.filter((p) => !subSet.has(p.venueId));
+
+    const merged: Promo[] = [];
+    // Первые 2 позиции — сразу из подписок, если есть
+    const headSubs = subPromos.slice(0, 2);
+    merged.push(...headSubs);
+
+    let si = headSubs.length;
+    let oi = 0;
+    while (si < subPromos.length || oi < otherPromos.length) {
+      if (oi < otherPromos.length) merged.push(otherPromos[oi++]);
+      if (oi < otherPromos.length) merged.push(otherPromos[oi++]);
+      if (si < subPromos.length) merged.push(subPromos[si++]);
+    }
+    ordered = merged;
+  } else {
+    ordered = baseOrdered;
   }
 
   const filtered = Boolean(mood || category || sort !== "recommended");
+  const heroPromo = !filtered && ordered.length > 0 ? ordered[0] : null;
   const end = Math.min(ordered.length, (page + 1) * PAGE_SIZE);
   const slice = ordered.slice(0, end);
   const items: FeedItem[] = [];
 
   slice.forEach((promo, i) => {
     if (!filtered && i === 0) return;
-
-    const isPoster = !filtered && i > 0 && i % 7 === 6 && Boolean(promo.hot || (promo.discount ?? 0) >= 30);
+    const isPoster = !filtered && i > 0 && i % 8 === 7 && Boolean(promo.hot || (promo.discount ?? 0) >= 35);
     items.push({ t: isPoster ? "poster" : "promo", promo, key: `p-${promo.id}` });
-
-    if (!filtered && i === 3) items.push({ t: "timeyield", idx: 0, key: "ty-0" });
-    if (!filtered && i === 6) items.push({ t: "collection", id: collections[0].id, key: "col-0" });
-    if (!filtered && i === 9) items.push({ t: "native", key: "native-0" });
-    if (!filtered && i === 13) items.push({ t: "timeyield", idx: 1, key: "ty-1" });
-    if (!filtered && i === 17) {
-      const vs = Object.keys(venueById);
-      items.push({ t: "spotlight", venueId: vs[0], key: "spot-0" });
-    }
   });
-  return { items, total: ordered.length, hasMore: end < ordered.length };
+
+  return { heroPromo, items, total: ordered.length, hasMore: end < ordered.length };
 }
 
 const SORT_LABELS: Record<FeedSortMode, string> = {
@@ -97,7 +106,7 @@ const SORT_LABELS: Record<FeedSortMode, string> = {
   discount: "Больше скидка",
 };
 
-export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
+export function Feed({ onOpenAi, compactTop = false }: { onOpenAi?: (query?: string) => void; compactTop?: boolean }) {
   const [params, setParams] = useSearchParams();
   const [lens, setLens] = useState<Lens>(() => {
     const t = params.get("tab");
@@ -113,6 +122,8 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
   const scroller = useRef<HTMLDivElement>(null);
   const unread = userStore.use((s) => s.notifications.filter((n) => !n.read).length);
   const reservedDrops = userStore.use((s) => s.reservedDrops);
+  const subscriptions = userStore.use((s) => s.subscriptions);
+  const hiddenByVenue = businessStore.use((s) => s.hiddenPromoIds);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -123,10 +134,9 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
     }
   }, [params, setParams]);
 
-  const heroPromo = useMemo(() => seededShuffle(promos, 3)[0], []);
-  const { items, total, hasMore } = useMemo(
-    () => buildPage(pages - 1, mood, category, sort),
-    [pages, mood, category, sort],
+  const { heroPromo, items, total, hasMore } = useMemo(
+    () => buildPage(pages - 1, mood, category, sort, subscriptions, hiddenByVenue),
+    [pages, mood, category, sort, subscriptions, hiddenByVenue],
   );
   const filtered = Boolean(mood || category || sort !== "recommended");
   const activeFilterCount = (mood ? 1 : 0) + (sort !== "recommended" ? 1 : 0);
@@ -172,10 +182,10 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
   return (
     <div className="relative h-full bg-canvas">
       <div ref={scroller} className="scroll-y no-scrollbar h-full bg-canvas pb-nav">
-        {/* Ультра-воздушная шапка: Hostess. + круглые иконки Поиск и Уведомления, под ними 3 вкладки */}
+        {/* Чистая шапка */}
         <header className="sticky top-0 z-20">
           <ProgressiveBlur edge="top" height={116} tint="#faf9f6" />
-          <div className="relative px-5 pb-2.5 pt-safe">
+          <div className={cx("relative px-5 pb-2.5", compactTop ? "pt-2.5" : "pt-safe")}>
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-baseline gap-2">
                 <h1>
@@ -211,7 +221,7 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
                     <motion.span
                       initial={{ scale: 0 }}
                       animate={{ scale: 1 }}
-                      className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-[10px] font-semibold text-white t-num"
+                      className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#800020] px-1 text-[10px] font-semibold text-white t-num"
                     >
                       {unread}
                     </motion.span>
@@ -220,7 +230,7 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
               </div>
             </div>
 
-            {/* 3 ясных раздела города */}
+            {/* 3 раздела */}
             <div className="mt-3 flex rounded-[16px] bg-stone/90 p-1 backdrop-blur-md">
               {LENSES.map((tab) => {
                 const on = lens === tab.id;
@@ -264,10 +274,13 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="pt-1.5"
+              className="pt-1"
             >
-              {/* 1. Горизонтальная полоса разделов с чистыми векторными иконками (без мелких фото) */}
-              <div className="rail gap-2 px-5 pb-4">
+              {/* 1. Строка со сторис сверху: компактные круги с логотипами, пропадают после просмотра */}
+              {!filtered && <StoriesRow />}
+
+              {/* 2. Разделы с чистыми иконками */}
+              <div className="rail gap-2 px-5 pb-4 pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -276,7 +289,7 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
                     setPages(1);
                   }}
                   className={cx(
-                    "press inline-flex h-10 shrink-0 snap-start items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold tracking-[-0.01em] transition-colors",
+                    "press inline-flex h-9 shrink-0 snap-start items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold tracking-[-0.01em] transition-colors",
                     !category
                       ? "bg-ink text-white shadow-[0_8px_20px_-10px_rgb(18_19_22/0.75)]"
                       : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
@@ -297,7 +310,7 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
                         setPages(1);
                       }}
                       className={cx(
-                        "press inline-flex h-10 shrink-0 snap-start items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold tracking-[-0.01em] transition-colors",
+                        "press inline-flex h-9 shrink-0 snap-start items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold tracking-[-0.01em] transition-colors",
                         on
                           ? "bg-ink text-white shadow-[0_8px_20px_-10px_rgb(18_19_22/0.75)]"
                           : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
@@ -310,9 +323,9 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
                 })}
               </div>
 
-              {/* Всегда видимая строка активного фильтра со сбросом */}
+              {/* Строка активного фильтра */}
               {filtered && (
-                <div className="mb-5 flex items-center justify-between gap-2 px-5">
+                <div className="mb-4 flex items-center justify-between gap-2 px-5">
                   <div className="min-w-0">
                     <h2 className="t-title truncate">
                       {category ? categories.find((c) => c.id === category)?.label : "Все разделы"}
@@ -333,19 +346,8 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
                 </div>
               )}
 
-              {/* 2. Главный постер (только без фильтров) */}
-              {!filtered && <EditorialPosterCard promo={heroPromo} hero />}
-
-              {/* 3. Явно подписанные истории заведений */}
-              {!filtered && (
-                <section className="mb-8">
-                  <div className="mb-2.5 flex items-baseline justify-between px-5">
-                    <h2 className="text-[15px] font-semibold tracking-[-0.015em] text-ink">Новое в заведениях</h2>
-                    <span className="text-[12px] text-ink-3">Истории и новинки</span>
-                  </div>
-                  <StoriesRow />
-                </section>
-              )}
+              {/* 3. Главный постер (чистая выгода + место + цена) */}
+              {!filtered && heroPromo && <EditorialPosterCard promo={heroPromo} hero />}
 
               {items.length === 0 && (
                 <div className="px-5 py-12 text-center">
@@ -361,19 +363,18 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
                 </div>
               )}
 
-              {/* 4. Спокойная структурированная лента */}
-              {items.map((it) => {
-                if (it.t === "poster") return <EditorialPosterCard key={it.key} promo={it.promo} />;
-                if (it.t === "promo") return <PromoCard key={it.key} promo={it.promo} />;
-                if (it.t === "timeyield") return <TimeYieldCard key={it.key} offer={timeYieldOffers[it.idx]} />;
-                if (it.t === "native") return <NativeStoryCard key={it.key} />;
-                if (it.t === "collection") return <CollectionCard key={it.key} id={it.id} />;
-                return <Spotlight key={it.key} venueId={it.venueId} />;
-              })}
+              {/* 4. Чистая лента выгод без лишнего шума */}
+              {items.map((it) =>
+                it.t === "poster" ? (
+                  <EditorialPosterCard key={it.key} promo={it.promo} />
+                ) : (
+                  <PromoCard key={it.key} promo={it.promo} />
+                ),
+              )}
 
               {hasMore && (
                 <div ref={sentinel} className="px-5 pb-6">
-                  <div className="skeleton h-[340px] rounded-[24px]" />
+                  <div className="skeleton h-[300px] rounded-[24px]" />
                 </div>
               )}
             </motion.div>
@@ -430,105 +431,5 @@ export function Feed({ onOpenAi }: { onOpenAi?: (query?: string) => void }) {
         }}
       />
     </div>
-  );
-}
-
-/* Подборка: спокойная горизонтальная карусель */
-function CollectionCard({ id }: { id: string }) {
-  const c = collections.find((x) => x.id === id)!;
-  const open = useOpen();
-  const list = promos
-    .filter((p) => c.moods.some((m) => p.moods.includes(m)) && (!c.maxPrice || p.pricePerPerson <= c.maxPrice))
-    .slice(0, 8);
-
-  return (
-    <section className="mb-10 bg-paper/80 py-7">
-      <div className="px-5 pb-4">
-        <h3 className="t-title">{c.title}</h3>
-        <div className="t-caption mt-0.5">{c.subtitle}</div>
-      </div>
-      <div className="rail gap-3 px-5">
-        {list.map((p) => {
-          const v = venueById[p.venueId];
-          return (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => open.promo(p)}
-              className="press w-[212px] shrink-0 snap-start text-left"
-            >
-              <div className="relative overflow-hidden rounded-[20px] bg-stone shadow-[var(--shadow-hairline)]">
-                <Img src={p.photo} w={424} h={520} className="aspect-[4/4.8] w-full object-cover" />
-                <span className="absolute left-2.5 top-2.5 rounded-full bg-white/95 px-2.5 py-1 text-[12.5px] font-semibold leading-none text-ink shadow-sm t-num">
-                  {p.badge}
-                </span>
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent p-3 pt-10 text-white">
-                  <div className="text-[12px] text-white/75">{v.name}</div>
-                  <div className="line-clamp-2 text-[14.5px] font-semibold leading-snug tracking-[-0.012em]">
-                    {p.title}
-                  </div>
-                </div>
-              </div>
-              <div className="mt-2 text-[13px] font-semibold t-num">
-                от {tenge(p.pricePerPerson)} <span className="font-normal text-ink-3">/ чел.</span>
-              </div>
-            </button>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-/* Место недели — чистая галерея без лишней рамки */
-function Spotlight({ venueId }: { venueId: string }) {
-  const v = venueById[venueId];
-  const open = useOpen();
-
-  return (
-    <section className="mb-10 px-5">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="t-title">Место недели</h2>
-        <span className="text-[12px] text-ink-3">Выбор редакции</span>
-      </div>
-      <button type="button" onClick={() => open.venue(v)} className="press relative block w-full text-left">
-        <div className="grid grid-cols-3 gap-1.5">
-          {v.photos.map((ph, i) => (
-            <Img
-              key={i}
-              src={ph}
-              w={360}
-              h={360}
-              className={cx(
-                "w-full object-cover",
-                i === 0 ? "col-span-2 row-span-2 h-[244px] rounded-[20px]" : "h-[119px] rounded-[15px]",
-              )}
-            />
-          ))}
-        </div>
-      </button>
-      <div className="mt-3.5">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="t-title truncate">{v.name}</h3>
-            <div className="t-caption mt-0.5 truncate">
-              {v.cuisine} · ★ {v.rating}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => open.venue(v)}
-            aria-label="Открыть заведение"
-            className="press grid size-9 shrink-0 place-items-center rounded-full bg-paper text-ink"
-          >
-            <ChevronRight className="size-4" strokeWidth={2} />
-          </button>
-        </div>
-        <p className="mt-2.5 text-[14px] leading-relaxed text-ink-2 text-pretty">{quoteText(v.why)}</p>
-        <div className="mt-3.5 flex">
-          <SubscribeButton venue={v} compact />
-        </div>
-      </div>
-    </section>
   );
 }

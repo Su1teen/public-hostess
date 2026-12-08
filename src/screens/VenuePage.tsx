@@ -1,7 +1,30 @@
 import { motion, useScroll, useTransform } from "motion/react";
-import { ArrowUpRight, Bell, BellRing, Calendar, Clock, Globe, Heart, MapPin, MessageCircle, Minus, Navigation, Plus, Send, Smartphone, Star, Users, UtensilsCrossed } from "lucide-react";
+import {
+  ArrowUpRight,
+  Bell,
+  BellRing,
+  Building2,
+  Calendar,
+  Check,
+  CheckCircle2,
+  Clock,
+  Globe,
+  Heart,
+  Link2,
+  MapPin,
+  MessageCircle,
+  Minus,
+  Navigation,
+  Plus,
+  Send,
+  ShoppingBag,
+  Smartphone,
+  Star,
+  Users,
+  UtensilsCrossed,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { venueById } from "@/data/venues";
 import { promosOfVenue } from "@/data/promos";
 import { categoryById, districtById, friends, moodMeta } from "@/data/meta";
@@ -21,7 +44,8 @@ import {
   useOpen,
 } from "@/components/ui";
 import { track, useDwell } from "@/lib/analytics";
-import { actions, userStore } from "@/lib/store";
+import { actions, liveFollowersCount, userStore } from "@/lib/store";
+import { applyVenueOverride, bizActions, businessStore } from "@/lib/businessStore";
 import { compact, cx, distanceKm, haptic, kmLabel, quoteText, shareLink, tenge, typograph } from "@/lib/utils";
 import { staticMap } from "@/lib/map";
 
@@ -55,7 +79,10 @@ const ctaIcon = (k: Cta["kind"]) =>
 
 export function VenuePage() {
   const { id = "" } = useParams();
-  const v = venueById[id];
+  const rawVenue = venueById[id];
+  const overrides = businessStore.use((s) => s.overrides);
+  const subs = userStore.use((s) => s.subscriptions);
+  const v = rawVenue ? applyVenueOverride(rawVenue, overrides) : undefined;
   const scrollRef = useRef<HTMLDivElement>(null);
   const { scrollY } = useScroll({ container: scrollRef });
   const heroScale = useTransform(scrollY, [-180, 0], [1.18, 1]);
@@ -75,7 +102,9 @@ export function VenuePage() {
 
   const promos = promosOfVenue(v.id);
   const isRestaurant = v.category === "food";
+  const isClothes = v.category === "clothes";
   const hasMenu = Boolean(v.menu && v.menu.length > 0);
+  const followers = liveFollowersCount(v, subs);
   const fansFriends = friends.filter((f) => f.savedPromoIds.some((pid) => promos.some((p) => p.id === pid)));
 
   return (
@@ -145,7 +174,7 @@ export function VenuePage() {
 
         <h1 className="t-hero mt-2.5">{v.name}</h1>
 
-        {/* Чистая 2-строчная сводка без висячих точек при переносе */}
+        {/* Сводка с живым счётчиком подписчиков */}
         <div className="mt-2.5 space-y-1 text-[13.5px] text-ink-2 t-num">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
             <span className="inline-flex items-center gap-1 font-semibold text-ink">
@@ -155,16 +184,17 @@ export function VenuePage() {
             <span>· чек&nbsp;{tenge(v.avgCheck)}</span>
           </div>
           <div className="text-[12.5px] text-ink-3">
-            {compact(v.followers)} подписчиков · {districtById[v.districtId].name} · {kmLabel(distanceKm(v.coords))}
+            <span className="font-semibold text-ink-2">{compact(followers)} подписчиков</span> ·{" "}
+            {districtById[v.districtId].name} · {kmLabel(distanceKm(v.coords))}
           </div>
         </div>
 
-        {/* Единое сохранение места + тихий переключатель уведомлений */}
+        {/* Подписка с живым счётчиком + уведомления */}
         <div className="mt-5 flex gap-2">
-          <UnifiedSaveVenueButton venue={v} />
+          <UnifiedSaveVenueButton venue={v} followers={followers} />
         </div>
 
-        {/* Навигация внутри страницы — отдельный segmented bar (не путается с внешними ссылками!) */}
+        {/* Навигация внутри страницы */}
         <div className="mt-3.5 flex rounded-[16px] bg-stone/90 p-1">
           <button
             type="button"
@@ -188,7 +218,11 @@ export function VenuePage() {
               onClick={() => menuRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
               className="press flex-1 rounded-[12px] py-2 text-center text-[12.5px] font-semibold text-ink-2 hover:text-ink"
             >
-              {v.category === "food" || v.category === "coffee" || v.category === "bar" ? "Меню" : "Прайс"}
+              {isClothes
+                ? "Товары"
+                : v.category === "food" || v.category === "coffee" || v.category === "bar"
+                  ? "Меню"
+                  : "Прайс"}
             </button>
           )}
           <button
@@ -200,7 +234,7 @@ export function VenuePage() {
           </button>
         </div>
 
-        {/* Внешние ссылки с явной стрелкой ↗ */}
+        {/* Внешние ссылки */}
         <div className={cx("mt-2.5 grid gap-2", v.socials.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
           {v.socials.map((s) => (
             <a
@@ -221,7 +255,7 @@ export function VenuePage() {
           ))}
         </div>
 
-        {/* Редакционная заметка (без uppercase-кикера и с правильными русскими кавычками) */}
+        {/* Редакционная заметка */}
         <div className="mt-5 rounded-[22px] bg-paper p-4">
           <p className="text-[15.5px] font-semibold leading-snug tracking-[-0.015em] text-ink text-pretty">
             {quoteText(v.why)}
@@ -229,7 +263,7 @@ export function VenuePage() {
           <p className="mt-2 text-[14px] leading-relaxed text-ink-2 text-pretty">{typograph(v.about)}</p>
         </div>
 
-        {/* Единообразные теги без смешивания фото-кружков и серых плашек */}
+        {/* Теги */}
         <div className="mt-4 flex flex-wrap gap-1.5">
           {v.moods.map((m) => (
             <span
@@ -276,19 +310,23 @@ export function VenuePage() {
         </div>
       </div>
 
-      {/* Бронирование столика → WhatsApp (ТОЛЬКО для ресторанов!) */}
+      {/* Бронирование столика → WhatsApp + двухсторонняя демо-система подтверждения */}
       {isRestaurant && (
         <div ref={bookingRef} className="mt-8 scroll-mt-24 px-4">
           <RestaurantBookingCard venue={v} />
         </div>
       )}
 
-      {/* Реальное меню / прайс (KamiQR / Wolt / сайт) */}
+      {/* Каталог товаров (для одежды) или Меню/Прайс (для ресторанов и сервисов) */}
       {v.menu && v.menu.length > 0 && (
         <div ref={menuRef} className="mt-8 scroll-mt-24 px-4">
           <div className="flex items-center justify-between gap-2">
             <h2 className="t-title">
-              {v.category === "food" || v.category === "coffee" || v.category === "bar" ? "Меню и цены" : "Прайс и позиции"}
+              {isClothes
+                ? "Товары"
+                : v.category === "food" || v.category === "coffee" || v.category === "bar"
+                  ? "Меню и цены"
+                  : "Прайс и позиции"}
             </h2>
             {v.menuUrl && (
               <a
@@ -298,39 +336,45 @@ export function VenuePage() {
                 onClick={() => track("outbound_click", v.id)}
                 className="press inline-flex items-center gap-1 rounded-full bg-paper px-3 py-1.5 text-[12px] font-semibold text-ink"
               >
-                <UtensilsCrossed className="size-3.5 text-ink-2" />
-                Полное меню
+                {isClothes ? (
+                  <ShoppingBag className="size-3.5 text-ink-2" />
+                ) : (
+                  <UtensilsCrossed className="size-3.5 text-ink-2" />
+                )}
+                {isClothes ? "Весь каталог" : "Полное меню"}
                 <ArrowUpRight className="size-3.5 text-ink-3" />
               </a>
             )}
           </div>
 
-          <div className="mt-3 space-y-3.5">
-            {v.menu.map((sec) => (
-              <div key={sec.title} className="overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
-                <div className="border-b border-line px-4 py-2.5 text-[12.5px] font-semibold text-ink-2">
-                  {sec.title}
-                </div>
-                <div className="divide-y divide-line">
-                  {sec.items.map((item) => (
-                    <div key={item.name} className="flex items-start justify-between gap-3 px-4 py-3">
-                      <div className="min-w-0 flex-1">
-                        <div className="text-[14px] font-semibold leading-snug text-ink">{item.name}</div>
-                        {item.desc && <div className="mt-0.5 text-[12px] leading-snug text-ink-3">{item.desc}</div>}
+          {isClothes ? (
+            <ClothesCatalog venue={v} />
+          ) : (
+            <div className="mt-3 space-y-3.5">
+              {v.menu.map((sec) => (
+                <div key={sec.title} className="overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
+                  <div className="border-b border-line px-4 py-2.5 text-[12.5px] font-semibold text-ink-2">
+                    {sec.title}
+                  </div>
+                  <div className="divide-y divide-line">
+                    {sec.items.map((item) => (
+                      <div key={item.name} className="flex items-start justify-between gap-3 px-4 py-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="text-[14px] font-semibold leading-snug text-ink">{item.name}</div>
+                          {item.desc && <div className="mt-0.5 text-[12px] leading-snug text-ink-3">{item.desc}</div>}
+                        </div>
+                        <span className="shrink-0 text-[14px] font-semibold text-ink t-num">{tenge(item.price)}</span>
                       </div>
-                      <span className="shrink-0 text-[14px] font-semibold text-ink t-num">
-                        {tenge(item.price)}
-                      </span>
-                    </div>
-                  ))}
+                    ))}
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
-      {/* Адрес и маршрут (без B2B-блока на клиентском экране) */}
+      {/* Адрес и маршрут */}
       <div ref={infoRef} className="mt-8 scroll-mt-24 space-y-3 px-4">
         <h2 className="t-title">Как добраться</h2>
         <a
@@ -366,7 +410,92 @@ export function VenuePage() {
   );
 }
 
-function UnifiedSaveVenueButton({ venue }: { venue: Venue }) {
+/** Визуальная витрина товаров для магазинов одежды (аналог меню для ресторанов). */
+function ClothesCatalog({ venue }: { venue: Venue }) {
+  const sections = venue.menu ?? [];
+  const [activeSec, setActiveSec] = useState(0);
+  const current = sections[activeSec] ?? sections[0];
+  if (!current) return null;
+
+  return (
+    <div className="mt-3 space-y-3.5">
+      {sections.length > 1 && (
+        <div className="rail -mx-4 gap-1.5 px-4">
+          {sections.map((sec, i) => (
+            <button
+              key={sec.title}
+              type="button"
+              onClick={() => {
+                haptic(5);
+                setActiveSec(i);
+              }}
+              className={cx(
+                "press h-9 shrink-0 rounded-full px-3.5 text-[12.5px] font-semibold transition-colors",
+                i === activeSec
+                  ? "bg-ink text-white"
+                  : "bg-surface text-ink-2 shadow-[var(--shadow-hairline)]",
+              )}
+            >
+              {sec.title}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="grid grid-cols-2 gap-3">
+        {current.items.map((item) => (
+          <div
+            key={item.name}
+            className="overflow-hidden rounded-[20px] bg-surface shadow-[var(--shadow-hairline)]"
+          >
+            <div className="relative aspect-[4/4.4] w-full overflow-hidden bg-stone">
+              <Img
+                src={item.photo ?? venue.photos[0]}
+                w={420}
+                h={460}
+                eager
+                className="size-full object-cover"
+              />
+              {item.tag && (
+                <span className="absolute left-2 top-2 rounded-full bg-white/94 px-2 py-0.5 text-[11px] font-semibold text-ink shadow-sm">
+                  {item.tag}
+                </span>
+              )}
+            </div>
+            <div className="p-3">
+              <div className="line-clamp-2 text-[13.5px] font-semibold leading-snug tracking-[-0.012em] text-ink">
+                {item.name}
+              </div>
+              {item.sizes && item.sizes.length > 0 && (
+                <div className="mt-1.5 flex flex-wrap gap-1">
+                  {item.sizes.slice(0, 4).map((sz) => (
+                    <span
+                      key={sz}
+                      className="rounded-[6px] bg-paper px-1.5 py-0.5 text-[10.5px] font-medium text-ink-2 t-num"
+                    >
+                      {sz}
+                    </span>
+                  ))}
+                  {item.sizes.length > 4 && (
+                    <span className="px-0.5 text-[10.5px] text-ink-3">+{item.sizes.length - 4}</span>
+                  )}
+                </div>
+              )}
+              <div className="mt-2 flex items-baseline gap-1.5">
+                <span className="text-[15px] font-semibold text-ink t-num">{tenge(item.price)}</span>
+                {item.oldPrice && (
+                  <span className="text-[11.5px] text-ink-3 line-through t-num">{tenge(item.oldPrice)}</span>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function UnifiedSaveVenueButton({ venue, followers }: { venue: Venue; followers: number }) {
   const fav = userStore.use((s) => s.favVenues.includes(venue.id));
   const sub = userStore.use((s) => s.subscriptions.includes(venue.id));
   const saved = fav || sub;
@@ -380,14 +509,14 @@ function UnifiedSaveVenueButton({ venue }: { venue: Venue }) {
           if (saved) {
             if (fav) actions.toggleFav(venue.id);
             if (sub) actions.toggleSub(venue.id);
-            toast({ title: "Убрано из сохранённого" });
+            toast({ title: "Подписка отменена" });
           } else {
             actions.toggleFav(venue.id);
             actions.toggleSub(venue.id);
-            track("favorite", venue.id);
+            track("subscribe", venue.id);
             toast({
-              title: `${venue.name} в сохранённом`,
-              body: "Пришлём уведомление о новых скидках и боксах",
+              title: `Вы подписались на ${venue.name}`,
+              body: "Акции этого места теперь будут появляться выше и чаще в ленте",
               image: venue.photos[0],
             });
           }
@@ -400,9 +529,17 @@ function UnifiedSaveVenueButton({ venue }: { venue: Venue }) {
         )}
       >
         <motion.span key={String(saved)} initial={{ scale: 0.8 }} animate={{ scale: 1 }} transition={spring.snappy}>
-          <Heart className={cx("size-[18px]", saved && "fill-current text-accent")} strokeWidth={ICON_STROKE} />
+          <Heart className={cx("size-[18px]", saved && "fill-current text-[#800020]")} strokeWidth={ICON_STROKE} />
         </motion.span>
-        <span>{saved ? "В избранном" : "Сохранить место"}</span>
+        <span>{saved ? "Вы подписаны" : "Подписаться"}</span>
+        <span
+          className={cx(
+            "rounded-full px-2 py-0.5 text-[11.5px] font-semibold t-num",
+            saved ? "bg-surface text-ink-2" : "bg-white/16 text-white/90",
+          )}
+        >
+          {compact(followers)}
+        </span>
       </button>
 
       {saved && (
@@ -421,7 +558,7 @@ function UnifiedSaveVenueButton({ venue }: { venue: Venue }) {
           }}
           className={cx(
             "press grid size-[50px] shrink-0 place-items-center rounded-[16px] transition-colors",
-            sub ? "bg-accent-soft text-accent" : "bg-surface text-ink-3 shadow-[var(--shadow-hairline)]",
+            sub ? "bg-[#f9ebef] text-[#800020]" : "bg-surface text-ink-3 shadow-[var(--shadow-hairline)]",
           )}
         >
           {sub ? <BellRing className="size-[18px]" strokeWidth={ICON_STROKE} /> : <Bell className="size-[18px]" strokeWidth={ICON_STROKE} />}
@@ -442,18 +579,34 @@ const BOOK_DAYS = ["Сегодня", "Завтра", "Послезавтра"] a
 const BOOK_TIMES = ["13:00", "15:00", "18:00", "19:00", "20:00", "21:00", "22:00"] as const;
 
 function RestaurantBookingCard({ venue }: { venue: Venue }) {
+  const navigate = useNavigate();
   const [day, setDay] = useState<string>(BOOK_DAYS[0]);
   const [time, setTime] = useState<string>("19:00");
   const [guests, setGuests] = useState<number>(2);
   const [guestName, setGuestName] = useState<string>("Айгерим");
   const [note, setNote] = useState<string>("");
 
+  const allBookings = userStore.use((s) => s.bookings);
+  const latestBooking = allBookings.find((b) => b.venueId === venue.id && b.status !== "declined");
+  const bookingCode = latestBooking ? latestBooking.id.replace(/[^a-z0-9]/gi, "").slice(-5).toUpperCase() : "";
+  const prepayment = Math.max(5000, guests * 2500);
+
   const handleWhatsApp = (e: React.FormEvent) => {
     e.preventDefault();
     haptic(12);
+    const created = actions.createBooking({
+      venueId: venue.id,
+      day,
+      time,
+      guests,
+      guestName: guestName.trim() || "Гость",
+      note: note.trim() || undefined,
+      prepaymentAmount: prepayment,
+    });
     const phone = venueWhatsappPhone(venue.id);
     const msg = [
-      `Здравствуйте! Хочу забронировать столик в «${venue.name}».`,
+      `Здравствуйте! Хочу забронировать столик в «${venue.name}» через Hostess.`,
+      `Номер заявки: #${created.id.slice(-5).toUpperCase()}`,
       `Дата: ${day}`,
       `Время: ${time}`,
       `Гостей: ${guests}`,
@@ -463,17 +616,154 @@ function RestaurantBookingCard({ venue }: { venue: Venue }) {
       .filter(Boolean)
       .join("\n");
     track("outbound_click", venue.id);
-    toast({ title: "Открываем WhatsApp", body: `${venue.name} · ${day}, ${time} (${guests} чел.)` });
+    toast({
+      title: "Заявка создана · открываем WhatsApp",
+      body: "После предоплаты админ пришлёт ссылку подтверждения в Hostess",
+    });
     window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
   };
 
   return (
-    <section>
-      <div className="mb-3 flex items-baseline justify-between gap-2">
+    <section className="space-y-3">
+      <div className="flex items-baseline justify-between gap-2">
         <h2 className="t-title">Забронировать столик</h2>
-        <span className="text-[12px] text-ink-3">Через WhatsApp</span>
+        <span className="text-[12px] text-ink-3">WhatsApp + подтверждение</span>
       </div>
 
+      {/* Живой статус текущей брони (двухстороннее демо) */}
+      {latestBooking && latestBooking.status !== "declined" && (
+        <div className="rounded-[24px] bg-surface p-4 shadow-[var(--shadow-soft)] ring-1 ring-line">
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <div className="text-[14.5px] font-semibold text-ink">
+                Заявка #{bookingCode} · {latestBooking.day}, {latestBooking.time}
+              </div>
+              <div className="mt-0.5 text-[12.5px] text-ink-3 t-num">
+                {latestBooking.guests} чел. · предоплата {tenge(latestBooking.prepaymentAmount)}
+              </div>
+            </div>
+            <span
+              className={cx(
+                "shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold",
+                latestBooking.status === "confirmed"
+                  ? "bg-live-soft text-live"
+                  : latestBooking.status === "link_sent"
+                    ? "bg-[#f9ebef] text-[#800020]"
+                    : "bg-paper text-ink-2",
+              )}
+            >
+              {latestBooking.status === "confirmed"
+                ? "Подтверждена"
+                : latestBooking.status === "link_sent"
+                  ? "Ждёт вашего клика"
+                  : "Общение в WhatsApp"}
+            </span>
+          </div>
+
+          {/* Пошаговый прогресс процесса */}
+          <ol className="mt-3.5 space-y-2 border-t border-line pt-3 text-[12.5px]">
+            {[
+              { label: "Запрос отправлен в WhatsApp", done: true },
+              {
+                label: "Общение с рестораном и предоплата (вне приложения)",
+                done: latestBooking.status !== "whatsapp_sent",
+              },
+              {
+                label: "Администратор прислал ссылку подтверждения",
+                done: latestBooking.status === "link_sent" || latestBooking.status === "confirmed",
+              },
+              {
+                label: "Гость нажал «Подтвердить» в Hostess",
+                done: latestBooking.status === "confirmed",
+              },
+            ].map((st, idx) => (
+              <li key={idx} className="flex items-center gap-2">
+                <span
+                  className={cx(
+                    "grid size-5 shrink-0 place-items-center rounded-full text-[11px] font-semibold",
+                    st.done ? "bg-live text-white" : "bg-paper text-ink-3",
+                  )}
+                >
+                  {st.done ? <Check className="size-3" strokeWidth={2.6} /> : idx + 1}
+                </span>
+                <span className={st.done ? "font-medium text-ink" : "text-ink-3"}>{st.label}</span>
+              </li>
+            ))}
+          </ol>
+
+          {/* Интерактивные действия в зависимости от этапа */}
+          {latestBooking.status === "whatsapp_sent" && (
+            <div className="mt-3.5 space-y-2 border-t border-line pt-3">
+              <div className="text-[11.5px] font-medium text-ink-3">Демо обеих сторон процесса:</div>
+              <div className="grid grid-cols-1 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic(8);
+                    bizActions.setActiveVenue(venue.id);
+                    actions.setRole("business");
+                    navigate("/biz/creatives?view=queue");
+                    toast({
+                      title: `Кабинет «${venue.name}»`,
+                      body: "Нажмите «Отправить ссылку» на заявке гостя",
+                    });
+                  }}
+                  className="press flex h-10 items-center justify-center gap-1.5 rounded-[13px] bg-ink text-[12.5px] font-semibold text-white"
+                >
+                  <Building2 className="size-3.5" strokeWidth={ICON_STROKE} />
+                  Открыть кабинет админа и отправить ссылку
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic(8);
+                    actions.sendBookingConfirmLink(latestBooking.id, venue.name);
+                    toast({
+                      title: "Админ прислал ссылку подтверждения",
+                      body: "Нажмите «Открыть ссылку», чтобы подтвердить бронь",
+                    });
+                  }}
+                  className="press flex h-10 items-center justify-center gap-1.5 rounded-[13px] bg-paper text-[12.5px] font-semibold text-ink"
+                >
+                  <Link2 className="size-3.5" strokeWidth={ICON_STROKE} />
+                  Симулировать: админ уже прислал ссылку
+                </button>
+              </div>
+            </div>
+          )}
+
+          {latestBooking.status === "link_sent" && (
+            <div className="mt-3.5 border-t border-line pt-3">
+              <button
+                type="button"
+                onClick={() => {
+                  haptic(10);
+                  navigate(`/booking/confirm/${latestBooking.id}`);
+                }}
+                className="press flex h-11 w-full items-center justify-center gap-2 rounded-[14px] bg-[#800020] text-[13.5px] font-semibold text-white shadow-[0_12px_24px_-12px_rgb(128_0_32/0.65)]"
+              >
+                <CheckCircle2 className="size-4" strokeWidth={2.2} />
+                Открыть ссылку и подтвердить бронь
+              </button>
+            </div>
+          )}
+
+          {latestBooking.status === "confirmed" && (
+            <div className="mt-3.5 flex items-center justify-between gap-2 border-t border-line pt-3">
+              <span className="text-[12.5px] font-medium text-live">Столик закреплён за вами</span>
+              <button
+                type="button"
+                onClick={() => navigate(`/booking/confirm/${latestBooking.id}`)}
+                className="press rounded-full bg-paper px-3 py-1.5 text-[12px] font-semibold text-ink"
+              >
+                Открыть пропуск
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Форма создания новой заявки в WhatsApp */}
       <form onSubmit={handleWhatsApp} className="space-y-4 rounded-[24px] bg-surface p-4 shadow-[var(--shadow-soft)]">
         {/* Дата */}
         <div>
@@ -581,8 +871,12 @@ function RestaurantBookingCard({ venue }: { venue: Venue }) {
           className="press flex h-12 w-full items-center justify-center gap-2 rounded-[16px] bg-[#16a34a] text-[14.5px] font-semibold text-white shadow-[0_12px_26px_-12px_rgb(22_163_74/0.65)]"
         >
           <MessageCircle className="size-[18px]" strokeWidth={2} />
-          <span>Забронировать в WhatsApp</span>
+          <span>Отправить бронь в WhatsApp</span>
         </button>
+
+        <p className="text-center text-[11.5px] leading-snug text-ink-3">
+          Предоплата {tenge(prepayment)} обсуждается в WhatsApp · затем ресторан пришлёт ссылку для подтверждения в Hostess
+        </p>
       </form>
     </section>
   );

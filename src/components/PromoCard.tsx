@@ -1,10 +1,9 @@
 import { useRef } from "react";
 import type { Promo } from "@/data/types";
 import { venueById } from "@/data/venues";
-import { districtById, friends } from "@/data/meta";
-import { sized } from "@/data/images";
 import { track } from "@/lib/analytics";
-import { cx, distanceKm, haptic, kmLabel, savedVerb, shareLink, tenge, typograph } from "@/lib/utils";
+import { userStore } from "@/lib/store";
+import { cx, haptic, shareLink, tenge, typograph } from "@/lib/utils";
 import { Img, SaveButton, VenueAvatar, toast, useOpen, useImpression } from "./ui";
 
 export function openOutbound(p: Promo) {
@@ -22,41 +21,48 @@ export async function sharePromo(p: Promo) {
 }
 
 /**
- * Галерейная карточка акции (v5):
- * — иконка + название заведения поверх фото внизу слева (единый стиль со значком скидки и закладкой);
- * — для ОДЕЖДЫ: без заголовка и подзаголовка — только чистая крупная цена (+18%) и кнопка «Подробнее»;
- * — для остальных разделов: только заголовок без подзаголовка + укрупнённый блок цены (+18%).
+ * Ультра-чистая карточка акции в ленте:
+ * — сразу считывается выгода (крупный бейдж скидки), где (логотип + бренд на фото) и что/сколько;
+ * — никакого шума про часы работы, расстояния и лишних подзаголовков — всё это внутри страницы акции.
  */
 export function PromoCard({ promo }: { promo: Promo }) {
   const v = venueById[promo.venueId];
   const ref = useRef<HTMLElement>(null);
   const open = useOpen();
+  const isSubscribed = userStore.use((s) => s.subscriptions.includes(v.id));
   useImpression(ref, v.id, promo.id);
-  const savedBy = friends.filter((f) => f.savedPromoIds.includes(promo.id));
   const isClothes = v.category === "clothes";
 
   return (
-    <article ref={ref} className="mb-8 px-5">
-      <div className="relative overflow-hidden rounded-[24px] bg-stone shadow-[0_14px_32px_-20px_rgb(18_19_22/0.28)]">
+    <article ref={ref} className="mb-7 px-5">
+      <div className="relative overflow-hidden rounded-[24px] bg-stone shadow-[0_14px_32px_-20px_rgb(18_19_22/0.26)]">
         <button
           type="button"
           onClick={() => open.promo(promo)}
           className="press block w-full text-left"
         >
-          <Img src={promo.photo} w={840} h={760} className="aspect-[4/3.45] w-full object-cover" />
+          <Img src={promo.photo} w={840} h={720} className="aspect-[4/3.35] w-full object-cover" />
         </button>
 
-        {/* Мягкий нижний градиент под плашкой заведения */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
 
-        <span className="pointer-events-none absolute left-3.5 top-3.5 rounded-full bg-white/95 px-3 py-1.5 text-[14px] font-semibold leading-none tracking-[-0.02em] text-ink shadow-sm t-num">
-          {promo.badge}
-        </span>
+        {/* Главная выгода — сразу в глаза */}
+        <div className="pointer-events-none absolute left-3.5 top-3.5 flex items-center gap-1.5">
+          <span className="rounded-full bg-white/96 px-3 py-1.5 text-[14.5px] font-semibold leading-none tracking-[-0.02em] text-ink shadow-sm t-num">
+            {promo.badge}
+          </span>
+          {isSubscribed && (
+            <span className="rounded-full bg-[#800020]/90 px-2.5 py-1 text-[11px] font-semibold leading-none text-white backdrop-blur-md">
+              Подписка
+            </span>
+          )}
+        </div>
+
         <div className="absolute right-2.5 top-2.5">
           <SaveButton promo={promo} variant="glass" />
         </div>
 
-        {/* Бренд / заведение поверх фото внизу слева */}
+        {/* Где: только логотип + название заведения */}
         <button
           type="button"
           onClick={(e) => {
@@ -66,71 +72,36 @@ export function PromoCard({ promo }: { promo: Promo }) {
           className="press frost-dark absolute bottom-3 left-3 flex max-w-[calc(100%-24px)] items-center gap-2 rounded-full py-1 pl-1 pr-3 text-left"
         >
           <VenueAvatar venue={v} size={24} />
-          <span className="min-w-0 truncate text-[12.5px] font-semibold leading-tight text-white">
+          <span className="min-w-0 truncate text-[13px] font-semibold leading-tight text-white">
             {v.name}
-            {!isClothes && (
-              <span className="font-normal text-white/75">
-                {" "}· {districtById[v.districtId].name} · {kmLabel(distanceKm(v.coords))}
-              </span>
-            )}
           </span>
         </button>
       </div>
 
-      <div className="mt-3">
-        {!isClothes && (
-          <button
-            type="button"
-            onClick={() => open.promo(promo)}
-            className="press mb-2.5 block w-full text-left"
-          >
-            <h3 className="text-[19px] font-semibold leading-[1.2] tracking-[-0.022em] text-ink text-balance">
+      {/* Вся суть в одной компактной строке: что и почём */}
+      <button
+        type="button"
+        onClick={() => open.promo(promo)}
+        className="press mt-2.5 flex w-full items-baseline justify-between gap-3 text-left"
+      >
+        <div className="min-w-0 flex-1">
+          {!isClothes ? (
+            <h3 className="truncate text-[16.5px] font-semibold leading-snug tracking-[-0.02em] text-ink">
               {typograph(promo.title)}
             </h3>
-          </button>
-        )}
-
-        <div
-          className={cx(
-            "flex items-center justify-between gap-3",
-            !isClothes && "border-t border-line pt-3",
+          ) : (
+            <span className="text-[13px] font-medium text-ink-2">Смотреть товары и условия</span>
           )}
-        >
-          <div className="min-w-0">
-            <div className="flex items-baseline gap-2">
-              <span className="text-[20px] font-semibold leading-none tracking-[-0.024em] text-ink t-num">
-                {tenge(promo.pricePerPerson)}
-              </span>
-              {promo.oldPrice && (
-                <span className="text-[14px] text-ink-3 line-through t-num">{tenge(promo.oldPrice)}</span>
-              )}
-            </div>
-            {!isClothes &&
-              (savedBy.length > 0 ? (
-                <div className="mt-1 flex items-center gap-1.5 text-[12px] text-ink-3">
-                  <img
-                    src={sized(savedBy[0].avatar, 40, 40)}
-                    className="size-4 rounded-full object-cover"
-                    alt=""
-                  />
-                  <span className="truncate">
-                    {savedBy[0].name} {savedVerb(savedBy[0].gender, 1)}
-                  </span>
-                </div>
-              ) : (
-                <div className="mt-1 truncate text-[12.5px] text-ink-3">{promo.schedule}</div>
-              ))}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => open.promo(promo)}
-            className="press flex h-10 shrink-0 items-center rounded-full bg-ink px-4.5 text-[13.5px] font-semibold text-white"
-          >
-            Подробнее
-          </button>
         </div>
-      </div>
+        <div className="flex shrink-0 items-baseline gap-1.5">
+          {promo.oldPrice && (
+            <span className="text-[13px] text-ink-3 line-through t-num">{tenge(promo.oldPrice)}</span>
+          )}
+          <span className="text-[18px] font-semibold leading-none tracking-[-0.024em] text-ink t-num">
+            {tenge(promo.pricePerPerson)}
+          </span>
+        </div>
+      </button>
     </article>
   );
 }

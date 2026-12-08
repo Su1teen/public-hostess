@@ -18,8 +18,8 @@ import {
   spring,
   useOpen,
 } from "@/components/ui";
-import { userStore } from "@/lib/store";
-import { cx, haptic, timeAgo } from "@/lib/utils";
+import { liveFollowersCount, userStore } from "@/lib/store";
+import { compact, cx, haptic, timeAgo } from "@/lib/utils";
 
 /**
  * 2 кристально понятных раздела:
@@ -131,7 +131,9 @@ export function Saved() {
                                 <VenueAvatar venue={v} size={42} ring />
                                 <span className="min-w-0">
                                   <span className="block truncate text-[14.5px] font-semibold">{v.name}</span>
-                                  <span className="block truncate text-[12px] text-ink-3">{v.cuisine}</span>
+                                  <span className="block truncate text-[12px] text-ink-3 t-num">
+                                    {compact(liveFollowersCount(v, s.subscriptions))} подписчиков · {v.cuisine}
+                                  </span>
                                 </span>
                               </button>
                               <SubscribeButton venue={v} compact />

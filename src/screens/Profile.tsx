@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { BarChart3, Bell, ChevronRight, Copy, Crown, Download, Map, Send, UserPlus } from "lucide-react";
+import { BarChart3, Bell, Building2, ChevronRight, Copy, Crown, Download, Map, Send, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { friends, ME } from "@/data/meta";
@@ -247,10 +247,20 @@ export function Profile() {
               </div>
             </div>
 
-            {/* Отдельный блок для владельцев заведений */}
+            {/* Отдельный блок для владельцев заведений (Studio остаётся неизменным как референс) */}
             <div className="mt-6 px-5">
               <div className="mb-2 px-1 text-[12.5px] font-semibold text-ink-3">Для заведений</div>
-              <div className="overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
+              <div className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
+                <Row
+                  icon={<Building2 className="size-[18px] text-[#800020]" strokeWidth={ICON_STROKE} />}
+                  title="Войти как бизнес"
+                  sub="Очередь постов, креативы, аналитика, брони и ИИ"
+                  onClick={() => {
+                    haptic(8);
+                    actions.setRole("business");
+                    navigate("/biz");
+                  }}
+                />
                 <Row
                   icon={<BarChart3 className="size-[18px] text-ink" strokeWidth={ICON_STROKE} />}
                   title="Hostess Studio"

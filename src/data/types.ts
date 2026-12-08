@@ -24,6 +24,14 @@ export type MenuItem = {
   name: string;
   price: number;
   desc?: string;
+  /** Фото товара (для каталога одежды и премиальных позиций) */
+  photo?: string;
+  /** Старая цена при скидке */
+  oldPrice?: number;
+  /** Размеры / варианты (например S, M, L или 40–44) */
+  sizes?: string[];
+  /** Короткий бейдж (например «Хит», «−20%», «Новинка») */
+  tag?: string;
 };
 
 export type MenuSection = {

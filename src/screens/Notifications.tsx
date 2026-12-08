@@ -40,7 +40,10 @@ export function Notifications() {
             <button
               key={n.id}
               type="button"
-              onClick={() => v && navigate(`/venue/${v.id}`)}
+              onClick={() => {
+                if (n.bookingId) navigate(`/booking/confirm/${n.bookingId}`);
+                else if (v) navigate(`/venue/${v.id}`);
+              }}
               className={cx(
                 "press flex w-full items-start gap-3 rounded-[20px] p-3.5 text-left shadow-[var(--shadow-hairline)]",
                 !n.read ? "bg-accent-soft/75" : "bg-surface",

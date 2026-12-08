@@ -1,6 +1,7 @@
 import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from "motion/react";
-import { Check, Crown, MapPin, Nfc, Package, QrCode, Smartphone, Ticket as TicketIcon, X } from "lucide-react";
+import { CalendarCheck2, Check, Crown, MapPin, Nfc, Package, QrCode, Smartphone, Ticket as TicketIcon, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router";
 import { cityEvents, dropById, loyaltyCards } from "@/data/experiences";
 import { venueById } from "@/data/venues";
 import type { LoyaltyCard } from "@/data/types";
@@ -20,6 +21,8 @@ export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => v
   const [selectedCard, setSelectedCard] = useState<LoyaltyCard | null>(null);
   const [fanned, setFanned] = useState(false);
   const open = useOpen();
+  const navigate = useNavigate();
+  const activeBookings = s.bookings.filter((b) => b.status !== "declined");
 
   const totalPoints = loyaltyCards.reduce((sum, c) => sum + c.points, 0);
   const totalVisits = loyaltyCards.reduce((sum, c) => sum + c.visits, 0) + s.reservedDrops.length;
@@ -43,11 +46,58 @@ export function WalletStack({ onOpenDrop }: { onOpenDrop?: (dropId: string) => v
         }}
       />
 
-      {/* 2. Активные пропуска на сегодня (только если есть брони/билеты) */}
-      {(s.reservedDrops.length > 0 || s.bookedEvents.length > 0) && (
+      {/* 2. Активные пропуска и брони на сегодня */}
+      {(s.reservedDrops.length > 0 || s.bookedEvents.length > 0 || activeBookings.length > 0) && (
         <section>
           <h2 className="t-title mb-3">На сегодня</h2>
           <div className="space-y-2.5">
+            {activeBookings.map((b) => {
+              const v = venueById[b.venueId];
+              if (!v) return null;
+              const isConfirmed = b.status === "confirmed";
+              const isLinkReady = b.status === "link_sent";
+              return (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => navigate(isLinkReady || isConfirmed ? `/booking/confirm/${b.id}` : `/venue/${v.id}`)}
+                  className="press flex w-full items-center gap-3 rounded-[22px] bg-surface p-3 text-left shadow-[var(--shadow-soft)]"
+                >
+                  <Img src={v.photos[0]} w={120} h={120} className="size-14 shrink-0 rounded-[14px] object-cover" />
+                  <div className="min-w-0 flex-1">
+                    <div
+                      className={cx(
+                        "flex items-center gap-1.5 text-[11.5px] font-semibold",
+                        isConfirmed ? "text-live" : isLinkReady ? "text-[#800020]" : "text-ink-3",
+                      )}
+                    >
+                      <CalendarCheck2 className="size-3" />
+                      {isConfirmed
+                        ? "Бронь подтверждена"
+                        : isLinkReady
+                          ? "Нужно подтвердить бронь"
+                          : "Ожидает оплаты в WhatsApp"}
+                    </div>
+                    <div className="truncate text-[14.5px] font-semibold text-ink">{v.name}</div>
+                    <div className="text-[12px] text-ink-3 t-num">
+                      {b.day}, {b.time} · {b.guests} чел.
+                    </div>
+                  </div>
+                  <span
+                    className={cx(
+                      "shrink-0 rounded-full px-3 py-1.5 text-[11.5px] font-semibold",
+                      isConfirmed
+                        ? "bg-live-soft text-live"
+                        : isLinkReady
+                          ? "bg-[#800020] text-white"
+                          : "bg-paper text-ink-2",
+                    )}
+                  >
+                    {isConfirmed ? "Готово" : isLinkReady ? "Подтвердить" : "Открыть"}
+                  </span>
+                </button>
+              );
+            })}
             {s.reservedDrops.map((r) => {
               const d = dropById[r.dropId];
               if (!d) return null;

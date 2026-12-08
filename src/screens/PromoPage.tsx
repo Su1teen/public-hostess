@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
-import { ArrowUpRight, CalendarClock, Check, MapPin, QrCode, Send, UserPlus, UtensilsCrossed } from "lucide-react";
+import { ArrowUpRight, CalendarClock, Check, Clock, MapPin, QrCode, Send, ShoppingBag, UserPlus, UtensilsCrossed } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router";
 import { promoById } from "@/data/promos";
@@ -18,13 +18,15 @@ import {
   ProgressiveBlur,
   RollNumber,
   SaveButton,
+  SubscribeButton,
   VenueAvatar,
   spring,
   toast,
   useOpen,
 } from "@/components/ui";
 import { track, useDwell } from "@/lib/analytics";
-import { cx, daysLeft, distanceKm, haptic, kmLabel, quoteText, savedVerb, tenge, typograph } from "@/lib/utils";
+import { liveFollowersCount, userStore } from "@/lib/store";
+import { compact, cx, daysLeft, distanceKm, haptic, kmLabel, quoteText, savedVerb, tenge, typograph } from "@/lib/utils";
 import { staticMap } from "@/lib/map";
 
 const PARTY_SIZES = [1, 2, 4, 6] as const;
@@ -42,6 +44,7 @@ export function PromoPage() {
   const [guests, setGuests] = useState<number>(promo?.moods.includes("date") ? 2 : 1);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [couponActive, setCouponActive] = useState(false);
+  const subs = userStore.use((s) => s.subscriptions);
 
   useDwell(promo?.venueId, promo?.id);
   useEffect(() => {
@@ -59,6 +62,7 @@ export function PromoPage() {
     );
 
   const v = venueById[promo.venueId];
+  const followers = liveFollowersCount(v, subs);
   const savedBy = friends.filter((f) => f.savedPromoIds.includes(promo.id));
   const totalPrice = promo.pricePerPerson * guests;
   const totalSavings = promo.oldPrice ? (promo.oldPrice - promo.pricePerPerson) * guests : 0;
@@ -186,40 +190,55 @@ export function PromoPage() {
             </div>
           </div>
 
-          {/* Карточка заведения + быстрый переход к меню */}
-          <div
-            role="button"
-            tabIndex={0}
-            onClick={() => open.venue(v)}
-            onKeyDown={(e) => e.key === "Enter" && open.venue(v)}
-            className="press mt-3.5 flex w-full cursor-pointer items-center gap-3 rounded-[22px] bg-surface p-3 text-left shadow-[var(--shadow-soft)]"
-          >
-            <VenueAvatar venue={v} size={46} ring />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[15.5px] font-semibold tracking-[-0.015em]">{v.name}</div>
-              <div className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-ink-2">
-                <span className="shrink-0 font-semibold text-ink t-num">★ {v.rating}</span>
-                <span className="text-ink-3">·</span>
-                <span className="truncate">{v.cuisine}</span>
+          {/* Карточка заведения + число подписчиков + подписка + быстрый переход к меню / товарам */}
+          <div className="mt-3.5 rounded-[22px] bg-surface p-3.5 shadow-[var(--shadow-soft)]">
+            <div
+              role="button"
+              tabIndex={0}
+              onClick={() => open.venue(v)}
+              onKeyDown={(e) => e.key === "Enter" && open.venue(v)}
+              className="press flex w-full cursor-pointer items-center gap-3 text-left"
+            >
+              <VenueAvatar venue={v} size={46} ring />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-[15.5px] font-semibold tracking-[-0.015em]">{v.name}</div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12.5px] text-ink-2 t-num">
+                  <span className="shrink-0 font-semibold text-ink">★ {v.rating}</span>
+                  <span className="text-ink-3">·</span>
+                  <span className="truncate">{compact(followers)} подписчиков</span>
+                </div>
               </div>
+              <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-paper px-3 text-[12px] font-semibold text-ink">
+                {v.category === "clothes" ? (
+                  <>
+                    <ShoppingBag className="size-3.5 text-ink-2" /> Товары
+                  </>
+                ) : v.menu && v.menu.length > 0 ? (
+                  <>
+                    <UtensilsCrossed className="size-3.5 text-ink-2" /> Меню
+                  </>
+                ) : (
+                  "О месте"
+                )}
+              </span>
             </div>
-            <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-paper px-3 text-[12px] font-semibold text-ink">
-              {v.menu && v.menu.length > 0 ? (
-                <>
-                  <UtensilsCrossed className="size-3.5 text-ink-2" /> Меню
-                </>
-              ) : (
-                "О месте"
-              )}
-            </span>
+            <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3">
+              <span className="truncate text-[12px] text-ink-3">Акции места выше в ленте</span>
+              <SubscribeButton venue={v} compact />
+            </div>
           </div>
 
-          {/* Единый компактный блок: время, адрес, условия и внешняя ссылка */}
+          {/* Вся детальная информация по акции и заведению (время работы, расписание, адрес, условия) */}
           <div className="mt-4 space-y-3.5 rounded-[22px] bg-surface p-4 shadow-[var(--shadow-hairline)]">
             <Row
               icon={<CalendarClock className="size-[18px]" strokeWidth={ICON_STROKE} />}
               title={promo.schedule}
               sub={`Действует до ${new Date(promo.validUntil).toLocaleDateString("ru-RU", { day: "numeric", month: "long" })}`}
+            />
+            <Row
+              icon={<Clock className="size-[18px]" strokeWidth={ICON_STROKE} />}
+              title={`Часы работы: ${v.hours}`}
+              sub={v.cuisine}
             />
             <Row
               icon={<MapPin className="size-[18px]" strokeWidth={ICON_STROKE} />}

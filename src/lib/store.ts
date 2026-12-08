@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import type { Venue } from "@/data/types";
 
 /** Крошечный persistent-стор на localStorage + useSyncExternalStore. */
 export function createStore<T>(key: string, initial: T) {
@@ -32,12 +33,15 @@ export function createStore<T>(key: string, initial: T) {
   return { get, set, subscribe, use };
 }
 
+export type AppRole = "guest" | "business" | null;
+
 export type AppNotification = {
   id: string;
   title: string;
   body: string;
   venueId?: string;
   promoId?: string;
+  bookingId?: string;
   at: number;
   read?: boolean;
 };
@@ -55,10 +59,32 @@ export type BookedEvent = {
   bookedAt: number;
 };
 
+export type BookingStatus = "whatsapp_sent" | "link_sent" | "confirmed" | "declined";
+
+export type TableBooking = {
+  id: string;
+  venueId: string;
+  day: string;
+  time: string;
+  guests: number;
+  guestName: string;
+  note?: string;
+  prepaymentAmount: number;
+  status: BookingStatus;
+  createdAt: number;
+  linkSentAt?: number;
+  confirmedAt?: number;
+};
+
+export const INITIAL_SUBSCRIPTIONS = ["khlebnaya", "panorama-18"];
+
 type UserState = {
+  role: AppRole;
   savedPromos: string[];
   favVenues: string[];
   subscriptions: string[];
+  seenStories: string[];
+  bookings: TableBooking[];
   notifications: AppNotification[];
   invited: string[];
   onboarded: boolean;
@@ -69,10 +95,26 @@ type UserState = {
   walletPassAdded: boolean;
 };
 
-export const userStore = createStore<UserState>("ph.user.v2", {
+export const userStore = createStore<UserState>("ph.user.v3", {
+  role: null,
   savedPromos: ["panorama-sunset-set", "orangery-date"],
   favVenues: ["panorama-18", "khlebnaya"],
-  subscriptions: ["khlebnaya", "panorama-18"],
+  subscriptions: [...INITIAL_SUBSCRIPTIONS],
+  seenStories: [],
+  bookings: [
+    {
+      id: "bk-pech7",
+      venueId: "pech",
+      day: "Сегодня",
+      time: "20:00",
+      guests: 4,
+      guestName: "Айгерим",
+      note: "Столик у окна на террасе",
+      prepaymentAmount: 10000,
+      status: "whatsapp_sent",
+      createdAt: Date.now() - 1000 * 60 * 18,
+    },
+  ],
   notifications: [
     {
       id: "drop-alert",
@@ -84,7 +126,7 @@ export const userStore = createStore<UserState>("ph.user.v2", {
     {
       id: "welcome",
       title: "Добро пожаловать в Hostess",
-      body: "Подпишитесь на любимые места — пришлём, когда появятся вечерние дропы или новые скидки.",
+      body: "Подпишитесь на любимые места — они будут появляться в ленте выше и чаще.",
       at: Date.now() - 1000 * 60 * 48,
     },
   ],
@@ -97,12 +139,84 @@ export const userStore = createStore<UserState>("ph.user.v2", {
   walletPassAdded: false,
 });
 
+/** Актуальное число подписчиков заведения с учётом подписки текущего пользователя. */
+export function liveFollowersCount(venue: Pick<Venue, "id" | "followers">, subscriptions: string[]): number {
+  const wasInitial = INITIAL_SUBSCRIPTIONS.includes(venue.id);
+  const isNow = subscriptions.includes(venue.id);
+  if (isNow && !wasInitial) return venue.followers + 1;
+  if (!isNow && wasInitial) return Math.max(0, venue.followers - 1);
+  return venue.followers;
+}
+
 const toggleIn = (arr: string[], id: string) => (arr.includes(id) ? arr.filter((x) => x !== id) : [id, ...arr]);
 
 export const actions = {
+  setRole: (role: AppRole) => userStore.set((s) => ({ ...s, role })),
   toggleSave: (promoId: string) => userStore.set((s) => ({ ...s, savedPromos: toggleIn(s.savedPromos, promoId) })),
   toggleFav: (venueId: string) => userStore.set((s) => ({ ...s, favVenues: toggleIn(s.favVenues, venueId) })),
   toggleSub: (venueId: string) => userStore.set((s) => ({ ...s, subscriptions: toggleIn(s.subscriptions, venueId) })),
+  markStorySeen: (venueId: string) =>
+    userStore.set((s) =>
+      s.seenStories.includes(venueId) ? s : { ...s, seenStories: [...s.seenStories, venueId] },
+    ),
+  resetStories: () => userStore.set((s) => ({ ...s, seenStories: [] })),
+  createBooking: (input: {
+    venueId: string;
+    day: string;
+    time: string;
+    guests: number;
+    guestName: string;
+    note?: string;
+    prepaymentAmount: number;
+  }) => {
+    const id = `bk-${Math.random().toString(36).slice(2, 8)}`;
+    const booking: TableBooking = {
+      id,
+      ...input,
+      status: "whatsapp_sent",
+      createdAt: Date.now(),
+    };
+    userStore.set((s) => ({
+      ...s,
+      bookings: [booking, ...s.bookings],
+    }));
+    return booking;
+  },
+  sendBookingConfirmLink: (bookingId: string, venueName?: string) =>
+    userStore.set((s) => {
+      const target = s.bookings.find((b) => b.id === bookingId);
+      if (!target) return s;
+      const updated = s.bookings.map((b) =>
+        b.id === bookingId ? { ...b, status: "link_sent" as const, linkSentAt: Date.now() } : b,
+      );
+      const notif: AppNotification = {
+        id: `bk-link-${Date.now()}`,
+        title: `${venueName ?? "Ресторан"}: подтвердите бронь`,
+        body: `Предоплата получена. Нажмите, чтобы подтвердить столик на ${target.day.toLowerCase()}, ${target.time} (${target.guests} чел.).`,
+        venueId: target.venueId,
+        bookingId,
+        at: Date.now(),
+      };
+      return {
+        ...s,
+        bookings: updated,
+        notifications: [notif, ...s.notifications].slice(0, 50),
+      };
+    }),
+  confirmBooking: (bookingId: string) =>
+    userStore.set((s) => ({
+      ...s,
+      bookings: s.bookings.map((b) =>
+        b.id === bookingId ? { ...b, status: "confirmed" as const, confirmedAt: Date.now() } : b,
+      ),
+    })),
+  declineBooking: (bookingId: string) =>
+    userStore.set((s) => ({
+      ...s,
+      bookings: s.bookings.map((b) =>
+        b.id === bookingId ? { ...b, status: "declined" as const } : b,
+      ),
+    })),
   pushNotification: (n: Omit<AppNotification, "id" | "at">) =>
     userStore.set((s) => ({
       ...s,

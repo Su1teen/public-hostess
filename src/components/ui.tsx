@@ -613,6 +613,7 @@ export function Img({
       loading={eager ? "eager" : "lazy"}
       decoding="async"
       onLoad={() => setLoaded(true)}
+      onError={() => setLoaded(true)}
       className={cx(
         "bg-stone transition-opacity duration-200",
         loaded ? "opacity-100" : "opacity-0",

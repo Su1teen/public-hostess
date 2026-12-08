@@ -19,7 +19,7 @@ const gis = (q: string): Cta => ({
   url: `https://2gis.kz/astana/search/${encodeURIComponent(q)}`,
 });
 
-export const realClothesVenues: Venue[] = [
+const rawClothesVenues: Venue[] = [
   {
     id: "qazaq-republic",
     name: "Qazaq Republic",
@@ -1237,18 +1237,18 @@ export const realClothesVenues: Venue[] = [
 ];
 
 const ctaSite = (venueId: string, label = "Перейти на сайт"): Cta => {
-  const s = realClothesVenues.find((v) => v.id === venueId)?.socials.find((c) => c.kind === "site");
-  const fallback = realClothesVenues.find((v) => v.id === venueId)!.socials[0];
+  const s = rawClothesVenues.find((v) => v.id === venueId)?.socials.find((c) => c.kind === "site");
+  const fallback = rawClothesVenues.find((v) => v.id === venueId)!.socials[0];
   return s ? { ...s, label } : { ...fallback, label };
 };
 
 const ctaIg = (venueId: string, label = "Открыть в Instagram"): Cta => {
-  const s = realClothesVenues.find((v) => v.id === venueId)?.socials.find((c) => c.kind === "instagram");
-  const fallback = realClothesVenues.find((v) => v.id === venueId)!.socials[0];
+  const s = rawClothesVenues.find((v) => v.id === venueId)?.socials.find((c) => c.kind === "instagram");
+  const fallback = rawClothesVenues.find((v) => v.id === venueId)!.socials[0];
   return s ? { ...s, label } : { ...fallback, label };
 };
 
-export const realClothesPromos: Promo[] = [
+const rawClothesPromos: Promo[] = [
   {
     id: "clothes-qr-club",
     venueId: "qazaq-republic",
@@ -1738,3 +1738,146 @@ export const realClothesPromos: Promo[] = [
     saves: 670,
   },
 ];
+
+const BRAND_GALLERY: Record<string, [string, string, string]> = {
+  "qazaq-republic": [p("hoodie1"), p("tshirt1"), p("clothes")],
+  "zara-mega": [p("blazer1"), p("coat1"), p("clothes")],
+  "massimo-dutti": [p("coat1"), p("shirt1"), p("blazer1")],
+  "pull-and-bear": [p("denim1"), p("hoodie2"), p("jacket1")],
+  "bershka-mega": [p("jacket1"), p("denim1"), p("clothes2")],
+  "stradivarius-mega": [p("dress1"), p("sweater1"), p("bag1")],
+  "oysho-mega": [p("sportwear1"), p("sweater1"), p("clothes2")],
+  "hm-mega": [p("clothes"), p("sweater1"), p("jeans1")],
+  "12-storeez": [p("coat1"), p("sweater1"), p("blazer1")],
+  "nike-mega": [p("nike1"), p("sneakers"), p("nike3")],
+  "puma-mega": [p("puma1"), p("puma2"), p("sportwear1")],
+  "adidas-keruen": [p("adidas1"), p("adidas2"), p("adidasRun")],
+  "mango-abudhabi": [p("blazer1"), p("dress1"), p("coat1")],
+  "lime-abudhabi": [p("blazer1"), p("coat1"), p("dress1")],
+  "reserved-abudhabi": [p("sweater1"), p("jeans1"), p("clothes")],
+  "colins-abudhabi": [p("jeans1"), p("denim1"), p("shirt1")],
+  "viled-talan": [p("coat1"), p("bag1"), p("blazer1")],
+  "new-balance-khanshatyr": [p("nb1"), p("nb2"), p("nb3")],
+  "intertop-khanshatyr": [p("boots1"), p("nb2"), p("coat1")],
+  "superstep-khanshatyr": [p("nb1"), p("adidas2"), p("nike1")],
+  "lc-waikiki-khanshatyr": [p("clothes2"), p("tshirt1"), p("jeans1")],
+  "koton-khanshatyr": [p("sweater1"), p("coat1"), p("clothes2")],
+  "defacto-khanshatyr": [p("hoodie2"), p("jeans1"), p("jacket1")],
+  "us-polo-khanshatyr": [p("shirt1"), p("sweater1"), p("clothes")],
+  "sportmaster-keruencity": [p("sportwear1"), p("jacket1"), p("adidasRun")],
+  "respect-old": [p("boots1"), p("bag1"), p("coat1")],
+  "befree-astanamall": [p("hoodie1"), p("denim1"), p("tshirt1")],
+};
+
+function productPhotoFor(venueId: string, itemName: string, idx: number): string {
+  const n = itemName.toLowerCase();
+  // Строгое соответствие брендов кроссовок (никакого Nike на Adidas и наоборот!)
+  if (venueId === "nike-mega") {
+    if (n.includes("dunk") || n.includes("max")) return p("nike3");
+    if (n.includes("pegasus") || n.includes("бег")) return p("sneakers");
+    if (n.includes("худи") || n.includes("fleece")) return p("hoodie2");
+    if (n.includes("футбол")) return p("tshirt1");
+    return p("nike1");
+  }
+  if (venueId === "adidas-keruen") {
+    if (n.includes("ultraboost") || n.includes("бег")) return p("adidasRun");
+    if (n.includes("campus") || n.includes("superstar")) return p("adidas2");
+    if (n.includes("олимпий") || n.includes("брюки")) return p("sportwear1");
+    return p("adidas1");
+  }
+  if (venueId === "new-balance-khanshatyr") {
+    if (n.includes("530") || n.includes("327")) return p("nb2");
+    if (n.includes("9060") || n.includes("1906")) return p("nb3");
+    if (n.includes("худи") || n.includes("штаны")) return p("hoodie2");
+    return p("nb1");
+  }
+  if (venueId === "puma-mega") {
+    if (n.includes("худи")) return p("hoodie2");
+    if (n.includes("футбол")) return p("tshirt1");
+    if (n.includes("костюм")) return p("sportwear1");
+    if (n.includes("palermo") || n.includes("suede")) return p("puma2");
+    return p("puma1");
+  }
+  // Общие категории одежды и обуви (нейтральные без чужих логотипов)
+  if (n.includes("ботин") || n.includes("лофер") || n.includes("туфл") || n.includes("ботильон")) return p("boots1");
+  if (n.includes("кроссов") || n.includes("кеды")) {
+    return idx % 2 === 0 ? p("nb1") : p("adidas2");
+  }
+  if (n.includes("худи") || n.includes("толстов") || n.includes("свитшот")) return idx % 2 === 0 ? p("hoodie1") : p("hoodie2");
+  if (n.includes("футбол") || n.includes("топ") || n.includes("поло")) return p("tshirt1");
+  if (n.includes("джинс") || n.includes("деним")) return idx % 2 === 0 ? p("jeans1") : p("denim1");
+  if (n.includes("пальто") || n.includes("тренч")) return p("coat1");
+  if (n.includes("блейзер") || n.includes("пиджак") || n.includes("жакет") || n.includes("костюм")) return p("blazer1");
+  if (n.includes("куртк") || n.includes("бомбер") || n.includes("пуховик") || n.includes("парка")) return p("jacket1");
+  if (n.includes("рубаш")) return p("shirt1");
+  if (n.includes("свитер") || n.includes("джемпер") || n.includes("кардиган") || n.includes("халат") || n.includes("пижам")) return p("sweater1");
+  if (n.includes("платье")) return p("dress1");
+  if (n.includes("сумк") || n.includes("шоппер") || n.includes("рюкзак")) return p("bag1");
+  if (n.includes("легинс") || n.includes("термо")) return p("sportwear1");
+  return BRAND_GALLERY[venueId]?.[idx % 3] ?? p("clothes");
+}
+
+function sizesFor(sectionTitle: string, itemName: string): string[] {
+  const n = `${sectionTitle} ${itemName}`.toLowerCase();
+  if (
+    n.includes("кроссов") ||
+    n.includes("кеды") ||
+    n.includes("обув") ||
+    n.includes("ботин") ||
+    n.includes("лофер") ||
+    n.includes("туфл") ||
+    n.includes("ботильон") ||
+    n.includes("air force") ||
+    n.includes("air max") ||
+    n.includes("dunk") ||
+    n.includes("pegasus") ||
+    n.includes("samba") ||
+    n.includes("gazelle") ||
+    n.includes("campus") ||
+    n.includes("ultraboost") ||
+    n.includes("574") ||
+    n.includes("530") ||
+    n.includes("9060") ||
+    n.includes("rs-x") ||
+    n.includes("palermo") ||
+    n.includes("converse") ||
+    n.includes("asics") ||
+    n.includes("hoka")
+  ) {
+    return ["38", "39", "40", "41", "42", "43"];
+  }
+  if (n.includes("сумк") || n.includes("шоппер") || n.includes("кепк") || n.includes("парфюм") || n.includes("шарф") || n.includes("уход") || n.includes("спрей") || n.includes("носки") || n.includes("рюкзак")) {
+    return ["One Size"];
+  }
+  if (n.includes("детск")) return ["110", "122", "134", "146"];
+  return ["XS", "S", "M", "L", "XL"];
+}
+
+export const realClothesVenues: Venue[] = rawClothesVenues.map((v) => {
+  const gallery = BRAND_GALLERY[v.id];
+  let itemIdx = 0;
+  return {
+    ...v,
+    photos: gallery ? [...gallery] : v.photos,
+    menu: v.menu?.map((sec) => ({
+      ...sec,
+      items: sec.items.map((it) => {
+        const idx = itemIdx++;
+        return {
+          ...it,
+          photo: it.photo ?? productPhotoFor(v.id, it.name, idx),
+          sizes: it.sizes ?? sizesFor(sec.title, it.name),
+          tag: it.tag ?? (idx === 0 ? "Хит" : idx === 1 ? "В наличии" : undefined),
+        };
+      }),
+    })),
+  };
+});
+
+export const realClothesPromos: Promo[] = rawClothesPromos.map((pr) => {
+  const gallery = BRAND_GALLERY[pr.venueId];
+  return {
+    ...pr,
+    photo: gallery ? gallery[0] : pr.photo,
+  };
+});

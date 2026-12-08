@@ -29,7 +29,12 @@ export function BottomNav({
   onOpenAi: () => void;
 }) {
   const navigate = useNavigate();
-  const badgeCount = userStore.use((s) => s.reservedDrops.length + s.bookedEvents.length);
+  const badgeCount = userStore.use(
+    (s) =>
+      s.reservedDrops.length +
+      s.bookedEvents.length +
+      s.bookings.filter((b) => b.status === "link_sent" || b.status === "confirmed").length,
+  );
 
   return (
     <nav

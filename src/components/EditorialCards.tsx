@@ -2,7 +2,7 @@ import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring, 
 import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Crown, MapPin, Ticket, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { cityEvents, nativeStories } from "@/data/experiences";
-import { districtById, friends } from "@/data/meta";
+import { friends } from "@/data/meta";
 import { promoById } from "@/data/promos";
 import { venueById } from "@/data/venues";
 import { sized } from "@/data/images";
@@ -10,7 +10,7 @@ import type { CityEvent, NativeStory, Promo, TimeYieldOffer } from "@/data/types
 import qrcodegen from "@/lib/qrcodegen";
 import { actions, userStore } from "@/lib/store";
 import { track } from "@/lib/analytics";
-import { cx, distanceKm, haptic, kmLabel, plural, tenge, typograph } from "@/lib/utils";
+import { cx, haptic, plural, tenge, typograph } from "@/lib/utils";
 import { AppPortal, Img, RollNumber, SaveButton, VenueAvatar, spring, toast, useOpen } from "./ui";
 
 /**
@@ -52,12 +52,7 @@ export function EditorialPosterCard({ promo, hero = false }: { promo: Promo; her
               className="press frost-dark flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-left"
             >
               <VenueAvatar venue={v} size={26} />
-              <span className="min-w-0">
-                <span className="block truncate text-[12.5px] font-semibold leading-tight text-white">{v.name}</span>
-                <span className="block text-[10.5px] leading-tight text-white/70">
-                  {districtById[v.districtId].name} · {kmLabel(distanceKm(v.coords))}
-                </span>
-              </span>
+              <span className="truncate text-[13px] font-semibold leading-tight text-white">{v.name}</span>
             </button>
             <div onClick={(e) => e.stopPropagation()}>
               <SaveButton promo={promo} variant="glass" />
@@ -65,43 +60,28 @@ export function EditorialPosterCard({ promo, hero = false }: { promo: Promo; her
           </div>
 
           {/* Нижний прогрессивный стеклянный скрам (строго обрезан по радиусу 30px) */}
-          <div className="glass-bleed pointer-events-none absolute inset-x-0 bottom-0 h-[50%] rounded-b-[30px] bg-gradient-to-t from-black/82 via-black/45 to-transparent" />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[56%] rounded-b-[30px] bg-gradient-to-t from-black/86 via-black/32 to-transparent" />
+          <div className="glass-bleed pointer-events-none absolute inset-x-0 bottom-0 h-[44%] rounded-b-[30px] bg-gradient-to-t from-black/82 via-black/42 to-transparent" />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[50%] rounded-b-[30px] bg-gradient-to-t from-black/86 via-black/30 to-transparent" />
 
-          {/* Чистая журнальная композиция с контрастом 6:1 */}
+          {/* Чистая композиция без расписаний и лишнего текста: выгода + что + цена */}
           <div className="absolute inset-x-5 bottom-5">
-            <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
-              <span className="text-[36px] font-semibold leading-none tracking-[-0.04em] text-white t-num">
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="text-[38px] font-semibold leading-none tracking-[-0.04em] text-white t-num">
                 {promo.badge}
               </span>
-              <span className="whitespace-nowrap text-[12.5px] font-medium text-white/75">{promo.schedule}</span>
-            </div>
-
-            <h2 className="mt-2.5 text-[27px] font-semibold leading-[1.07] tracking-[-0.03em] text-balance text-white">
-              {typograph(promo.title)}
-            </h2>
-            <p className="mt-1.5 line-clamp-1 text-[14px] text-white/78">{typograph(promo.subtitle)}</p>
-
-            <div className="mt-4 flex items-center justify-between gap-3 border-t border-white/15 pt-3.5">
               <div className="flex items-baseline gap-2">
-                <span className="text-[18px] font-semibold tracking-[-0.02em] text-white t-num">
+                {promo.oldPrice && (
+                  <span className="text-[13px] text-white/55 line-through t-num">{tenge(promo.oldPrice)}</span>
+                )}
+                <span className="text-[20px] font-semibold tracking-[-0.02em] text-white t-num">
                   {tenge(promo.pricePerPerson)}
                 </span>
-                {promo.oldPrice && (
-                  <span className="text-[12.5px] text-white/50 line-through t-num">{tenge(promo.oldPrice)}</span>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                <button
-                  type="button"
-                  onClick={() => open.promo(promo)}
-                  className="press h-10 rounded-full bg-white px-5 text-[13px] font-semibold text-ink shadow-md"
-                >
-                  Подробнее
-                </button>
               </div>
             </div>
+
+            <h2 className="mt-2.5 text-[25px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance text-white">
+              {typograph(promo.title)}
+            </h2>
           </div>
         </div>
       </motion.div>
