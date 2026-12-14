@@ -30,7 +30,7 @@ const compactNum = (n: number) => (n >= 1000 ? `${(n / 1000).toFixed(1).replace(
 const AI_PHOTOS: Record<StudioData["vertical"], PhotoKey[]> = {
   food: ["steakFries", "brunchTable", "pizzaTop", "chefHands", "cocktailsTrio", "pancakes", "eggsAvocado", "wraps", "cafeNight"],
   service: ["spaPool", "makeup", "detailing", "carwash3", "barber", "spa2", "gaming2"],
-  retail: ["clothes", "clothes2", "sneakers", "coffeeBag"],
+  retail: ["clothes", "clothes2", "sneakers", "techStore", "smartphone", "laptop", "headphones"],
 };
 
 function specFromDraft(d: StudioData, draft: PromoDraft): CreativeSpec {

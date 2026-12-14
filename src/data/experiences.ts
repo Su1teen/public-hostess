@@ -1,6 +1,7 @@
 import { venueById } from "./venues";
 import { photo as p } from "./images";
 import { sxodimAstanaEvents } from "./real/events";
+import { wave2CityEvents } from "./real/wave2Events";
 import type {
   CityEvent,
   EveningDrop,
@@ -134,10 +135,10 @@ export const timeYieldOffers: TimeYieldOffer[] = [
 ];
 
 /**
- * 27 реальных актуальных событий Астаны с Sxodim.com:
- * Всегда открывается на активных событиях — концерты, стендапы, театр, выставки, киноужины.
+ * 52 реальных события Астаны с Sxodim.com и Ticketon:
+ * свежая декабрьско-январская волна выводится первой, более ранние — ниже.
  */
-export const cityEvents: CityEvent[] = sxodimAstanaEvents;
+export const cityEvents: CityEvent[] = [...wave2CityEvents, ...sxodimAstanaEvents];
 
 /**
  * Интерактивные нативные промо-истории (формат Fever × Apple Today × Monocle):

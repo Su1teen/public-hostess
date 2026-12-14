@@ -10,10 +10,11 @@ import type { CityEvent, EveningDrop, Promo, Venue } from "@/data/types";
 import { cx, distanceKm, haptic, kmLabel, plural, tenge } from "@/lib/utils";
 import { AiMark, AppPortal, ICON_STROKE, Img, VenueAvatar, useOpen } from "./ui";
 
-export type FeedSortMode = "recommended" | "nearest" | "discount";
+export type FeedSortMode = "recommended" | "newest" | "nearest" | "discount";
 
 const SORT_OPTIONS: { id: FeedSortMode; label: string }[] = [
   { id: "recommended", label: "Рекомендуемые" },
+  { id: "newest", label: "Сначала новые" },
   { id: "nearest", label: "Рядом" },
   { id: "discount", label: "Больше скидка" },
 ];
@@ -21,14 +22,14 @@ const SORT_OPTIONS: { id: FeedSortMode; label: string }[] = [
 const MOOD_OPTIONS = ["date", "friends", "budget", "view", "party", "breakfast", "family", "late"] as const;
 
 const QUICK_QUERIES = [
+  "Техника",
+  "Sulpak",
   "Pech",
-  "Стейки",
   "Кофе",
   "Автомойка",
   "PS5",
-  "Свидание",
   "Суши",
-  "Завтрак",
+  "Кроссовки",
 ];
 
 type DishHit = { venue: Venue; section: string; name: string; price: number };

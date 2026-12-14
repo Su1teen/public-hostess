@@ -6,6 +6,12 @@ import { realBarVenues, realCoffeeVenues } from "./real/barsAndCoffee";
 import { realClothesVenues } from "./real/clothes";
 import { realAutoVenues, realGamingVenues } from "./real/autoAndGaming";
 import { realFunVenues, realSpaVenues } from "./real/spaAndFun";
+import { realTechVenues } from "./real/tech";
+import { wave2RestaurantVenues } from "./real/wave2Restaurants";
+import { wave2BarVenues, wave2CoffeeVenues } from "./real/wave2BarsCoffee";
+import { wave2ClothesVenues } from "./real/wave2Clothes";
+import { wave2AutoVenues, wave2GamingVenues } from "./real/wave2AutoGaming";
+import { wave2FunVenues, wave2SpaVenues } from "./real/wave2SpaFun";
 import gisSync from "./real/gis-sync.json";
 
 const ig = (handle: string): Cta => ({
@@ -485,6 +491,15 @@ export const seedVenues: Venue[] = [
 ];
 
 const allRawVenues: Venue[] = [
+  ...realTechVenues,
+  ...wave2RestaurantVenues,
+  ...wave2BarVenues,
+  ...wave2CoffeeVenues,
+  ...wave2ClothesVenues,
+  ...wave2AutoVenues,
+  ...wave2GamingVenues,
+  ...wave2SpaVenues,
+  ...wave2FunVenues,
   ...realRestaurantVenues,
   ...realBarVenues,
   ...realCoffeeVenues,

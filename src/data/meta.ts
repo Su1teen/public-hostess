@@ -118,6 +118,7 @@ export const categories: { id: CategoryId; label: string; photo: string }[] = [
   { id: "bar", label: "Бары", photo: p("cocktailBar") },
   { id: "coffee", label: "Кофе", photo: p("coffee") },
   { id: "clothes", label: "Одежда", photo: p("clothes") },
+  { id: "tech", label: "Техника", photo: p("techStore") },
   { id: "auto", label: "Автомойки", photo: p("detailing") },
   { id: "gaming", label: "Комп. клубы", photo: p("gaming") },
   { id: "spa", label: "Спа и бьюти", photo: p("spa") },

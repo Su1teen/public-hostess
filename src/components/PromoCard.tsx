@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import type { Promo } from "@/data/types";
 import { venueById } from "@/data/venues";
 import { track } from "@/lib/analytics";
+import { isFreshPromo } from "@/lib/reco";
 import { userStore } from "@/lib/store";
 import { cx, distanceKm, haptic, kmLabel, shareLink, tenge, typograph } from "@/lib/utils";
 import { Img, SaveButton, SubscribeButton, VenueAvatar, likePromo, toast, useOpen, useImpression } from "./ui";
@@ -114,6 +115,11 @@ export function PromoCard({ promo }: { promo: Promo }) {
           <span className="rounded-full bg-white/96 px-3 py-1.5 text-[14.5px] font-semibold leading-none tracking-[-0.02em] text-ink shadow-sm t-num">
             {promo.badge}
           </span>
+          {isFreshPromo(promo) && (
+            <span className="frost-dark rounded-full px-2.5 py-1.5 text-[11.5px] font-semibold leading-none tracking-[-0.01em] text-white">
+              Новое
+            </span>
+          )}
         </div>
 
         <div className="absolute right-2.5 top-2.5">

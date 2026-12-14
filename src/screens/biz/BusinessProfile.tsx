@@ -101,7 +101,7 @@ export function BusinessProfile() {
   };
 
   const W = WORDS[d.vertical];
-  const isClothes = venue.category === "clothes";
+  const isClothes = venue.category === "clothes" || venue.category === "tech";
 
   return (
     <div className="scroll-y no-scrollbar h-full bg-canvas pb-nav">

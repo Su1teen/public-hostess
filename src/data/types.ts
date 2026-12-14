@@ -1,6 +1,6 @@
 export type LngLat = { lng: number; lat: number };
 
-export type CategoryId = "food" | "bar" | "coffee" | "clothes" | "auto" | "gaming" | "spa" | "fun";
+export type CategoryId = "food" | "bar" | "coffee" | "clothes" | "tech" | "auto" | "gaming" | "spa" | "fun";
 
 export type Mood =
   | "date"
@@ -96,6 +96,8 @@ export type Promo = {
   /** Часы действия сегодня [с, до), 24h. Нет — весь день. */
   hours?: [number, number];
   validUntil: string;
+  /** Дата публикации акции (ISO YYYY-MM-DD): свежие выше в ленте, старые показываются реже. */
+  publishedAt?: string;
   photo: string;
   moods: Mood[];
   conditions: string[];

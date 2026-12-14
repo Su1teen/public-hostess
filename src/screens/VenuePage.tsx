@@ -113,7 +113,7 @@ export function VenuePage() {
 
   const promos = promosOfVenue(v.id);
   const isRestaurant = canBook(v);
-  const isClothes = v.category === "clothes";
+  const isClothes = v.category === "clothes" || v.category === "tech";
   const hasMenu = Boolean(v.menu && v.menu.length > 0);
   const followers = liveFollowersCount(v, subs);
   const fansFriends = friends.filter((f) => f.savedPromoIds.some((pid) => promos.some((p) => p.id === pid)));

@@ -21,7 +21,7 @@ import {
 import { userStore } from "@/lib/store";
 import { businessStore } from "@/lib/businessStore";
 import { cx, distanceKm, haptic, plural } from "@/lib/utils";
-import { rankPromos } from "@/lib/reco";
+import { promoPublishedMs, rankPromos } from "@/lib/reco";
 
 type Lens = "today" | "events";
 
@@ -52,14 +52,16 @@ function buildPage(
   });
 
   let ordered: Promo[];
-  if (sort === "nearest") {
+  if (sort === "newest") {
+    ordered = [...pool].sort((a, b) => promoPublishedMs(b) - promoPublishedMs(a));
+  } else if (sort === "nearest") {
     ordered = [...pool].sort(
       (a, b) => distanceKm(venueById[a.venueId].coords) - distanceKm(venueById[b.venueId].coords),
     );
   } else if (sort === "discount") {
     ordered = [...pool].sort((a, b) => (b.discount ?? 0) - (a.discount ?? 0));
   } else {
-    // «Для вас»: подписки — выше и чаще, лайки формируют вкус (категория, чек, настроение)
+    // «Для вас»: свежие акции выше и чаще (старые затухают), подписки и лайки формируют вкус
     ordered = rankPromos(pool, liked, subscriptions, 3 + (mood?.length ?? 0) + (category?.length ?? 0));
   }
 
@@ -80,6 +82,7 @@ function buildPage(
 
 const SORT_LABELS: Record<FeedSortMode, string> = {
   recommended: "Рекомендуемые",
+  newest: "Сначала новые",
   nearest: "Рядом со мной",
   discount: "Больше скидка",
 };

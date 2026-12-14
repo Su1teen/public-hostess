@@ -10,6 +10,7 @@ import {
   Film,
   Gamepad2,
   Heart,
+  Laptop,
   Plus,
   Send,
   ShoppingBag,
@@ -47,6 +48,7 @@ const CAT_ICONS: Record<CategoryId, ComponentType<{ className?: string; strokeWi
   bar: Wine,
   coffee: Coffee,
   clothes: ShoppingBag,
+  tech: Laptop,
   auto: Car,
   gaming: Gamepad2,
   spa: Sparkles,
@@ -642,9 +644,11 @@ export function scheduleDemoPush(venueId: string) {
     const body =
       v.category === "clothes"
         ? "Новая акция: −20% на новую коллекцию до конца недели"
-        : v.category === "food" || v.category === "bar" || v.category === "coffee"
-          ? "Новая акция: −20% на всё меню до конца недели"
-          : "Новая акция: −20% на все услуги до конца недели";
+        : v.category === "tech"
+          ? "Новая акция: скидки и Kaspi 0·0·12 на хиты техники"
+          : v.category === "food" || v.category === "bar" || v.category === "coffee"
+            ? "Новая акция: −20% на всё меню до конца недели"
+            : "Новая акция: −20% на все услуги до конца недели";
     actions.pushNotification({ title: v.name, body, venueId });
     toast({ title: v.name, body, image: v.photos[0], to: `/venue/${v.id}` });
     haptic(16);

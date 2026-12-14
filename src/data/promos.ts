@@ -6,6 +6,12 @@ import { realBarAndCoffeePromos } from "./real/barsAndCoffee";
 import { realClothesPromos } from "./real/clothes";
 import { realAutoAndGamingPromos } from "./real/autoAndGaming";
 import { realSpaAndFunPromos } from "./real/spaAndFun";
+import { realTechPromos } from "./real/tech";
+import { wave2RestaurantPromos } from "./real/wave2Restaurants";
+import { wave2BarAndCoffeePromos } from "./real/wave2BarsCoffee";
+import { wave2ClothesPromos } from "./real/wave2Clothes";
+import { wave2AutoAndGamingPromos } from "./real/wave2AutoGaming";
+import { wave2SpaAndFunPromos } from "./real/wave2SpaFun";
 
 const ctaIg = (venueId: string, label = "Открыть в Instagram"): Cta => {
   const s = venueById[venueId].socials.find((c) => c.kind === "instagram")!;
@@ -579,6 +585,12 @@ const seedPromos: Promo[] = [
 ];
 
 const allRawPromos: Promo[] = [
+  ...realTechPromos,
+  ...wave2RestaurantPromos,
+  ...wave2BarAndCoffeePromos,
+  ...wave2ClothesPromos,
+  ...wave2AutoAndGamingPromos,
+  ...wave2SpaAndFunPromos,
   ...realRestaurantPromos,
   ...realBarAndCoffeePromos,
   ...realClothesPromos,

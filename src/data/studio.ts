@@ -31,7 +31,7 @@ const round = (n: number, to = 10) => Math.round(n / to) * to;
 /* ─── Словарь вертикалей ────────────────────────────────── */
 export type Vertical = "food" | "service" | "retail";
 export const verticalOf = (c: CategoryId): Vertical =>
-  c === "clothes" ? "retail" : c === "spa" || c === "auto" || c === "gaming" || c === "fun" ? "service" : "food";
+  c === "clothes" || c === "tech" ? "retail" : c === "spa" || c === "auto" || c === "gaming" || c === "fun" ? "service" : "food";
 
 export const WORDS: Record<Vertical, { item: string; items: string; menu: string; guest: string; guests: string; sold: string }> = {
   food: { item: "блюдо", items: "блюда", menu: "Меню", guest: "гость", guests: "гостей", sold: "продано" },
@@ -99,6 +99,12 @@ const FALLBACK: Record<CategoryId, MenuSection[]> = {
     { title: "Коллекция", items: [
       { name: "Пуховик oversize", price: 69990 }, { name: "Худи базовое", price: 19990 }, { name: "Джинсы straight", price: 24990 },
       { name: "Футболка с принтом", price: 9990 }, { name: "Шапка вязаная", price: 7990 }, { name: "Кроссовки", price: 44990 },
+    ] },
+  ],
+  tech: [
+    { title: "Хиты техники", items: [
+      { name: "Смартфон 256 ГБ", price: 349990 }, { name: "Ультрабук 14\"", price: 429990 }, { name: "Наушники с ANC", price: 89990 },
+      { name: "4K QLED ТВ 55\"", price: 279990 }, { name: "Робот-пылесос", price: 159990 }, { name: "Смарт-часы", price: 119990 },
     ] },
   ],
 };
@@ -230,6 +236,7 @@ function hourProfile(c: CategoryId, h: number) {
     case "auto": return 0.7 * g(11, 2.5) + 0.8 * g(17.5, 2);
     case "gaming": return 0.3 * g(15, 2) + 0.95 * g(21, 2.5);
     case "clothes": return 0.45 * g(13, 2.5) + 0.85 * g(18.5, 2.2);
+    case "tech": return 0.5 * g(13.5, 2.5) + 0.9 * g(18.5, 2.3);
     case "fun": return 0.55 * g(13, 2.5) + 0.9 * g(17.5, 2.5);
     default: return 0.75 * g(13, 1.2) + 0.95 * g(19.8, 1.8) + 0.1;
   }
