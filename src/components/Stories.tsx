@@ -8,9 +8,9 @@ import { promosOfVenue } from "@/data/promos";
 import { sized } from "@/data/images";
 import type { Venue } from "@/data/types";
 import { track } from "@/lib/analytics";
-import { actions, userStore } from "@/lib/store";
-import { haptic, quoteText } from "@/lib/utils";
-import { ICON_STROKE, SaveButton, VenueAvatar, spring } from "./ui";
+import { actions, liveFollowersCount, userStore } from "@/lib/store";
+import { compact, haptic, quoteText } from "@/lib/utils";
+import { ICON_STROKE, SaveButton, SubscribeButton, VenueAvatar, spring } from "./ui";
 
 const STORY_MS = 5200;
 
@@ -31,7 +31,10 @@ export function StoriesRow() {
   const [startIdx, setStartIdx] = useState(0);
 
   const visibleVenues = useMemo(() => {
-    const unseen = allStoryVenues.filter((v) => !seen.includes(v.id));
+    // Подписки попадают в сторис всегда (даже если не в топ-20), затем остальные
+    const subVenues = subs.map((id) => venues.find((v) => v.id === id)).filter((v): v is Venue => Boolean(v) && promosOfVenue(v!.id).length > 0);
+    const pool = [...subVenues, ...allStoryVenues.filter((v) => !subs.includes(v.id))];
+    const unseen = pool.filter((v) => !seen.includes(v.id));
     // Подписки всегда первыми в ряду сторис
     return [...unseen].sort((a, b) => {
       const aSub = subs.includes(a.id) ? 1 : 0;
@@ -121,6 +124,7 @@ function StoryViewer({
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
   const navigate = useNavigate();
+  const subs = userStore.use((s) => s.subscriptions);
   const v: Venue = queue[vi];
   const promos = promosOfVenue(v.id);
   const slides = [
@@ -159,138 +163,203 @@ function StoryViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paused, vi, si]);
 
-  function next() {
-    if (si < slides.length - 1) setSi(si + 1);
-    else if (vi < queue.length - 1) {
+  const dragged = useRef(false);
+  const [dir, setDir] = useState(1);
+
+  function nextVenue() {
+    if (vi < queue.length - 1) {
+      haptic(6);
+      setDir(1);
       setVi(vi + 1);
       setSi(0);
     } else onClose();
   }
 
-  function prev() {
-    if (si > 0) setSi(si - 1);
-    else if (vi > 0) {
+  function prevVenue() {
+    if (vi > 0) {
+      haptic(6);
+      setDir(-1);
       setVi(vi - 1);
       setSi(0);
     }
   }
 
+  function next() {
+    if (si < slides.length - 1) setSi(si + 1);
+    else nextVenue();
+  }
+
+  function prev() {
+    if (si > 0) setSi(si - 1);
+    else prevVenue();
+  }
+
+  const guard = (fn: () => void) => () => {
+    if (dragged.current) return;
+    fn();
+  };
+
   return (
     <motion.div
-      className="absolute inset-0 z-[150] bg-ink"
+      className="absolute inset-0 z-[150] overflow-hidden bg-black"
       initial={{ opacity: 0, scale: 0.94, borderRadius: 32 }}
       animate={{ opacity: 1, scale: 1, borderRadius: 0 }}
       exit={{ opacity: 0, scale: 0.94, y: 40 }}
       transition={spring.base}
-      drag="y"
-      dragConstraints={{ top: 0, bottom: 0 }}
-      dragElastic={{ top: 0, bottom: 0.55 }}
-      onDragEnd={(_, i) => i.offset.y > 110 && onClose()}
+      drag
+      dragDirectionLock
+      dragConstraints={{ top: 0, bottom: 0, left: 0, right: 0 }}
+      dragElastic={{ top: 0, bottom: 0.55, left: 0.32, right: 0.32 }}
+      onDragStart={() => {
+        dragged.current = true;
+        setPaused(true);
+      }}
+      onDragEnd={(_, i) => {
+        setPaused(false);
+        setTimeout(() => (dragged.current = false), 60);
+        // Свайп влево/вправо — следующее/предыдущее заведение (как в Instagram), вниз — закрыть
+        if (i.offset.y > 110) return onClose();
+        if (i.offset.x < -70 || i.velocity.x < -500) nextVenue();
+        else if (i.offset.x > 70 || i.velocity.x > 500) prevVenue();
+      }}
     >
-      <AnimatePresence initial={false} mode="popLayout">
-        <motion.img
-          key={`${vi}-${si}`}
-          src={sized(slide.img, 900, 1600)}
-          alt=""
-          className="absolute inset-0 size-full object-cover"
-          initial={{ opacity: 0, scale: 1.04 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.35 }}
-          draggable={false}
-        />
-      </AnimatePresence>
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/80" />
+      <AnimatePresence initial={false} custom={dir}>
+        <motion.div
+          key={v.id}
+          custom={dir}
+          variants={{
+            enter: (d: number) => ({ x: d > 0 ? "100%" : "-100%", rotateY: d > 0 ? 38 : -38, opacity: 0.6 }),
+            center: { x: 0, rotateY: 0, opacity: 1 },
+            exit: (d: number) => ({ x: d > 0 ? "-100%" : "100%", rotateY: d > 0 ? -38 : 38, opacity: 0.6 }),
+          }}
+          initial="enter"
+          animate="center"
+          exit="exit"
+          transition={{ type: "spring", stiffness: 300, damping: 34 }}
+          style={{ transformPerspective: 1100, transformOrigin: dir > 0 ? "left center" : "right center" }}
+          className="absolute inset-0 bg-ink"
+        >
+          <AnimatePresence initial={false} mode="popLayout">
+            <motion.img
+              key={`${vi}-${si}`}
+              src={sized(slide.img, 900, 1600)}
+              alt=""
+              className="absolute inset-0 size-full object-cover"
+              initial={{ opacity: 0, scale: 1.04 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.35 }}
+              draggable={false}
+            />
+          </AnimatePresence>
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/80" />
 
-      <div className="absolute inset-x-0 top-0 px-3" style={{ paddingTop: "calc(var(--sat) + 10px)" }}>
-        <div className="flex gap-1">
-          {slides.map((_, i) => (
-            <div key={i} className="h-[2.5px] flex-1 overflow-hidden rounded-full bg-white/30">
-              <div
-                className="h-full bg-white"
-                style={{ width: `${(i < si ? 1 : i === si ? progress : 0) * 100}%` }}
-              />
-            </div>
-          ))}
-        </div>
-        <div className="mt-3 flex items-center gap-2.5 text-white">
-          <VenueAvatar venue={v} size={34} />
-          <button
-            type="button"
-            className="shrink-0 whitespace-nowrap text-[14.5px] font-semibold"
-            onClick={() => {
-              onClose();
-              navigate(`/venue/${v.id}`);
-            }}
-          >
-            {v.name}
-          </button>
-          <span className="min-w-0 truncate text-[12.5px] text-white/65">{v.cuisine}</span>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Закрыть"
-            className="ml-auto grid size-9 place-items-center rounded-full bg-white/15 backdrop-blur-md"
-          >
-            <X className="size-5" strokeWidth={ICON_STROKE} />
-          </button>
-        </div>
-      </div>
-
-      <div
-        className="absolute inset-0 bottom-44 top-24 flex"
-        onPointerDown={() => setPaused(true)}
-        onPointerUp={() => setPaused(false)}
-        onPointerLeave={() => setPaused(false)}
-      >
-        <button type="button" className="h-full w-1/3" aria-label="Назад" onClick={prev} />
-        <button type="button" className="h-full flex-1" aria-label="Дальше" onClick={next} />
-      </div>
-
-      <div className="absolute inset-x-0 bottom-0 px-4 text-white" style={{ paddingBottom: "calc(var(--sab) + 20px)" }}>
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={`${vi}-${si}`}
-            initial={{ y: 16, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={spring.base}
-          >
-            {slide.promo ? (
-              <>
-                <span className="inline-block rounded-full bg-white px-3.5 py-1.5 text-[18px] font-semibold leading-none tracking-[-0.02em] text-ink t-num">
-                  {slide.promo.badge}
-                </span>
-                <h3 className="mt-3 text-[28px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance">
-                  {slide.promo.title}
-                </h3>
-                <div className="mt-4 flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      track("details_click", v.id, { promoId: slide.promo!.id });
-                      navigate(`/promo/${slide.promo!.id}`);
-                    }}
-                    className="press flex h-[50px] flex-1 items-center justify-center gap-2 rounded-[16px] bg-white text-[14.5px] font-semibold text-ink"
-                  >
-                    Смотреть акцию <ArrowUpRight className="size-4" strokeWidth={2} />
-                  </button>
-                  <div className="rounded-full bg-white text-ink">
-                    <SaveButton promo={slide.promo} />
-                  </div>
+          <div className="absolute inset-x-0 top-0 px-3" style={{ paddingTop: "calc(var(--sat) + 10px)" }}>
+            <div className="flex gap-1">
+              {slides.map((_, i) => (
+                <div key={i} className="h-[2.5px] flex-1 overflow-hidden rounded-full bg-white/30">
+                  <div
+                    className="h-full bg-white"
+                    style={{ width: `${(i < si ? 1 : i === si ? progress : 0) * 100}%` }}
+                  />
                 </div>
-              </>
-            ) : (
-              <>
-                <p className="mt-2 text-[22px] font-medium leading-snug tracking-[-0.02em] text-balance">
-                  {quoteText(v.why)}
-                </p>
-              </>
+              ))}
+            </div>
+            <div className="mt-3 flex items-center gap-2.5 text-white">
+              <span className="relative">
+                <VenueAvatar venue={v} size={34} />
+                <span className="absolute -bottom-1 -right-1">
+                  <SubscribeButton venue={v} variant="dot" tone="dark" />
+                </span>
+              </span>
+              <button
+                type="button"
+                className="min-w-0 text-left"
+                onClick={guard(() => {
+                  onClose();
+                  navigate(`/venue/${v.id}`);
+                })}
+              >
+                <span className="block truncate text-[14.5px] font-semibold leading-tight">{v.name}</span>
+                <span className="block truncate text-[11.5px] text-white/65 t-num">
+                  {compact(liveFollowersCount(v, subs))} подписчиков · {v.cuisine}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Закрыть"
+                className="ml-auto grid size-9 shrink-0 place-items-center rounded-full bg-white/15 backdrop-blur-md"
+              >
+                <X className="size-5" strokeWidth={ICON_STROKE} />
+              </button>
+            </div>
+          </div>
+
+          <div
+            className="absolute inset-0 bottom-44 top-24 flex"
+            onPointerDown={() => setPaused(true)}
+            onPointerUp={() => setPaused(false)}
+            onPointerLeave={() => setPaused(false)}
+          >
+            <button type="button" className="h-full w-1/3" aria-label="Назад" onClick={guard(prev)} />
+            <button type="button" className="h-full flex-1" aria-label="Дальше" onClick={guard(next)} />
+          </div>
+
+          <div className="absolute inset-x-0 bottom-0 px-4 text-white" style={{ paddingBottom: "calc(var(--sab) + 20px)" }}>
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={`${vi}-${si}`}
+                initial={{ y: 16, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={spring.base}
+              >
+                {slide.promo ? (
+                  <>
+                    <span className="inline-block rounded-full bg-white px-3.5 py-1.5 text-[18px] font-semibold leading-none tracking-[-0.02em] text-ink t-num">
+                      {slide.promo.badge}
+                    </span>
+                    <h3 className="mt-3 text-[28px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance">
+                      {slide.promo.title}
+                    </h3>
+                    <div className="mt-4 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={guard(() => {
+                          onClose();
+                          track("details_click", v.id, { promoId: slide.promo!.id });
+                          navigate(`/promo/${slide.promo!.id}`);
+                        })}
+                        className="press flex h-[50px] flex-1 items-center justify-center gap-2 rounded-[16px] bg-white text-[14.5px] font-semibold text-ink"
+                      >
+                        Смотреть акцию <ArrowUpRight className="size-4" strokeWidth={2} />
+                      </button>
+                      <div className="rounded-full bg-white text-ink">
+                        <SaveButton promo={slide.promo} />
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <p className="mt-2 text-[22px] font-medium leading-snug tracking-[-0.02em] text-balance">
+                      {quoteText(v.why)}
+                    </p>
+                    <div className="mt-4 flex">
+                      <SubscribeButton venue={v} tone="dark" />
+                    </div>
+                  </>
+                )}
+              </motion.div>
+            </AnimatePresence>
+            {queue.length > 1 && vi < queue.length - 1 && (
+              <div className="mt-3 text-center text-[11px] text-white/55">
+                Свайп влево — {queue[vi + 1].name}
+              </div>
             )}
-          </motion.div>
-        </AnimatePresence>
-      </div>
+          </div>
+        </motion.div>
+      </AnimatePresence>
     </motion.div>
   );
 }

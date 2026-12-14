@@ -32,6 +32,7 @@ import {
   businessStore,
   formatDuration,
   useVenueScheduledPosts,
+  POST_STAGES,
 } from "@/lib/businessStore";
 import { compact, cx, haptic, tenge } from "@/lib/utils";
 
@@ -344,7 +345,7 @@ export function BusinessProfile() {
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           <span className="rounded-full bg-[#f9ebef] px-2 py-0.5 text-[10.5px] font-semibold text-[#800020]">
-                            {post.status === "live" ? "В ленте" : "В очереди"}
+                            {POST_STAGES.find((st) => st.id === post.status)?.short ?? "В очереди"}
                           </span>
                           <span className="text-[11px] text-ink-3 t-num">{formatDuration(post.durationHours)}</span>
                         </div>

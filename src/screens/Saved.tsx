@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Bookmark, Sparkles } from "lucide-react";
+import { BellRing, Bookmark, Heart, Sparkles } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { promoById } from "@/data/promos";
@@ -10,6 +10,7 @@ import { PromoTile } from "@/components/PromoCard";
 import { WalletStack } from "@/components/WalletStack";
 import { DropSheet } from "@/components/EveningDrops";
 import {
+  FollowBell,
   ICON_STROKE,
   Img,
   ProgressiveBlur,
@@ -19,7 +20,8 @@ import {
   useOpen,
 } from "@/components/ui";
 import { liveFollowersCount, userStore } from "@/lib/store";
-import { compact, cx, haptic, timeAgo } from "@/lib/utils";
+import { canBook, compact, cx, haptic, timeAgo } from "@/lib/utils";
+import { REMIND_WITHIN_DAYS, daysToEnd } from "@/lib/reminders";
 
 /**
  * 2 кристально понятных раздела:
@@ -28,7 +30,7 @@ import { compact, cx, haptic, timeAgo } from "@/lib/utils";
  */
 const TABS = [
   { id: "wallet", label: "Билеты и карты" },
-  { id: "saved", label: "Сохранённое" },
+  { id: "saved", label: "Лайки и подписки" },
 ] as const;
 
 export function Saved() {
@@ -38,7 +40,12 @@ export function Saved() {
   const navigate = useNavigate();
   const open = useOpen();
 
-  const savedVenueIds = Array.from(new Set([...s.favVenues, ...s.subscriptions]));
+  const savedVenueIds = [...s.subscriptions].sort((a, b) => (s.followedAt[b] ?? 0) - (s.followedAt[a] ?? 0));
+  const likedPromos = s.savedPromos
+    .map((id) => promoById[id])
+    .filter(Boolean)
+    .sort((a, b) => a.validUntil.localeCompare(b.validUntil));
+  const endingSoon = likedPromos.filter((p) => daysToEnd(p.validUntil) <= REMIND_WITHIN_DAYS);
   const savedTotal = s.savedPromos.length + savedVenueIds.length + s.aiCollections.length;
   const counts = {
     wallet: s.reservedDrops.length + s.bookedEvents.length,
@@ -100,13 +107,72 @@ export function Saved() {
             {tab === "saved" &&
               (savedTotal > 0 ? (
                 <div className="space-y-8">
-                  {s.savedPromos.length > 0 && (
+                  {endingSoon.length > 0 && (
                     <section>
-                      <h2 className="t-title mb-3">Сохранённые акции</h2>
+                      <div className="mb-3 flex items-baseline justify-between">
+                        <h2 className="t-title">Скоро закончатся</h2>
+                        <span className="inline-flex items-center gap-1 text-[12px] text-ink-3">
+                          <BellRing className="size-3.5" strokeWidth={ICON_STROKE} /> напомним пушем
+                        </span>
+                      </div>
+                      <div className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
+                        {endingSoon.map((p) => {
+                          const v = venueById[p.venueId];
+                          const d = daysToEnd(p.validUntil);
+                          return (
+                            <div key={p.id} className="flex items-center gap-3 p-3">
+                              <button
+                                type="button"
+                                onClick={() => open.promo(p)}
+                                className="flex min-w-0 flex-1 items-center gap-3 text-left"
+                              >
+                                <Img src={p.photo} w={112} h={112} className="size-14 shrink-0 rounded-[14px] object-cover" />
+                                <span className="min-w-0">
+                                  <span className="block truncate text-[14px] font-semibold">{p.title}</span>
+                                  <span className="mt-0.5 flex items-center gap-1.5 text-[12px] text-ink-3">
+                                    <span className="truncate">{v?.name}</span>
+                                    <span
+                                      className={cx(
+                                        "shrink-0 rounded-full px-2 py-0.5 text-[10.5px] font-semibold t-num",
+                                        d === 0 ? "bg-[#fde2e7] text-[#b4123c]" : "bg-[#fef3c7] text-[#92400e]",
+                                      )}
+                                    >
+                                      {d === 0 ? "Последний день" : `Ещё ${d} дн.`}
+                                    </span>
+                                  </span>
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  haptic(8);
+                                  if (v && canBook(v)) navigate(`/venue/${v.id}?book=1`);
+                                  else open.promo(p);
+                                }}
+                                className="press h-8 shrink-0 rounded-full bg-ink px-3 text-[12px] font-semibold text-white"
+                              >
+                                {v && canBook(v) ? "Забронировать" : "Купон"}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  {likedPromos.length > 0 && (
+                    <section>
+                      <div className="mb-3 flex items-baseline justify-between">
+                        <h2 className="t-title flex items-center gap-1.5">
+                          <Heart className="size-[18px] fill-[#c81d4e] text-[#c81d4e]" strokeWidth={0} />
+                          Нравится
+                        </h2>
+                        <span className="text-[12px] text-ink-3 t-num">{likedPromos.length} · по сроку</span>
+                      </div>
                       <div className="grid grid-cols-2 gap-3">
-                        {s.savedPromos.map(
-                          (id) => promoById[id] && <PromoTile key={id} promo={promoById[id]} />,
-                        )}
+                        {likedPromos.map((p) => (
+                          <PromoTile key={p.id} promo={p} />
+                        ))}
                       </div>
                     </section>
                   )}
@@ -114,8 +180,8 @@ export function Saved() {
                   {savedVenueIds.length > 0 && (
                     <section>
                       <div className="mb-3 flex items-baseline justify-between">
-                        <h2 className="t-title">Любимые места</h2>
-                        <span className="text-[12px] text-ink-3">Уведомления о скидках</span>
+                        <h2 className="t-title">Подписки · {savedVenueIds.length}</h2>
+                        <span className="text-[12px] text-ink-3">их акции выше в ленте</span>
                       </div>
                       <div className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
                         {savedVenueIds.map((id) => {
@@ -136,6 +202,7 @@ export function Saved() {
                                   </span>
                                 </span>
                               </button>
+                              <FollowBell venue={v} className="size-8 rounded-full" />
                               <SubscribeButton venue={v} compact />
                             </div>
                           );
@@ -182,8 +249,8 @@ export function Saved() {
               ) : (
                 <Empty
                   icon={<Bookmark className="size-6" strokeWidth={ICON_STROKE} />}
-                  title="Пока ничего не сохранено"
-                  text="Нажимайте на закладку в акциях или сохраняйте любимые места — всё соберётся здесь"
+                  title="Пока нет лайков и подписок"
+                  text="Ставьте ♥ акциям (двойной тап по фото) и «+» заведениям — всё соберётся здесь, а о скором окончании акций мы напомним"
                   cta="Открыть ленту"
                   onCta={() => navigate("/")}
                 />

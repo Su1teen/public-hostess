@@ -23,6 +23,7 @@ import { BusinessProfile } from "@/screens/biz/BusinessProfile";
 import { BusinessAiSheet } from "@/screens/biz/BusinessAiSheet";
 import { actions, userStore } from "@/lib/store";
 import { cx } from "@/lib/utils";
+import { useLikeReminders } from "@/lib/reminders";
 
 const MapScreen = lazy(() => import("@/screens/MapScreen"));
 const Studio = lazy(() => import("@/screens/studio/Studio"));
@@ -114,6 +115,9 @@ export default function App() {
   useEffect(() => {
     setMountedBiz((m) => (m.includes(activeBizTab) ? m : [...m, activeBizTab]));
   }, [activeBizTab]);
+
+  // Напоминания об истекающих лайкнутых акциях (только в гостевом режиме, после заставки)
+  useLikeReminders(!splash && role === "guest");
 
   useEffect(() => {
     if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});

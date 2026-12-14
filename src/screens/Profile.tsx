@@ -5,9 +5,12 @@ import { useNavigate } from "react-router";
 import { friends, ME } from "@/data/meta";
 import { promos } from "@/data/promos";
 import { venueById } from "@/data/venues";
-import { dropById, loyaltyCards } from "@/data/experiences";
+import { loyaltyCards } from "@/data/experiences";
 import { sized } from "@/data/images";
 import { VenueStoriesGrid } from "@/components/VenueStoriesGrid";
+import { SavingsChart } from "@/components/SavingsChart";
+import { FollowingSheet } from "@/components/FollowingSheet";
+import { buildTaste, describeTaste } from "@/lib/reco";
 import { ICON_STROKE, Img, ProgressiveBlur, askNotificationPermission, spring, toast, useOpen } from "@/components/ui";
 import { actions, userStore } from "@/lib/store";
 import { cx, haptic, plural, shareLink, tenge } from "@/lib/utils";
@@ -29,19 +32,14 @@ export function Profile() {
   const navigate = useNavigate();
   const open = useOpen();
   const [tab, setTab] = useState<ProfileTab>("profile");
+  const [followingOpen, setFollowingOpen] = useState(false);
   const [perm, setPerm] = useState(() => ("Notification" in window ? Notification.permission : "unsupported"));
   const invited = s.invited.length;
   const link = `${location.origin}/?invite=${CODE}`;
 
   const onlineFriends = friends.filter((f) => f.online).length;
   const totalPoints = loyaltyCards.reduce((acc, c) => acc + c.points, 0);
-  const rescuedBoxes = 12 + s.reservedDrops.length;
-  const savedFromDrops =
-    48600 +
-    s.reservedDrops.reduce((acc, r) => {
-      const d = dropById[r.dropId];
-      return acc + (d ? d.originalPrice - d.dropPrice : 0);
-    }, 0);
+  const taste = describeTaste(buildTaste(s.savedPromos, s.subscriptions));
 
   const friendsSavedTop = promos.filter((p) => friends.some((x) => x.savedPromoIds.includes(p.id))).slice(0, 4);
 
@@ -84,7 +82,7 @@ export function Profile() {
                 Platinum
               </span>
             </div>
-            <div className="t-caption mt-0.5">@aigerim · Астана · сэкономлено {tenge(savedFromDrops)}</div>
+            <div className="t-caption mt-0.5">@aigerim · Астана</div>
           </div>
         </div>
       </div>
@@ -152,11 +150,18 @@ export function Profile() {
                   </div>
                   <div className="mt-0.5 text-[12px] text-ink-3">Бонусами</div>
                 </button>
-                <button type="button" onClick={() => navigate("/?tab=drops")} className="press px-2">
-                  <div className="text-[18px] font-semibold tracking-[-0.02em] text-[#b45309] t-num">
-                    {rescuedBoxes}
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic(6);
+                    setFollowingOpen(true);
+                  }}
+                  className="press px-2"
+                >
+                  <div className="text-[18px] font-semibold tracking-[-0.02em] text-[#800020] t-num">
+                    {s.subscriptions.length}
                   </div>
-                  <div className="mt-0.5 text-[12px] text-ink-3">Боксов</div>
+                  <div className="mt-0.5 text-[12px] text-ink-3">Подписки</div>
                 </button>
                 <button type="button" onClick={() => setTab("friends")} className="press px-2">
                   <div className="text-[18px] font-semibold tracking-[-0.02em] text-live t-num">
@@ -165,6 +170,45 @@ export function Profile() {
                   <div className="mt-0.5 text-[12px] text-ink-3">Друзей онлайн</div>
                 </button>
               </div>
+            </div>
+
+            {/* Сколько сэкономлено в этом месяце */}
+            <div className="mt-6 px-5">
+              <SavingsChart />
+            </div>
+
+            {/* Профиль вкуса: из лайков и подписок (на нём строится лента «Для вас») */}
+            <div className="mt-4 px-5">
+              <button
+                type="button"
+                onClick={() => {
+                  haptic(5);
+                  setFollowingOpen(true);
+                }}
+                className="press w-full rounded-[22px] bg-surface p-4 text-left shadow-[var(--shadow-hairline)]"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[12.5px] font-semibold text-ink-3">Ваш вкус · по лайкам и подпискам</span>
+                  <span className="text-[12px] text-ink-3 t-num">
+                    ♥ {s.savedPromos.length} · подписок {s.subscriptions.length}
+                  </span>
+                </div>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {taste.topCats.map((c) => (
+                    <span key={c} className="rounded-full bg-paper px-2.5 py-1 text-[12px] font-semibold text-ink">
+                      {c}
+                    </span>
+                  ))}
+                  {taste.band && (
+                    <span className="rounded-full bg-[#f9ebef] px-2.5 py-1 text-[12px] font-semibold text-[#800020]">
+                      {taste.band}
+                    </span>
+                  )}
+                  {taste.topCats.length === 0 && (
+                    <span className="text-[12.5px] text-ink-3">Лайкайте акции — лента подстроится под вас</span>
+                  )}
+                </div>
+              </button>
             </div>
 
             {/* Сатиновая титановая карта приглашения */}
@@ -227,7 +271,7 @@ export function Profile() {
               <div className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
                 <Row
                   icon={<Bell className="size-[18px]" strokeWidth={ICON_STROKE} />}
-                  title="Уведомления о боксах и акциях"
+                  title="Уведомления о подписках и лайках"
                   sub={
                     perm === "granted"
                       ? "Включены"
@@ -389,6 +433,8 @@ export function Profile() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      <FollowingSheet open={followingOpen} onClose={() => setFollowingOpen(false)} />
     </div>
   );
 }

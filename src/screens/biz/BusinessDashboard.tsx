@@ -12,6 +12,8 @@ import {
   Pause,
   Play,
   Plus,
+  Send,
+  Square,
   Trash2,
   Users,
   X,
@@ -29,14 +31,55 @@ import {
   bizActions,
   businessStore,
   formatDuration,
+  POST_STAGES,
   isoDateOffset,
   useVenueScheduledPosts,
+  type PostStatus,
 } from "@/lib/businessStore";
 import { compact, cx, haptic, tenge } from "@/lib/utils";
 
 const QUICK_DEMO_VENUES = ["pech", "panorama-18", "qazaq-republic", "nike-mega", "adidas-keruen", "orangery", "sky-360"];
 
 const WEEKDAYS = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+
+/** Основной путь поста для мини-прогресса (пауза рисуется как «В ленте»). */
+const PIPELINE: PostStatus[] = ["draft", "review", "scheduled", "live", "ended"];
+/** Порядок в списке «Все»: то, что требует внимания, — выше. */
+const PIPELINE_ORDER: Record<PostStatus, number> = { review: 0, draft: 1, live: 2, paused: 3, scheduled: 4, ended: 5 };
+const STATUS_PILL: Record<PostStatus, string> = {
+  draft: "bg-stone text-ink-2",
+  review: "bg-[#fef3c7] text-[#92400e]",
+  scheduled: "bg-[#f9ebef] text-[#800020]",
+  live: "bg-live-soft text-live",
+  paused: "bg-stone text-ink-3",
+  ended: "bg-stone text-ink-3",
+};
+const STATUS_DOT: Record<PostStatus, string> = {
+  draft: "bg-ink-3",
+  review: "bg-[#d97706]",
+  scheduled: "bg-[#800020]",
+  live: "bg-live",
+  paused: "bg-ink-3",
+  ended: "bg-stone-2",
+};
+
+function ActionBtn({ children, onClick, primary }: { children: React.ReactNode; onClick: () => void; primary?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        haptic(6);
+        onClick();
+      }}
+      className={cx(
+        "press inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold",
+        primary ? "bg-ink text-white" : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
 
 function next7Days() {
   return Array.from({ length: 7 }, (_, i) => {
@@ -80,9 +123,17 @@ export function BusinessDashboard({
     [allBookings, venue.id],
   );
 
-  const filteredQueue = useMemo(
+  const [stage, setStage] = useState<PostStatus | "all">("all");
+  const dayQueue = useMemo(
     () => (selectedDay === "all" ? queue : queue.filter((p) => p.dateIso === selectedDay)),
     [queue, selectedDay],
+  );
+  const filteredQueue = useMemo(
+    () =>
+      (stage === "all" ? dayQueue : dayQueue.filter((p) => p.status === stage)).sort(
+        (a, b) => PIPELINE_ORDER[a.status] - PIPELINE_ORDER[b.status] || a.dateIso.localeCompare(b.dateIso),
+      ),
+    [dayQueue, stage],
   );
 
   const content = (
@@ -178,96 +229,182 @@ export function BusinessDashboard({
                 })}
               </div>
 
-              {/* Список запланированных и активных постов */}
-              <div className="mt-3.5 space-y-2.5 border-t border-line pt-3.5">
+              {/* Этапы публикации: фильтр по статусу (как в Meta Business Suite) */}
+              <div className="rail -mx-3 mt-3 gap-1.5 border-t border-line px-3 pt-3">
+                {(["all", ...POST_STAGES.map((st) => st.id)] as const).map((id) => {
+                  const count = id === "all" ? dayQueue.length : dayQueue.filter((p) => p.status === id).length;
+                  if (id !== "all" && count === 0) return null;
+                  const on = stage === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        haptic(4);
+                        setStage(id);
+                      }}
+                      className={cx(
+                        "press inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold transition-colors",
+                        on ? "bg-ink text-white" : "bg-paper text-ink-2",
+                      )}
+                    >
+                      {id !== "all" && <span className={cx("size-1.5 rounded-full", STATUS_DOT[id])} />}
+                      {id === "all" ? "Все" : POST_STAGES.find((st) => st.id === id)!.label}
+                      <span className={cx("t-num", on ? "text-white/70" : "text-ink-3")}>{count}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Список постов по этапам */}
+              <div className="mt-3 space-y-2.5">
                 {filteredQueue.length === 0 ? (
                   <div className="py-5 text-center">
-                    <div className="text-[14px] font-semibold text-ink">На этот день постов нет</div>
-                    <p className="mt-0.5 text-[12px] text-ink-3">Соберите креатив и поставьте его в очередь</p>
+                    <div className="text-[14px] font-semibold text-ink">Здесь пока пусто</div>
+                    <p className="mt-0.5 text-[12px] text-ink-3">Соберите креатив и отправьте его на проверку</p>
                     <button
                       type="button"
                       onClick={() => (onCreatePost ? onCreatePost() : navigate("/biz/creatives"))}
                       className="press mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-paper px-4 text-[12.5px] font-semibold text-ink"
                     >
-                      <Plus className="size-3.5" /> Запланировать пост
+                      <Plus className="size-3.5" /> Создать пост
                     </button>
                   </div>
                 ) : (
                   filteredQueue.map((post) => {
                     const dayObj = days.find((d) => d.iso === post.dateIso);
+                    const stageIdx = PIPELINE.indexOf(post.status === "paused" ? "live" : post.status);
                     return (
-                      <div
+                      <motion.div
+                        layout
                         key={post.id}
-                        className="flex items-center gap-3 rounded-[18px] bg-paper/85 p-2.5"
+                        transition={spring.snappy}
+                        className="rounded-[18px] bg-paper/85 p-2.5"
                       >
-                        <div className="w-[54px] shrink-0 overflow-hidden rounded-[12px]">
-                          <CreativeCanvas spec={post.spec} photoWidth={180} rounded={false} />
+                        <div className="flex items-center gap-3">
+                          <div className={cx("w-[54px] shrink-0 overflow-hidden rounded-[12px]", post.status === "ended" && "opacity-60 grayscale")}>
+                            <CreativeCanvas spec={post.spec} photoWidth={180} rounded={false} />
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className={cx("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-semibold", STATUS_PILL[post.status])}>
+                                {post.status === "review" && (
+                                  <motion.span
+                                    animate={{ rotate: 360 }}
+                                    transition={{ repeat: Infinity, duration: 1, ease: "linear" }}
+                                    className="size-2.5 rounded-full border-[1.5px] border-current border-t-transparent"
+                                  />
+                                )}
+                                {POST_STAGES.find((st) => st.id === post.status)?.short}
+                              </span>
+                              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-2 t-num">
+                                <Clock className="size-3 text-ink-3" />
+                                {formatDuration(post.durationHours)}
+                              </span>
+                            </div>
+                            <div className="mt-1 truncate text-[14px] font-semibold text-ink">{post.spec.headline}</div>
+                            <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-ink-3 t-num">
+                              <Calendar className="size-3" />
+                              <span>
+                                {post.publishNow && post.status === "review"
+                                  ? "сразу после проверки"
+                                  : `${dayObj ? dayObj.label : post.dateIso.split("-").reverse().slice(0, 2).join(".")} · ${post.startTime}`}
+                              </span>
+                              <span>·</span>
+                              <span className="font-semibold text-ink-2">{post.spec.badge}</span>
+                            </div>
+                          </div>
                         </div>
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
+
+                        {/* Метки */}
+                        {(post.tags?.length ?? 0) > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1">
+                            {post.tags!.map((t) => (
+                              <span key={t} className="rounded-full bg-surface px-2 py-0.5 text-[10.5px] font-semibold text-ink-2 shadow-[var(--shadow-hairline)]">
+                                #{t}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Мини-прогресс этапов */}
+                        <div className="mt-2.5 flex items-center gap-1">
+                          {PIPELINE.map((st, i) => (
                             <span
+                              key={st}
                               className={cx(
-                                "rounded-full px-2 py-0.5 text-[10.5px] font-semibold",
-                                post.status === "live"
-                                  ? "bg-live-soft text-live"
-                                  : post.status === "paused"
-                                    ? "bg-stone text-ink-3"
-                                    : "bg-[#f9ebef] text-[#800020]",
+                                "h-1 flex-1 rounded-full transition-colors",
+                                i <= stageIdx ? (post.status === "paused" ? "bg-ink-3" : "bg-[#800020]") : "bg-stone-2",
                               )}
-                            >
-                              {post.status === "live"
-                                ? "В ленте"
-                                : post.status === "paused"
-                                  ? "Пауза"
-                                  : "В очереди"}
-                            </span>
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-2 t-num">
-                              <Clock className="size-3 text-ink-3" />
-                              {formatDuration(post.durationHours)}
-                            </span>
-                          </div>
-                          <div className="mt-1 truncate text-[14px] font-semibold text-ink">
-                            {post.spec.headline}
-                          </div>
-                          <div className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-ink-3 t-num">
-                            <Calendar className="size-3" />
-                            <span>
-                              {dayObj ? dayObj.label : post.dateIso} · {post.startTime}
-                            </span>
-                            <span>·</span>
-                            <span className="font-semibold text-ink-2">{post.spec.badge}</span>
-                          </div>
+                            />
+                          ))}
                         </div>
-                        <div className="flex shrink-0 flex-col gap-1">
+
+                        {/* Действия по этапу */}
+                        <div className="mt-2.5 flex items-center gap-1.5">
+                          {post.status === "draft" && (
+                            <ActionBtn primary onClick={() => {
+                              bizActions.submitForReview(post.id);
+                              toast({ title: "Отправлено на проверку", body: post.spec.headline });
+                            }}>
+                              <Send className="size-3.5" /> На проверку
+                            </ActionBtn>
+                          )}
+                          {post.status === "review" && (
+                            <span className="flex-1 text-[11.5px] text-ink-3">Модерация Hostess · обычно до минуты</span>
+                          )}
+                          {post.status === "scheduled" && (
+                            <ActionBtn primary onClick={() => {
+                              bizActions.setPostStatus(post.id, "live");
+                              toast({ title: "Пост опубликован сейчас", body: post.spec.headline });
+                            }}>
+                              <Play className="size-3 fill-current" strokeWidth={0} /> Опубликовать сейчас
+                            </ActionBtn>
+                          )}
+                          {(post.status === "live" || post.status === "paused") && (
+                            <ActionBtn primary={post.status === "paused"} onClick={() => bizActions.togglePostStatus(post.id)}>
+                              {post.status === "live" ? (
+                                <>
+                                  <Pause className="size-3.5" strokeWidth={2} /> Пауза
+                                </>
+                              ) : (
+                                <>
+                                  <Play className="size-3 fill-current" strokeWidth={0} /> Вернуть в ленту
+                                </>
+                              )}
+                            </ActionBtn>
+                          )}
+                          {post.status === "live" && (
+                            <ActionBtn onClick={() => {
+                              bizActions.setPostStatus(post.id, "ended");
+                              toast({ title: "Пост снят с ленты", body: "Найдёте его в «Завершены»" });
+                            }}>
+                              <Square className="size-3" strokeWidth={2.2} /> Завершить
+                            </ActionBtn>
+                          )}
+                          {post.status === "ended" && (
+                            <ActionBtn primary onClick={() => {
+                              bizActions.duplicatePost(post.id);
+                              setStage("draft");
+                              toast({ title: "Копия в черновиках", body: "Поменяйте дату и отправьте на проверку" });
+                            }}>
+                              <Copy className="size-3.5" /> Повторить
+                            </ActionBtn>
+                          )}
                           <button
                             type="button"
-                            aria-label={post.status === "live" ? "Поставить на паузу" : "Запустить"}
-                            onClick={() => {
-                              haptic(6);
-                              bizActions.togglePostStatus(post.id);
-                            }}
-                            className="press grid size-8 place-items-center rounded-full bg-surface text-ink shadow-[var(--shadow-hairline)]"
-                          >
-                            {post.status === "live" ? (
-                              <Pause className="size-3.5" strokeWidth={2} />
-                            ) : (
-                              <Play className="size-3.5 fill-current" strokeWidth={0} />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Удалить из очереди"
+                            aria-label="Удалить пост"
                             onClick={() => {
                               haptic(6);
                               bizActions.removeScheduledPost(post.id);
-                              toast({ title: "Пост удалён из очереди" });
+                              toast({ title: "Пост удалён" });
                             }}
-                            className="press grid size-8 place-items-center rounded-full bg-surface text-ink-3 shadow-[var(--shadow-hairline)]"
+                            className="press ml-auto grid size-8 shrink-0 place-items-center rounded-full bg-surface text-ink-3 shadow-[var(--shadow-hairline)]"
                           >
                             <Trash2 className="size-3.5" strokeWidth={ICON_STROKE} />
                           </button>
                         </div>
-                      </div>
+                      </motion.div>
                     );
                   })
                 )}

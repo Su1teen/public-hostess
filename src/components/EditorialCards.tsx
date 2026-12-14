@@ -11,7 +11,7 @@ import qrcodegen from "@/lib/qrcodegen";
 import { actions, userStore } from "@/lib/store";
 import { track } from "@/lib/analytics";
 import { cx, haptic, plural, tenge, typograph } from "@/lib/utils";
-import { AppPortal, Img, RollNumber, SaveButton, VenueAvatar, spring, toast, useOpen } from "./ui";
+import { AppPortal, Img, RollNumber, SaveButton, SubscribeButton, VenueAvatar, spring, toast, useOpen } from "./ui";
 
 /**
  * 1. Editorial Poster Card (Hero Anchor — California Interface × Apple Today × DICE):
@@ -43,17 +43,17 @@ export function EditorialPosterCard({ promo, hero = false }: { promo: Promo; her
           {/* Деликатное верхнее затемнение и всего 2 элемента */}
           <div className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/55 to-transparent" />
           <div className="absolute inset-x-4 top-4 flex items-center justify-between gap-2">
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                open.venue(v);
-              }}
-              className="press frost-dark flex items-center gap-2 rounded-full py-1 pl-1 pr-3 text-left"
-            >
-              <VenueAvatar venue={v} size={26} />
-              <span className="truncate text-[13px] font-semibold leading-tight text-white">{v.name}</span>
-            </button>
+            <div className="frost-dark flex min-w-0 items-center gap-2 rounded-full py-1 pl-1 pr-1" onClick={(e) => e.stopPropagation()}>
+              <button
+                type="button"
+                onClick={() => open.venue(v)}
+                className="press flex min-w-0 items-center gap-2 text-left"
+              >
+                <VenueAvatar venue={v} size={26} />
+                <span className="truncate text-[13px] font-semibold leading-tight text-white">{v.name}</span>
+              </button>
+              <SubscribeButton venue={v} variant="dot" tone="dark" />
+            </div>
             <div onClick={(e) => e.stopPropagation()}>
               <SaveButton promo={promo} variant="glass" />
             </div>

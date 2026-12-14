@@ -1,5 +1,5 @@
 import { photo as p } from "../images";
-import type { Cta, Promo, Venue } from "../types";
+import type { Cta, MenuItem, MenuSection, Promo, Venue } from "../types";
 
 const ig = (handle: string): Cta => ({
   kind: "instagram",
@@ -488,7 +488,7 @@ const rawClothesVenues: Venue[] = [
     why: "Регулярные сезонные скидки на кроссовки и бесплатная доставка по KZ с puma.kz.",
     features: ["Линия Motorsport", "Kaspi Pay", "Онлайн-заказ на puma.kz", "Одежда для фитнеса"],
     followers: 21500,
-    logoDomain: "puma.kz",
+    logoDomain: "puma.com",
     menuUrl: "https://puma.kz/",
     socials: [
       site("https://puma.kz/", "puma.kz"),
@@ -668,7 +668,7 @@ const rawClothesVenues: Venue[] = [
     why: "Огромный выбор базовых и сезонных вещей по честной цене в центре левого берега.",
     features: ["2 этажа", "Reserved Kids", "Мужской отдел", "Регулярные распродажи"],
     followers: 19800,
-    logoDomain: "reserved.com",
+    logoDomain: "reservedshop.com",
     menuUrl: "https://www.reserved.com/kz/ru/",
     socials: [
       site("https://www.reserved.com/kz/ru/", "reserved.com/kz"),
@@ -1028,7 +1028,7 @@ const rawClothesVenues: Venue[] = [
     why: "Сильные акции на базовые линейки, кэшбэк-программа DeFacto Gift и бесплатная доставка от 12 000 ₸.",
     features: ["DeFacto Gift баллы", "Большие размеры", "Детский зал", "Обмен в любом магазине"],
     followers: 33900,
-    logoDomain: "defacto.kz",
+    logoDomain: "defacto.com",
     menuUrl: "https://www.defacto.kz/",
     socials: [
       site("https://www.defacto.kz/", "defacto.kz"),
@@ -1163,7 +1163,7 @@ const rawClothesVenues: Venue[] = [
     why: "Проверенная зимняя и деловая обувь с натуральным мехом под суровые морозы Астаны.",
     features: ["Натуральная кожа и мех", "Дисконтная карта", "Kaspi 0-0-12", "Заказ на respect.kz"],
     followers: 15200,
-    logoDomain: "respect.kz",
+    logoDomain: "respect-shoes.ru",
     menuUrl: "https://respect.kz/",
     socials: [
       site("https://respect.kz/", "respect.kz"),
@@ -1741,30 +1741,30 @@ const rawClothesPromos: Promo[] = [
 
 const BRAND_GALLERY: Record<string, [string, string, string]> = {
   "qazaq-republic": [p("hoodie1"), p("tshirt1"), p("clothes")],
-  "zara-mega": [p("blazer1"), p("coat1"), p("clothes")],
+  "zara-mega": [p("blazer1"), p("coat1"), p("dressRed")],
   "massimo-dutti": [p("coat1"), p("shirt1"), p("blazer1")],
   "pull-and-bear": [p("denim1"), p("hoodie2"), p("jacket1")],
   "bershka-mega": [p("jacket1"), p("denim1"), p("clothes2")],
   "stradivarius-mega": [p("dress1"), p("sweater1"), p("bag1")],
   "oysho-mega": [p("sportwear1"), p("sweater1"), p("clothes2")],
-  "hm-mega": [p("clothes"), p("sweater1"), p("jeans1")],
+  "hm-mega": [p("basicsTees"), p("sweater1"), p("jeansStack")],
   "12-storeez": [p("coat1"), p("sweater1"), p("blazer1")],
-  "nike-mega": [p("nike1"), p("sneakers"), p("nike3")],
-  "puma-mega": [p("puma1"), p("puma2"), p("sportwear1")],
+  "nike-mega": [p("nikeAF1"), p("sneakers"), p("nike1")],
+  "puma-mega": [p("puma1"), p("pumaCourt"), p("puma2")],
   "adidas-keruen": [p("adidas1"), p("adidas2"), p("adidasRun")],
-  "mango-abudhabi": [p("blazer1"), p("dress1"), p("coat1")],
+  "mango-abudhabi": [p("dressBurgundy"), p("blazer1"), p("handbag")],
   "lime-abudhabi": [p("blazer1"), p("coat1"), p("dress1")],
-  "reserved-abudhabi": [p("sweater1"), p("jeans1"), p("clothes")],
-  "colins-abudhabi": [p("jeans1"), p("denim1"), p("shirt1")],
+  "reserved-abudhabi": [p("sweater1"), p("momJeans"), p("outfitFlat")],
+  "colins-abudhabi": [p("jeansStack"), p("darkJeans"), p("shirt1")],
   "viled-talan": [p("coat1"), p("bag1"), p("blazer1")],
-  "new-balance-khanshatyr": [p("nb1"), p("nb2"), p("nb3")],
+  "new-balance-khanshatyr": [p("nb2"), p("nb1"), p("joggers")],
   "intertop-khanshatyr": [p("boots1"), p("nb2"), p("coat1")],
   "superstep-khanshatyr": [p("nb1"), p("adidas2"), p("nike1")],
-  "lc-waikiki-khanshatyr": [p("clothes2"), p("tshirt1"), p("jeans1")],
+  "lc-waikiki-khanshatyr": [p("clothes2"), p("tshirt1"), p("darkJeans")],
   "koton-khanshatyr": [p("sweater1"), p("coat1"), p("clothes2")],
-  "defacto-khanshatyr": [p("hoodie2"), p("jeans1"), p("jacket1")],
-  "us-polo-khanshatyr": [p("shirt1"), p("sweater1"), p("clothes")],
-  "sportmaster-keruencity": [p("sportwear1"), p("jacket1"), p("adidasRun")],
+  "defacto-khanshatyr": [p("hoodie2"), p("momJeans"), p("bomber")],
+  "us-polo-khanshatyr": [p("shirt1"), p("menFlat"), p("sweater1")],
+  "sportmaster-keruencity": [p("sportwear1"), p("sneakersColor"), p("backpack")],
   "respect-old": [p("boots1"), p("bag1"), p("coat1")],
   "befree-astanamall": [p("hoodie1"), p("denim1"), p("tshirt1")],
 };
@@ -1787,7 +1787,7 @@ function productPhotoFor(venueId: string, itemName: string, idx: number): string
   }
   if (venueId === "new-balance-khanshatyr") {
     if (n.includes("530") || n.includes("327")) return p("nb2");
-    if (n.includes("9060") || n.includes("1906")) return p("nb3");
+    if (n.includes("9060") || n.includes("1906")) return p("nb1");
     if (n.includes("худи") || n.includes("штаны")) return p("hoodie2");
     return p("nb1");
   }
@@ -1801,18 +1801,26 @@ function productPhotoFor(venueId: string, itemName: string, idx: number): string
   // Общие категории одежды и обуви (нейтральные без чужих логотипов)
   if (n.includes("ботин") || n.includes("лофер") || n.includes("туфл") || n.includes("ботильон")) return p("boots1");
   if (n.includes("кроссов") || n.includes("кеды")) {
-    return idx % 2 === 0 ? p("nb1") : p("adidas2");
+    // нейтральные кроссовки без логотипов чужих брендов
+    return idx % 2 === 0 ? p("sneakersColor") : p("menFlat");
   }
   if (n.includes("худи") || n.includes("толстов") || n.includes("свитшот")) return idx % 2 === 0 ? p("hoodie1") : p("hoodie2");
   if (n.includes("футбол") || n.includes("топ") || n.includes("поло")) return p("tshirt1");
-  if (n.includes("джинс") || n.includes("деним")) return idx % 2 === 0 ? p("jeans1") : p("denim1");
+  if (n.includes("джинс") || n.includes("деним")) return [p("jeansStack"), p("momJeans"), p("darkJeans")][idx % 3];
   if (n.includes("пальто") || n.includes("тренч")) return p("coat1");
   if (n.includes("блейзер") || n.includes("пиджак") || n.includes("жакет") || n.includes("костюм")) return p("blazer1");
   if (n.includes("куртк") || n.includes("бомбер") || n.includes("пуховик") || n.includes("парка")) return p("jacket1");
   if (n.includes("рубаш")) return p("shirt1");
   if (n.includes("свитер") || n.includes("джемпер") || n.includes("кардиган") || n.includes("халат") || n.includes("пижам")) return p("sweater1");
-  if (n.includes("платье")) return p("dress1");
-  if (n.includes("сумк") || n.includes("шоппер") || n.includes("рюкзак")) return p("bag1");
+  if (n.includes("платье")) return [p("dress1"), p("dressRed"), p("dressBurgundy")][idx % 3];
+  if (n.includes("юбк")) return p("skirt");
+  if (n.includes("очки")) return p("sunglasses");
+  if (n.includes("часы")) return p("watch");
+  if (n.includes("кепк") || n.includes("бейсболк") || n.includes("панам")) return p("cap");
+  if (n.includes("носки")) return p("socks");
+  if (n.includes("брюки") || n.includes("джоггер") || n.includes("штаны")) return p("joggers");
+  if (n.includes("рюкзак")) return p("backpack");
+  if (n.includes("сумк") || n.includes("шоппер")) return idx % 2 === 0 ? p("bag1") : p("handbag");
   if (n.includes("легинс") || n.includes("термо")) return p("sportwear1");
   return BRAND_GALLERY[venueId]?.[idx % 3] ?? p("clothes");
 }
@@ -1853,13 +1861,184 @@ function sizesFor(sectionTitle: string, itemName: string): string[] {
   return ["XS", "S", "M", "L", "XL"];
 }
 
+type Seg = "mass" | "premium" | "sport" | "shoes" | "local" | "home";
+/** Сегмент магазина → какие разделы добавить в каталог. */
+const SEGMENT: Record<string, Seg> = {
+  "qazaq-republic": "local",
+  "zara-mega": "mass",
+  "massimo-dutti": "premium",
+  "pull-and-bear": "mass",
+  "bershka-mega": "mass",
+  "stradivarius-mega": "mass",
+  "oysho-mega": "home",
+  "hm-mega": "mass",
+  "12-storeez": "premium",
+  "nike-mega": "sport",
+  "puma-mega": "sport",
+  "adidas-keruen": "sport",
+  "mango-abudhabi": "mass",
+  "lime-abudhabi": "premium",
+  "reserved-abudhabi": "mass",
+  "colins-abudhabi": "mass",
+  "viled-talan": "premium",
+  "new-balance-khanshatyr": "sport",
+  "intertop-khanshatyr": "shoes",
+  "superstep-khanshatyr": "sport",
+  "lc-waikiki-khanshatyr": "mass",
+  "koton-khanshatyr": "mass",
+  "defacto-khanshatyr": "mass",
+  "us-polo-khanshatyr": "mass",
+  "sportmaster-keruencity": "sport",
+  "respect-old": "shoes",
+  "befree-astanamall": "mass",
+};
+
+/** Фирменные фото обуви: на витрине бренда — только его модели. */
+const BRAND_SHOES: Record<string, [string, string]> = {
+  "nike-mega": [p("nikeAF1"), p("nike3")],
+  "puma-mega": [p("pumaCourt"), p("puma1")],
+  "adidas-keruen": [p("adidas1"), p("adidasRun")],
+  "new-balance-khanshatyr": [p("nb2"), p("nb1")],
+};
+
+type Tpl = { name: string; k: number; photo: string; desc?: string };
+/** Шаблоны позиций; k — множитель к базовой цене сегмента (цены округляются до 900 ₸ — как на ценниках). */
+const NEW_IN: Record<Seg, Tpl[]> = {
+  mass: [
+    { name: "Платье миди с поясом", k: 1.1, photo: p("dressRed"), desc: "Вискоза, свободный силуэт" },
+    { name: "Джинсы Mom fit", k: 0.95, photo: p("momJeans"), desc: "Высокая посадка, плотный деним" },
+    { name: "Бомбер утеплённый", k: 1.6, photo: p("bomber") },
+    { name: "Юбка плиссе мини", k: 0.75, photo: p("skirt") },
+    { name: "Футболка oversize", k: 0.38, photo: p("teeBlack"), desc: "Хлопок 100%" },
+  ],
+  premium: [
+    { name: "Костюм из шерсти", k: 2.4, photo: p("suit"), desc: "Пиджак и брюки, итальянская ткань" },
+    { name: "Платье из вельвета", k: 1.3, photo: p("dressBurgundy") },
+    { name: "Рубашка из хлопка поплин", k: 0.6, photo: p("shirt1") },
+    { name: "Свитер из мериноса", k: 0.9, photo: p("sweater1") },
+  ],
+  sport: [
+    { name: "Кроссовки lifestyle — новый цвет", k: 1.0, photo: "@shoe0", desc: "Лимитированная расцветка сезона" },
+    { name: "Беговые кроссовки с амортизацией", k: 1.15, photo: "@shoe1", desc: "Для дистанций 5–21 км" },
+    { name: "Брюки-джоггеры флис", k: 0.55, photo: p("joggers") },
+    { name: "Ветровка лёгкая", k: 0.85, photo: p("bomber") },
+  ],
+  shoes: [
+    { name: "Ботинки кожаные на зиму", k: 1.3, photo: p("boots1"), desc: "Натуральная кожа, мех" },
+    { name: "Туфли на шпильке", k: 1.0, photo: p("heels") },
+    { name: "Кеды кожаные белые", k: 0.8, photo: p("menFlat") },
+    { name: "Кроссовки на платформе", k: 0.9, photo: p("sneakersColor") },
+  ],
+  local: [
+    { name: "Худи Ulytau oversize", k: 1.0, photo: p("hoodie2"), desc: "Плотный футер 420 г/м²" },
+    { name: "Футболка с орнаментом", k: 0.45, photo: p("teeBlack") },
+    { name: "Бомбер Qazaq", k: 1.5, photo: p("bomber") },
+    { name: "Джоггеры базовые", k: 0.8, photo: p("joggers") },
+  ],
+  home: [
+    { name: "Пижама сатиновая", k: 1.0, photo: p("sweater1"), desc: "Рубашка и брюки" },
+    { name: "Легинсы спортивные", k: 0.6, photo: p("sportwear1") },
+    { name: "Носки набор 3 пары", k: 0.18, photo: p("socks") },
+    { name: "Юбка-шорты для тенниса", k: 0.55, photo: p("skirt") },
+  ],
+};
+
+const ACCESSORIES: Record<Seg, Tpl[]> = {
+  mass: [
+    { name: "Сумка-тоут из экокожи", k: 0.7, photo: p("handbag") },
+    { name: "Солнцезащитные очки", k: 0.35, photo: p("sunglasses") },
+    { name: "Носки набор 5 пар", k: 0.2, photo: p("socks") },
+    { name: "Кепка базовая", k: 0.25, photo: p("cap") },
+  ],
+  premium: [
+    { name: "Сумка из натуральной кожи", k: 1.4, photo: p("handbag") },
+    { name: "Часы минималистичные", k: 1.1, photo: p("watch") },
+    { name: "Солнцезащитные очки в металлической оправе", k: 0.5, photo: p("sunglasses") },
+  ],
+  sport: [
+    { name: "Рюкзак городской 25 л", k: 0.45, photo: p("backpack") },
+    { name: "Кепка спортивная", k: 0.22, photo: p("cap") },
+    { name: "Носки набор 3 пары", k: 0.12, photo: p("socks") },
+  ],
+  shoes: [
+    { name: "Сумка кросс-боди", k: 0.9, photo: p("bag1") },
+    { name: "Крем и спрей для ухода за обувью", k: 0.12, photo: p("boots1") },
+    { name: "Рюкзак кожаный", k: 1.0, photo: p("backpack") },
+  ],
+  local: [
+    { name: "Кепка с вышивкой", k: 0.3, photo: p("cap") },
+    { name: "Рюкзак Qazaq", k: 0.6, photo: p("backpack") },
+    { name: "Носки с орнаментом", k: 0.1, photo: p("socks") },
+  ],
+  home: [
+    { name: "Сумка для спортзала", k: 0.8, photo: p("backpack") },
+    { name: "Кепка для бега", k: 0.3, photo: p("cap") },
+  ],
+};
+
+const SALE: Record<Seg, Tpl[]> = {
+  mass: [
+    { name: "Пальто прошлого сезона", k: 2.0, photo: p("coat1") },
+    { name: "Джинсы прямые", k: 0.9, photo: p("darkJeans") },
+    { name: "Свитшот базовый", k: 0.7, photo: p("hoodie1") },
+  ],
+  premium: [
+    { name: "Тренч классический", k: 2.2, photo: p("coat1") },
+    { name: "Блейзер прошлой коллекции", k: 1.6, photo: p("blazer1") },
+  ],
+  sport: [
+    { name: "Кроссовки прошлого сезона", k: 0.9, photo: "@shoe1" },
+    { name: "Худи с капюшоном", k: 0.6, photo: p("hoodie2") },
+    { name: "Футболка тренировочная", k: 0.3, photo: p("tshirt1") },
+  ],
+  shoes: [
+    { name: "Ботильоны на каблуке", k: 1.2, photo: p("boots1") },
+    { name: "Лоферы кожаные", k: 0.9, photo: p("menFlat") },
+  ],
+  local: [
+    { name: "Свитшот Kunder (прошлый дроп)", k: 0.9, photo: p("hoodie1") },
+    { name: "Футболка Regular", k: 0.4, photo: p("tshirt1") },
+  ],
+  home: [
+    { name: "Халат вафельный", k: 0.9, photo: p("sweater1") },
+    { name: "Топ спортивный", k: 0.4, photo: p("sportwear1") },
+  ],
+};
+
+const SALE_OFF = [0.3, 0.4, 0.25];
+const round900 = (n: number) => Math.max(1900, Math.round(n / 1000) * 1000 - 100);
+
+function extraSections(v: Venue): MenuSection[] {
+  const seg = SEGMENT[v.id];
+  if (!seg) return [];
+  const base = v.avgCheck * (seg === "sport" ? 0.85 : 0.6);
+  const shoes = BRAND_SHOES[v.id] ?? [p("sneakersColor"), p("menFlat")];
+  const existing = new Set((v.menu ?? []).flatMap((s) => s.items.map((i) => i.name.toLowerCase())));
+  const fix = (t: Tpl) => (t.photo === "@shoe0" ? shoes[0] : t.photo === "@shoe1" ? shoes[1] : t.photo);
+  const mk = (list: Tpl[], tag?: (i: number) => string | undefined): MenuItem[] =>
+    list
+      .filter((t) => !existing.has(t.name.toLowerCase()))
+      .map((t, i) => ({ name: t.name, price: round900(base * t.k), desc: t.desc, photo: fix(t), tag: tag?.(i) }));
+  return [
+    { title: "Новинки сезона", items: mk(NEW_IN[seg], (i) => (i === 0 ? "Новинка" : undefined)) },
+    { title: "Аксессуары", items: mk(ACCESSORIES[seg]) },
+    {
+      title: "Распродажа",
+      items: mk(SALE[seg]).map((it, i) => {
+        const off = SALE_OFF[i % SALE_OFF.length];
+        return { ...it, oldPrice: it.price, price: round900(it.price * (1 - off)), tag: `−${Math.round(off * 100)}%` };
+      }),
+    },
+  ].filter((s) => s.items.length > 0);
+}
+
 export const realClothesVenues: Venue[] = rawClothesVenues.map((v) => {
   const gallery = BRAND_GALLERY[v.id];
   let itemIdx = 0;
   return {
     ...v,
     photos: gallery ? [...gallery] : v.photos,
-    menu: v.menu?.map((sec) => ({
+    menu: [...(v.menu ?? []), ...extraSections(v)].map((sec) => ({
       ...sec,
       items: sec.items.map((it) => {
         const idx = itemIdx++;

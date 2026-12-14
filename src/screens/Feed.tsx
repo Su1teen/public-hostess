@@ -1,15 +1,14 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, LayoutGrid, Search, X } from "lucide-react";
+import { Bell, LayoutGrid, Package, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import { promos } from "@/data/promos";
-import { venueById } from "@/data/venues";
+import { venueById, venues } from "@/data/venues";
 import { categories, moodMeta } from "@/data/meta";
-import { eveningDrops } from "@/data/experiences";
 import type { CategoryId, EveningDrop, Promo } from "@/data/types";
 import { PromoCard } from "@/components/PromoCard";
 import { StoriesRow } from "@/components/Stories";
-import { DropSheet, EveningDropsList } from "@/components/EveningDrops";
+import { DropSheet, DropsListSheet, useDropsLeft } from "@/components/EveningDrops";
 import { EditorialPosterCard, EventsSection } from "@/components/EditorialCards";
 import { SearchSheet, type FeedSortMode } from "@/components/SearchSheet";
 import {
@@ -17,13 +16,18 @@ import {
   HostessWordmark,
   ICON_STROKE,
   ProgressiveBlur,
+  SubscribeButton,
+  VenueAvatar,
   spring,
+  useOpen,
 } from "@/components/ui";
 import { userStore } from "@/lib/store";
 import { businessStore } from "@/lib/businessStore";
-import { cx, distanceKm, haptic, plural, seededShuffle } from "@/lib/utils";
+import { compact, cx, distanceKm, haptic, plural } from "@/lib/utils";
+import { buildTaste, rankPromos } from "@/lib/reco";
+import { liveFollowersCount } from "@/lib/store";
 
-type Lens = "today" | "drops" | "events";
+type Lens = "today" | "following" | "events";
 
 type FeedItem =
   | { t: "poster"; promo: Promo; key: string }
@@ -37,11 +41,15 @@ function buildPage(
   category: CategoryId | null,
   sort: FeedSortMode,
   subscriptions: string[],
+  liked: string[],
   hiddenByVenue: Record<string, string[]>,
+  onlyFollowing = false,
 ): { heroPromo: Promo | null; items: FeedItem[]; total: number; hasMore: boolean } {
+  const subSet = new Set(subscriptions);
   const pool = promos.filter((p) => {
     const v = venueById[p.venueId];
     if (!v) return false;
+    if (onlyFollowing && !subSet.has(p.venueId)) return false;
     if (hiddenByVenue[p.venueId]?.includes(p.id)) return false;
     if (category && v.category !== category) return false;
     if (mood && !p.moods.includes(mood as Promo["moods"][number]) && !v.moods.includes(mood as Promo["moods"][number])) {
@@ -50,42 +58,19 @@ function buildPage(
     return true;
   });
 
-  let baseOrdered: Promo[];
+  let ordered: Promo[];
   if (sort === "nearest") {
-    baseOrdered = [...pool].sort(
+    ordered = [...pool].sort(
       (a, b) => distanceKm(venueById[a.venueId].coords) - distanceKm(venueById[b.venueId].coords),
     );
   } else if (sort === "discount") {
-    baseOrdered = [...pool].sort((a, b) => (b.discount ?? 0) - (a.discount ?? 0));
+    ordered = [...pool].sort((a, b) => (b.discount ?? 0) - (a.discount ?? 0));
   } else {
-    baseOrdered = seededShuffle(pool, 3 + (mood?.length ?? 0) + (category?.length ?? 0));
+    // «Для вас»: подписки — выше и чаще, лайки формируют вкус (категория, чек, настроение)
+    ordered = rankPromos(pool, liked, subscriptions, 3 + (mood?.length ?? 0) + (category?.length ?? 0));
   }
 
-  // Подписки выскакивают выше и чаще в ленте (сначала топ-подписки, затем подмешиваются через каждые 2 карточки)
-  let ordered: Promo[];
-  if (subscriptions.length > 0 && sort === "recommended") {
-    const subSet = new Set(subscriptions);
-    const subPromos = baseOrdered.filter((p) => subSet.has(p.venueId));
-    const otherPromos = baseOrdered.filter((p) => !subSet.has(p.venueId));
-
-    const merged: Promo[] = [];
-    // Первые 2 позиции — сразу из подписок, если есть
-    const headSubs = subPromos.slice(0, 2);
-    merged.push(...headSubs);
-
-    let si = headSubs.length;
-    let oi = 0;
-    while (si < subPromos.length || oi < otherPromos.length) {
-      if (oi < otherPromos.length) merged.push(otherPromos[oi++]);
-      if (oi < otherPromos.length) merged.push(otherPromos[oi++]);
-      if (si < subPromos.length) merged.push(subPromos[si++]);
-    }
-    ordered = merged;
-  } else {
-    ordered = baseOrdered;
-  }
-
-  const filtered = Boolean(mood || category || sort !== "recommended");
+  const filtered = onlyFollowing || Boolean(mood || category || sort !== "recommended");
   const heroPromo = !filtered && ordered.length > 0 ? ordered[0] : null;
   const end = Math.min(ordered.length, (page + 1) * PAGE_SIZE);
   const slice = ordered.slice(0, end);
@@ -110,7 +95,7 @@ export function Feed({ onOpenAi, compactTop = false }: { onOpenAi?: (query?: str
   const [params, setParams] = useSearchParams();
   const [lens, setLens] = useState<Lens>(() => {
     const t = params.get("tab");
-    return t === "drops" || t === "events" ? t : "today";
+    return t === "following" || t === "events" ? t : "today";
   });
   const [mood, setMood] = useState<string | null>(null);
   const [category, setCategory] = useState<CategoryId | null>(null);
@@ -118,36 +103,39 @@ export function Feed({ onOpenAi, compactTop = false }: { onOpenAi?: (query?: str
   const [searchOpen, setSearchOpen] = useState(false);
   const [pages, setPages] = useState(1);
   const [activeDrop, setActiveDrop] = useState<EveningDrop | null>(null);
+  const [dropsOpen, setDropsOpen] = useState(false);
   const sentinel = useRef<HTMLDivElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const unread = userStore.use((s) => s.notifications.filter((n) => !n.read).length);
-  const reservedDrops = userStore.use((s) => s.reservedDrops);
   const subscriptions = userStore.use((s) => s.subscriptions);
+  const liked = userStore.use((s) => s.savedPromos);
   const hiddenByVenue = businessStore.use((s) => s.hiddenPromoIds);
   const navigate = useNavigate();
 
   useEffect(() => {
     const t = params.get("tab");
-    if (t === "drops" || t === "events") {
+    if (t === "following" || t === "events") {
       setLens(t);
+      setParams({}, { replace: true });
+    } else if (t === "drops") {
+      // Старые ссылки на раздел «Боксы» открывают компактную шторку
+      setLens("today");
+      setDropsOpen(true);
       setParams({}, { replace: true });
     }
   }, [params, setParams]);
 
   const { heroPromo, items, total, hasMore } = useMemo(
-    () => buildPage(pages - 1, mood, category, sort, subscriptions, hiddenByVenue),
-    [pages, mood, category, sort, subscriptions, hiddenByVenue],
+    () => buildPage(pages - 1, mood, category, sort, subscriptions, liked, hiddenByVenue, lens === "following"),
+    [pages, mood, category, sort, subscriptions, liked, hiddenByVenue, lens],
   );
-  const filtered = Boolean(mood || category || sort !== "recommended");
+  const filtered = lens === "following" || Boolean(mood || category || sort !== "recommended");
   const activeFilterCount = (mood ? 1 : 0) + (sort !== "recommended" ? 1 : 0);
 
-  const dropsLeft = eveningDrops.reduce(
-    (sum, d) => sum + Math.max(0, d.leftBoxes - (reservedDrops.some((r) => r.dropId === d.id) ? 1 : 0)),
-    0,
-  );
+  const dropsLeft = useDropsLeft();
 
   useEffect(() => {
-    if (lens !== "today" || !hasMore) return;
+    if (lens === "events" || !hasMore) return;
     const el = sentinel.current;
     if (!el) return;
     const io = new IntersectionObserver((e) => e[0].isIntersecting && setPages((p) => p + 1), {
@@ -161,6 +149,7 @@ export function Feed({ onOpenAi, compactTop = false }: { onOpenAi?: (query?: str
   const switchLens = (next: Lens) => {
     haptic(6);
     setLens(next);
+    setPages(1);
     scroller.current?.scrollTo({ top: 0, behavior: "smooth" });
   };
 
@@ -174,8 +163,8 @@ export function Feed({ onOpenAi, compactTop = false }: { onOpenAi?: (query?: str
   };
 
   const LENSES: { id: Lens; label: string; count?: number }[] = [
-    { id: "today", label: "Акции" },
-    { id: "drops", label: "Боксы", count: dropsLeft },
+    { id: "today", label: "Для вас" },
+    { id: "following", label: "Подписки", count: subscriptions.length },
     { id: "events", label: "Афиша" },
   ];
 
@@ -253,8 +242,8 @@ export function Feed({ onOpenAi, compactTop = false }: { onOpenAi?: (query?: str
                     )}
                     <span className="relative inline-flex items-center justify-center gap-1 whitespace-nowrap">
                       {tab.label}
-                      {tab.count !== undefined && (
-                        <span className={cx("text-[11px] t-num", on ? "text-[#b45309]" : "text-ink-3")}>
+                      {tab.count !== undefined && tab.count > 0 && (
+                        <span className={cx("text-[11px] t-num", on ? "text-[#800020]" : "text-ink-3")}>
                           {tab.count}
                         </span>
                       )}
@@ -267,9 +256,9 @@ export function Feed({ onOpenAi, compactTop = false }: { onOpenAi?: (query?: str
         </header>
 
         <AnimatePresence mode="wait">
-          {lens === "today" && (
+          {(lens === "today" || lens === "following") && (
             <motion.div
-              key="today"
+              key={lens}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
@@ -277,7 +266,8 @@ export function Feed({ onOpenAi, compactTop = false }: { onOpenAi?: (query?: str
               className="pt-1"
             >
               {/* 1. Строка со сторис сверху: компактные круги с логотипами, пропадают после просмотра */}
-              {!filtered && <StoriesRow />}
+              {lens === "today" && !filtered && <StoriesRow />}
+              {lens === "following" && <FollowingBar />}
 
               {/* 2. Разделы с чистыми иконками */}
               <div className="rail gap-2 px-5 pb-4 pt-1">
@@ -298,6 +288,21 @@ export function Feed({ onOpenAi, compactTop = false }: { onOpenAi?: (query?: str
                   <LayoutGrid className="size-3.5" strokeWidth={ICON_STROKE} />
                   <span className="whitespace-nowrap">Всё</span>
                 </button>
+                {/* Вечерние боксы — не отдельный раздел, а аккуратный чип рядом с категориями */}
+                {dropsLeft > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptic(6);
+                      setDropsOpen(true);
+                    }}
+                    className="press inline-flex h-9 shrink-0 snap-start items-center gap-1.5 rounded-full bg-[#fef3c7] px-3.5 text-[13px] font-semibold tracking-[-0.01em] text-[#92400e]"
+                  >
+                    <Package className="size-3.5" strokeWidth={ICON_STROKE} />
+                    <span className="whitespace-nowrap">Боксы −66%</span>
+                    <span className="rounded-full bg-white/70 px-1.5 text-[11px] t-num">{dropsLeft}</span>
+                  </button>
+                )}
                 {categories.map((c) => {
                   const on = category === c.id;
                   return (
@@ -324,7 +329,7 @@ export function Feed({ onOpenAi, compactTop = false }: { onOpenAi?: (query?: str
               </div>
 
               {/* Строка активного фильтра */}
-              {filtered && (
+              {filtered && lens === "today" && (
                 <div className="mb-4 flex items-center justify-between gap-2 px-5">
                   <div className="min-w-0">
                     <h2 className="t-title truncate">
@@ -349,7 +354,9 @@ export function Feed({ onOpenAi, compactTop = false }: { onOpenAi?: (query?: str
               {/* 3. Главный постер (чистая выгода + место + цена) */}
               {!filtered && heroPromo && <EditorialPosterCard promo={heroPromo} hero />}
 
-              {items.length === 0 && (
+              {items.length === 0 && lens === "following" && <FollowingEmpty hasSubs={subscriptions.length > 0} />}
+
+              {items.length === 0 && lens === "today" && (
                 <div className="px-5 py-12 text-center">
                   <p className="t-title">В этом сочетании пока пусто</p>
                   <p className="t-caption mt-1.5">Сбросьте один из фильтров, чтобы увидеть все предложения</p>
@@ -380,19 +387,6 @@ export function Feed({ onOpenAi, compactTop = false }: { onOpenAi?: (query?: str
             </motion.div>
           )}
 
-          {lens === "drops" && (
-            <motion.div
-              key="drops"
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-              className="pt-3"
-            >
-              <EveningDropsList onSelectDrop={setActiveDrop} />
-            </motion.div>
-          )}
-
           {lens === "events" && (
             <motion.div
               key="events"
@@ -408,6 +402,7 @@ export function Feed({ onOpenAi, compactTop = false }: { onOpenAi?: (query?: str
         </AnimatePresence>
       </div>
 
+      <DropsListSheet open={dropsOpen} onClose={() => setDropsOpen(false)} onSelectDrop={setActiveDrop} />
       <DropSheet drop={activeDrop} onClose={() => setActiveDrop(null)} />
       <SearchSheet
         open={searchOpen}
@@ -430,6 +425,106 @@ export function Feed({ onOpenAi, compactTop = false }: { onOpenAi?: (query?: str
           setPages(1);
         }}
       />
+    </div>
+  );
+}
+
+/**
+ * Лента «Подписки» (как Following в Instagram / Threads):
+ * сверху — ряд аватаров мест, на которые вы подписаны, с ✓; в конце — «+ Найти ещё».
+ */
+function FollowingBar() {
+  const subs = userStore.use((s) => s.subscriptions);
+  const followedAt = userStore.use((s) => s.followedAt);
+  const open = useOpen();
+  const list = useMemo(
+    () =>
+      subs
+        .map((id) => venueById[id])
+        .filter(Boolean)
+        .sort((a, b) => (followedAt[b.id] ?? 0) - (followedAt[a.id] ?? 0)),
+    [subs, followedAt],
+  );
+  if (list.length === 0) return null;
+  return (
+    <div className="px-5 pb-1">
+      <div className="mb-2 flex items-baseline justify-between">
+        <span className="text-[12.5px] font-semibold text-ink-2">
+          Вы подписаны · <span className="t-num">{list.length}</span>
+        </span>
+        <span className="text-[11.5px] text-ink-3">Их акции — выше и чаще в «Для вас»</span>
+      </div>
+      <div className="rail -mx-5 gap-3 px-5 pb-2">
+        {list.map((v) => (
+          <button
+            key={v.id}
+            type="button"
+            onClick={() => open.venue(v)}
+            className="press flex w-[58px] shrink-0 flex-col items-center gap-1"
+          >
+            <span className="relative">
+              <VenueAvatar venue={v} size={50} ring />
+              <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-[#800020] text-white ring-2 ring-canvas">
+                <svg viewBox="0 0 12 12" className="size-2.5" aria-hidden>
+                  <path d="M2.5 6.2 5 8.6l4.5-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            </span>
+            <span className="w-full truncate text-center text-[10.5px] font-medium text-ink-2">{v.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Пустая лента подписок: объясняем механику и сразу предлагаем, на кого подписаться (по вкусу из лайков). */
+function FollowingEmpty({ hasSubs }: { hasSubs: boolean }) {
+  const subs = userStore.use((s) => s.subscriptions);
+  const liked = userStore.use((s) => s.savedPromos);
+  const open = useOpen();
+  const suggestions = useMemo(() => {
+    const taste = buildTaste(liked, subs);
+    const catTotal = Object.values(taste.catWeight).reduce((a, b) => a + (b ?? 0), 0) || 1;
+    return venues
+      .filter((v) => !subs.includes(v.id))
+      .map((v) => ({
+        v,
+        s: (taste.venueLikes[v.id] ?? 0) * 2 + ((taste.catWeight[v.category] ?? 0) / catTotal) * 2 + Math.log10(v.followers + 10) / 3,
+      }))
+      .sort((a, b) => b.s - a.s)
+      .slice(0, 6)
+      .map((x) => x.v);
+  }, [liked, subs]);
+
+  return (
+    <div className="px-5 pb-6 pt-2">
+      <div className="rounded-[22px] bg-surface p-4 text-center shadow-[var(--shadow-hairline)]">
+        <p className="t-title">{hasSubs ? "У подписок пока нет акций" : "Подпишитесь на любимые места"}</p>
+        <p className="t-caption mx-auto mt-1 max-w-[280px]">
+          Нажмите «+» у заведения — его акции будут выше в ленте, а о новых и истекающих мы напомним
+        </p>
+      </div>
+      <div className="mt-4 flex items-baseline justify-between">
+        <h3 className="text-[14px] font-semibold text-ink">Рекомендуем подписаться</h3>
+        <span className="text-[11.5px] text-ink-3">по вашим лайкам</span>
+      </div>
+      <div className="mt-2 divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
+        {suggestions.map((v) => (
+          <div key={v.id} className="flex items-center gap-3 p-3">
+            <button type="button" onClick={() => open.venue(v)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+              <VenueAvatar venue={v} size={40} ring />
+              <span className="min-w-0">
+                <span className="block truncate text-[14px] font-semibold">{v.name}</span>
+                <span className="block truncate text-[12px] text-ink-3 t-num">
+                  {compact(liveFollowersCount(v, subs))} подписчиков · {v.cuisine}
+                </span>
+              </span>
+            </button>
+            <SubscribeButton venue={v} variant="compact" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

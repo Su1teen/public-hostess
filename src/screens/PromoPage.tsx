@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
 import { ArrowUpRight, CalendarClock, Check, Clock, MapPin, QrCode, Send, ShoppingBag, UserPlus, UtensilsCrossed } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { promoById } from "@/data/promos";
 import { venueById } from "@/data/venues";
 import { districtById, friends, kindLabel } from "@/data/meta";
@@ -26,7 +26,7 @@ import {
 } from "@/components/ui";
 import { track, useDwell } from "@/lib/analytics";
 import { liveFollowersCount, userStore } from "@/lib/store";
-import { compact, cx, daysLeft, distanceKm, haptic, kmLabel, quoteText, savedVerb, tenge, typograph } from "@/lib/utils";
+import { canBook, compact, cx, daysLeft, distanceKm, haptic, kmLabel, quoteText, savedVerb, tenge, typograph } from "@/lib/utils";
 import { staticMap } from "@/lib/map";
 
 const PARTY_SIZES = [1, 2, 4, 6] as const;
@@ -41,6 +41,7 @@ export function PromoPage() {
   const heroY = useTransform(scrollY, [0, 360], [0, 100]);
   const headerBg = useTransform(scrollY, [240, 310], [0, 1]);
   const open = useOpen();
+  const navigate = useNavigate();
   const [guests, setGuests] = useState<number>(promo?.moods.includes("date") ? 2 : 1);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [couponActive, setCouponActive] = useState(false);
@@ -226,6 +227,19 @@ export function PromoPage() {
               <span className="truncate text-[12px] text-ink-3">Акции места выше в ленте</span>
               <SubscribeButton venue={v} compact />
             </div>
+            {canBook(v) && (
+              <button
+                type="button"
+                onClick={() => {
+                  haptic(8);
+                  navigate(`/venue/${v.id}?book=1`);
+                }}
+                className="press mt-2.5 flex h-11 w-full items-center justify-center gap-2 rounded-[14px] bg-[#800020] text-[13.5px] font-semibold text-white shadow-[0_12px_24px_-14px_rgb(128_0_32/0.7)]"
+              >
+                <CalendarClock className="size-4" strokeWidth={2} />
+                Забронировать столик · WhatsApp
+              </button>
+            )}
           </div>
 
           {/* Вся детальная информация по акции и заведению (время работы, расписание, адрес, условия) */}

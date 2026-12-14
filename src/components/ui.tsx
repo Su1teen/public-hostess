@@ -1,18 +1,21 @@
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useSpring, useTransform } from "motion/react";
 import {
-  Bell,
+  BellOff,
   BellRing,
-  Bookmark,
   Car,
   Check,
   Coffee,
   Copy,
   Film,
   Gamepad2,
+  Heart,
+  Plus,
   Send,
   ShoppingBag,
   Sparkles,
+  UserCheck,
+  UserPlus,
   Utensils,
   Wine,
   X,
@@ -24,7 +27,8 @@ import { sized } from "@/data/images";
 import { friends } from "@/data/meta";
 import { actions, userStore } from "@/lib/store";
 import { track } from "@/lib/analytics";
-import { cx, haptic, promoNow, shareLink } from "@/lib/utils";
+import { REMIND_WITHIN_DAYS, daysToEnd, remindAboutPromo } from "@/lib/reminders";
+import { cx, daysLeft, haptic, promoNow, shareLink } from "@/lib/utils";
 import { venueById } from "@/data/venues";
 
 /* ─── Выверенные пружины (Family / iOS feel) ───────────── */
@@ -249,6 +253,13 @@ export function ToastHost() {
   );
 }
 
+/** 1–2 буквы бренда для монограммы (Qazaq Republic → QR, Zara → Z). */
+function monogram(name: string) {
+  const words = name.replace(/[«»"'&+]/g, " ").split(/\s+/).filter(Boolean);
+  if (words.length >= 2 && words[1].length > 1) return (words[0][0] + words[1][0]).toUpperCase();
+  return (words[0]?.slice(0, 2) ?? "·").replace(/^(.)(.)$/, (_, a, b) => a.toUpperCase() + b.toLowerCase());
+}
+
 /* ─── Аватар / реальный логотип заведения ──────────────── */
 export function VenueAvatar({ venue, size = 36, ring = false }: { venue: Venue; size?: number; ring?: boolean }) {
   const [logoFailed, setLogoFailed] = useState(false);
@@ -272,8 +283,18 @@ export function VenueAvatar({ venue, size = 36, ring = false }: { venue: Venue; 
           src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(venue.logoDomain!)}&sz=128`}
           alt={venue.name}
           onError={() => setLogoFailed(true)}
+          // Сервис отдаёт 16×16 «глобус» или мыльную иконку, если у сайта нет нормального логотипа — тогда монограмма
+          onLoad={(e) => e.currentTarget.naturalWidth < 32 && setLogoFailed(true)}
           className="size-full rounded-full object-contain"
         />
+      ) : venue.logoDomain ? (
+        <span
+          aria-label={venue.name}
+          className="grid size-full place-items-center rounded-full font-semibold leading-none tracking-[-0.03em] text-white"
+          style={{ background: venue.accent || "#121316", fontSize: Math.max(9, Math.round(size * 0.38)) }}
+        >
+          {monogram(venue.name)}
+        </span>
       ) : (
         <img
           src={sized(venue.photos[0], size * 2, size * 2)}
@@ -356,48 +377,41 @@ export function RollNumber({ value, suffix, className }: { value: number; suffix
   );
 }
 
-/* ─── Сохранить акцию (чистый морф без конфетти-шума) ──── */
-export function SaveButton({ promo, variant = "icon" }: { promo: Promo; variant?: "icon" | "pill" | "glass" }) {
+/* ─── Лайк акции = сохранение (сердце, как в Instagram) ── */
+export function SaveButton({
+  promo,
+  variant = "icon",
+}: {
+  promo: Promo;
+  variant?: "icon" | "pill" | "glass";
+}) {
   const saved = userStore.use((s) => s.savedPromos.includes(promo.id));
   const onClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    haptic(10);
-    if (!saved) {
-      track("save", promo.venueId, { promoId: promo.id });
-      toast({ title: "Сохранено в «Кошелёк → Сохранённое»", image: promo.photo });
-    }
-    actions.toggleSave(promo.id);
+    likePromo(promo, !saved);
   };
-  const icon = (
-    <motion.span
-      key={String(saved)}
-      initial={{ scale: 0.78 }}
-      animate={{ scale: 1 }}
-      transition={spring.snappy}
-      className="grid place-items-center"
-    >
-      <Bookmark className={cx("size-[19px]", saved && "fill-current")} strokeWidth={ICON_STROKE} />
-    </motion.span>
-  );
+  const icon = <LikeHeart on={saved} />;
   if (variant === "pill")
     return (
       <button
         type="button"
         onClick={onClick}
+        aria-pressed={saved}
         className={cx(
           "press flex h-[50px] flex-1 items-center justify-center gap-2 rounded-[16px] text-[14.5px] font-semibold transition-colors duration-200",
-          saved ? "bg-ink text-white" : "bg-stone text-ink",
+          saved ? "bg-[#f9ebef] text-[#800020]" : "bg-stone text-ink",
         )}
       >
         {icon}
-        <span>{saved ? "Сохранено" : "Сохранить"}</span>
+        <span>{saved ? "Нравится" : "Лайк"}</span>
       </button>
     );
   return (
     <button
       type="button"
       onClick={onClick}
-      aria-label={saved ? "Убрать из сохранённого" : "Сохранить"}
+      aria-pressed={saved}
+      aria-label={saved ? "Убрать лайк" : "Нравится"}
       className={cx(
         "press grid size-10 place-items-center rounded-full transition-colors",
         variant === "glass" ? "frost text-ink" : "text-ink hover:bg-stone/70",
@@ -408,45 +422,197 @@ export function SaveButton({ promo, variant = "icon" }: { promo: Promo; variant?
   );
 }
 
-/* ─── Подписаться на заведение ─────────────────────────── */
-export function SubscribeButton({ venue, compact = false }: { venue: Venue; compact?: boolean }) {
-  const on = userStore.use((s) => s.subscriptions.includes(venue.id));
-  const onClick = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    haptic(12);
-    actions.toggleSub(venue.id);
-    if (!on) {
-      track("subscribe", venue.id);
-      toast({
-        title: `Подписка на ${venue.name}`,
-        body: "Пришлём уведомление о новых акциях",
-        image: venue.photos[0],
-      });
-      await askNotificationPermission();
-      scheduleDemoPush(venue.id);
+/** Сердце с «пружинным» морфом и коротким всплеском при лайке. */
+export function LikeHeart({ on, size = 19 }: { on: boolean; size?: number }) {
+  return (
+    <span className="relative grid place-items-center">
+      <motion.span
+        key={String(on)}
+        initial={{ scale: on ? 0.55 : 0.85 }}
+        animate={{ scale: 1 }}
+        transition={{ type: "spring", stiffness: 620, damping: 14 }}
+        className="grid place-items-center"
+      >
+        <Heart
+          style={{ width: size, height: size }}
+          className={cx(on && "fill-[#c81d4e] text-[#c81d4e]")}
+          strokeWidth={ICON_STROKE}
+        />
+      </motion.span>
+      <AnimatePresence>
+        {on && (
+          <motion.span
+            key="burst"
+            aria-hidden
+            initial={{ scale: 0.4, opacity: 0.55 }}
+            animate={{ scale: 1.9, opacity: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.45, ease: "easeOut" }}
+            className="pointer-events-none absolute inset-0 rounded-full border-2 border-[#c81d4e]"
+          />
+        )}
+      </AnimatePresence>
+    </span>
+  );
+}
+
+/** Единая точка лайка: стор + аналитика + понятный тост с напоминанием о сроке. */
+export function likePromo(promo: Promo, like: boolean) {
+  haptic(like ? 12 : 6);
+  const already = userStore.get().savedPromos.includes(promo.id);
+  if (like === already) return;
+  actions.toggleSave(promo.id);
+  if (like) {
+    track("save", promo.venueId, { promoId: promo.id });
+    toast({
+      title: "Нравится · сохранено в Кошелёк",
+      body: `Напомним до конца акции (${daysLeft(promo.validUntil)})`,
+      image: promo.photo,
+    });
+    // Акция скоро закончится — показываем, как будет выглядеть напоминание (демо: через 8 с)
+    if (daysToEnd(promo.validUntil) <= REMIND_WITHIN_DAYS) {
+      setTimeout(() => {
+        const st = userStore.get();
+        if (!st.savedPromos.includes(promo.id) || st.remindedPromos.includes(promo.id)) return;
+        remindAboutPromo(promo);
+        toast({ title: "Напоминание о лайке", body: promo.title, image: promo.photo, to: `/promo/${promo.id}` });
+      }, 8000);
     }
+  }
+}
+
+/* ─── Подписка на заведение (TikTok / Instagram-паттерн) ─ */
+export function followVenue(venue: Venue, follow: boolean) {
+  const on = userStore.get().subscriptions.includes(venue.id);
+  if (on === follow) return;
+  haptic(follow ? 14 : 8);
+  actions.toggleSub(venue.id);
+  if (follow) {
+    track("subscribe", venue.id);
+    toast({
+      title: `Вы подписаны на ${venue.name}`,
+      body: "Его акции будут выше и чаще в ленте, а о новых — пришлём пуш",
+      image: venue.photos[0],
+    });
+    void askNotificationPermission().then(() => scheduleDemoPush(venue.id));
+  } else {
+    toast({ title: `Вы отписались от ${venue.name}` });
+  }
+}
+
+/**
+ * Кнопка подписки в трёх формах:
+ *  — "full": большая кнопка «Подписаться» / «Вы подписаны ✓» (страница заведения);
+ *  — "compact": пилюля «Подписаться» / «Подписки ✓» (списки);
+ *  — "dot": круглый «+» / «✓» как в TikTok — поверх аватара или рядом с названием.
+ */
+export function SubscribeButton({
+  venue,
+  compact = false,
+  variant,
+  tone = "light",
+}: {
+  venue: Venue;
+  compact?: boolean;
+  variant?: "full" | "compact" | "dot";
+  tone?: "light" | "dark";
+}) {
+  const on = userStore.use((s) => s.subscriptions.includes(venue.id));
+  const kind = variant ?? (compact ? "compact" : "full");
+  const onClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    followVenue(venue, !on);
   };
+
+  if (kind === "dot")
+    return (
+      <motion.button
+        type="button"
+        onClick={onClick}
+        aria-pressed={on}
+        aria-label={on ? `Вы подписаны на ${venue.name}` : `Подписаться на ${venue.name}`}
+        whileTap={{ scale: 0.82 }}
+        className={cx(
+          "relative grid size-[20px] shrink-0 place-items-center rounded-full ring-[1.5px] transition-colors duration-200",
+          on
+            ? tone === "dark"
+              ? "bg-white text-[#800020] ring-white/60"
+              : "bg-surface text-[#800020] ring-line"
+            : "bg-[#c81d4e] text-white ring-white",
+        )}
+      >
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={String(on)}
+            initial={{ rotate: on ? -90 : 90, scale: 0.4, opacity: 0 }}
+            animate={{ rotate: 0, scale: 1, opacity: 1 }}
+            exit={{ scale: 0.4, opacity: 0 }}
+            transition={spring.snappy}
+            className="grid place-items-center"
+          >
+            {on ? <Check className="size-3" strokeWidth={3} /> : <Plus className="size-3" strokeWidth={3} />}
+          </motion.span>
+        </AnimatePresence>
+      </motion.button>
+    );
+
   return (
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={on}
       className={cx(
         "press relative flex shrink-0 items-center justify-center gap-1.5 font-semibold transition-colors duration-200",
-        compact ? "h-9 rounded-full px-3.5 text-[12.5px]" : "h-[50px] flex-1 rounded-[16px] text-[14.5px]",
+        kind === "compact" ? "h-8 rounded-full px-3.5 text-[12.5px]" : "h-[50px] flex-1 rounded-[16px] text-[14.5px]",
         on
-          ? "bg-stone text-ink"
-          : "bg-ink text-white shadow-[0_10px_22px_-12px_rgb(18_19_22/0.7)]",
+          ? tone === "dark"
+            ? "bg-white/18 text-white backdrop-blur-md"
+            : "bg-stone text-ink"
+          : "bg-[#800020] text-white shadow-[0_10px_22px_-12px_rgb(128_0_32/0.7)]",
       )}
     >
       <motion.span
         key={String(on)}
-        initial={{ rotate: on ? -18 : 0, scale: 0.85 }}
-        animate={{ rotate: 0, scale: 1 }}
+        initial={{ scale: 0.6, rotate: on ? -40 : 0 }}
+        animate={{ scale: 1, rotate: 0 }}
         transition={spring.snappy}
+        className="grid place-items-center"
       >
-        {on ? <BellRing className="size-4" strokeWidth={ICON_STROKE} /> : <Bell className="size-4" strokeWidth={ICON_STROKE} />}
+        {on ? (
+          <UserCheck className={kind === "compact" ? "size-3.5" : "size-4"} strokeWidth={2.2} />
+        ) : (
+          <UserPlus className={kind === "compact" ? "size-3.5" : "size-4"} strokeWidth={2.2} />
+        )}
       </motion.span>
-      <span>{on ? "Подписаны" : "Подписаться"}</span>
+      <span>{on ? (kind === "compact" ? "Подписки" : "Вы подписаны") : "Подписаться"}</span>
+    </button>
+  );
+}
+
+/** Колокольчик уведомлений для подписки (вкл/выкл пуши, подписка остаётся). */
+export function FollowBell({ venue, className }: { venue: Venue; className?: string }) {
+  const muted = userStore.use((s) => s.mutedVenues.includes(venue.id));
+  return (
+    <button
+      type="button"
+      aria-label={muted ? "Включить уведомления" : "Отключить уведомления"}
+      onClick={async (e) => {
+        e.stopPropagation();
+        haptic(8);
+        actions.toggleMute(venue.id);
+        if (muted) {
+          toast({ title: "Уведомления включены", body: `Сообщим о новых акциях ${venue.name}` });
+          await askNotificationPermission();
+        } else toast({ title: "Уведомления отключены", body: "Подписка осталась — акции всё так же выше в ленте" });
+      }}
+      className={cx(
+        "press grid shrink-0 place-items-center transition-colors",
+        muted ? "bg-surface text-ink-3 shadow-[var(--shadow-hairline)]" : "bg-[#f9ebef] text-[#800020]",
+        className ?? "size-[50px] rounded-[16px]",
+      )}
+    >
+      {muted ? <BellOff className="size-[18px]" strokeWidth={ICON_STROKE} /> : <BellRing className="size-[18px]" strokeWidth={ICON_STROKE} />}
     </button>
   );
 }
@@ -465,8 +631,14 @@ export async function askNotificationPermission() {
 export function scheduleDemoPush(venueId: string) {
   setTimeout(async () => {
     const v = venueById[venueId];
-    if (!v || !userStore.get().subscriptions.includes(venueId)) return;
-    const body = "Новая акция: −20% на всё меню до конца недели";
+    const st = userStore.get();
+    if (!v || !st.subscriptions.includes(venueId) || st.mutedVenues.includes(venueId)) return;
+    const body =
+      v.category === "clothes"
+        ? "Новая акция: −20% на новую коллекцию до конца недели"
+        : v.category === "food" || v.category === "bar" || v.category === "coffee"
+          ? "Новая акция: −20% на всё меню до конца недели"
+          : "Новая акция: −20% на все услуги до конца недели";
     actions.pushNotification({ title: v.name, body, venueId });
     toast({ title: v.name, body, image: v.photos[0], to: `/venue/${v.id}` });
     haptic(16);

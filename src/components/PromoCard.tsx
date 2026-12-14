@@ -1,10 +1,12 @@
-import { useRef } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { Heart } from "lucide-react";
+import { useRef, useState } from "react";
 import type { Promo } from "@/data/types";
 import { venueById } from "@/data/venues";
 import { track } from "@/lib/analytics";
 import { userStore } from "@/lib/store";
 import { cx, haptic, shareLink, tenge, typograph } from "@/lib/utils";
-import { Img, SaveButton, VenueAvatar, toast, useOpen, useImpression } from "./ui";
+import { Img, SaveButton, SubscribeButton, VenueAvatar, likePromo, toast, useOpen, useImpression } from "./ui";
 
 export function openOutbound(p: Promo) {
   haptic(8);
@@ -29,20 +31,50 @@ export function PromoCard({ promo }: { promo: Promo }) {
   const v = venueById[promo.venueId];
   const ref = useRef<HTMLElement>(null);
   const open = useOpen();
-  const isSubscribed = userStore.use((s) => s.subscriptions.includes(v.id));
+  const isLiked = userStore.use((s) => s.savedPromos.includes(promo.id));
   useImpression(ref, v.id, promo.id);
   const isClothes = v.category === "clothes";
+  const [burst, setBurst] = useState(0);
+  const tapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  // Один тап — открыть акцию, двойной тап по фото — лайк (как в Instagram)
+  const onPhotoTap = () => {
+    if (tapTimer.current) {
+      clearTimeout(tapTimer.current);
+      tapTimer.current = null;
+      setBurst((b) => b + 1);
+      if (!isLiked) likePromo(promo, true);
+      return;
+    }
+    tapTimer.current = setTimeout(() => {
+      tapTimer.current = null;
+      open.promo(promo);
+    }, 240);
+  };
 
   return (
     <article ref={ref} className="mb-7 px-5">
       <div className="relative overflow-hidden rounded-[24px] bg-stone shadow-[0_14px_32px_-20px_rgb(18_19_22/0.26)]">
-        <button
-          type="button"
-          onClick={() => open.promo(promo)}
-          className="press block w-full text-left"
-        >
+        <button type="button" onClick={onPhotoTap} className="press block w-full text-left">
           <Img src={promo.photo} w={840} h={720} className="aspect-[4/3.35] w-full object-cover" />
         </button>
+
+        <AnimatePresence>
+          {burst > 0 && (
+            <motion.span
+              key={burst}
+              aria-hidden
+              initial={{ scale: 0.3, opacity: 0 }}
+              animate={{ scale: [0.3, 1.15, 1], opacity: [0, 1, 1] }}
+              exit={{ scale: 1.3, opacity: 0 }}
+              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
+              onAnimationComplete={() => setTimeout(() => setBurst(0), 380)}
+              className="pointer-events-none absolute inset-0 grid place-items-center"
+            >
+              <Heart className="size-24 fill-white text-white drop-shadow-[0_8px_24px_rgb(0_0_0/0.35)]" strokeWidth={0} />
+            </motion.span>
+          )}
+        </AnimatePresence>
 
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/55 via-black/15 to-transparent" />
 
@@ -51,31 +83,27 @@ export function PromoCard({ promo }: { promo: Promo }) {
           <span className="rounded-full bg-white/96 px-3 py-1.5 text-[14.5px] font-semibold leading-none tracking-[-0.02em] text-ink shadow-sm t-num">
             {promo.badge}
           </span>
-          {isSubscribed && (
-            <span className="rounded-full bg-[#800020]/90 px-2.5 py-1 text-[11px] font-semibold leading-none text-white backdrop-blur-md">
-              Подписка
-            </span>
-          )}
         </div>
 
         <div className="absolute right-2.5 top-2.5">
           <SaveButton promo={promo} variant="glass" />
         </div>
 
-        {/* Где: только логотип + название заведения */}
-        <button
-          type="button"
-          onClick={(e) => {
-            e.stopPropagation();
-            open.venue(v);
-          }}
-          className="press frost-dark absolute bottom-3 left-3 flex max-w-[calc(100%-24px)] items-center gap-2 rounded-full py-1 pl-1 pr-3 text-left"
-        >
-          <VenueAvatar venue={v} size={24} />
-          <span className="min-w-0 truncate text-[13px] font-semibold leading-tight text-white">
-            {v.name}
-          </span>
-        </button>
+        {/* Где: логотип + название заведения + «+» подписки (✓ — уже подписаны), как в TikTok */}
+        <div className="frost-dark absolute bottom-3 left-3 flex max-w-[calc(100%-24px)] items-center gap-2 rounded-full py-1 pl-1 pr-1">
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              open.venue(v);
+            }}
+            className="press flex min-w-0 items-center gap-2 text-left"
+          >
+            <VenueAvatar venue={v} size={24} />
+            <span className="min-w-0 truncate text-[13px] font-semibold leading-tight text-white">{v.name}</span>
+          </button>
+          <SubscribeButton venue={v} variant="dot" tone="dark" />
+        </div>
       </div>
 
       {/* Вся суть в одной компактной строке: что и почём */}

@@ -18,6 +18,27 @@ export function formatDuration(hours: DurationHours): string {
   return DURATION_OPTIONS.find((d) => d.hours === hours)?.label ?? `${hours} ч`;
 }
 
+/**
+ * Этапы публикации (как в Meta Business Suite / Instagram):
+ * Черновик → Проверка (модерация Hostess) → В очереди → В ленте → Завершён. Пауза — из «В ленте».
+ */
+export type PostStatus = "draft" | "review" | "scheduled" | "live" | "paused" | "ended";
+
+export const POST_STAGES: { id: PostStatus; label: string; short: string }[] = [
+  { id: "draft", label: "Черновики", short: "Черновик" },
+  { id: "review", label: "Проверка", short: "На проверке" },
+  { id: "scheduled", label: "В очереди", short: "В очереди" },
+  { id: "live", label: "В ленте", short: "В ленте" },
+  { id: "paused", label: "Пауза", short: "Пауза" },
+  { id: "ended", label: "Завершены", short: "Завершён" },
+];
+
+/** Метки поста: помогают ленте и фильтрам гостя (и бизнесу — не путаться в очереди). */
+export const POST_TAGS = ["Акция дня", "Новинка", "Сет", "Бранч", "Ивент", "Хит", "Только в Hostess", "Последний шанс"] as const;
+
+/** Сколько длится модерация в демо, мс. */
+export const REVIEW_MS = 4000;
+
 export type ScheduledPost = {
   id: string;
   venueId: string;
@@ -28,9 +49,13 @@ export type ScheduledPost = {
   dateIso: string;
   /** Время старта HH:MM */
   startTime: string;
-  status: "live" | "scheduled" | "paused";
+  status: PostStatus;
   caption: string;
   createdAt: number;
+  tags?: string[];
+  /** После проверки сразу в ленту (а не по расписанию) */
+  publishNow?: boolean;
+  reviewAt?: number;
 };
 
 export type VenueProfilePatch = {
@@ -80,6 +105,7 @@ function seedQueue(): ScheduledPost[] {
       dateIso: isoDateOffset(0),
       startTime: "12:00",
       status: "live",
+      tags: ["Хит", "Акция дня"],
       caption: "Вторая пицца из дровяной печи в подарок — в зале и на террасе.",
       createdAt: Date.now() - 1000 * 60 * 90,
     },
@@ -102,6 +128,7 @@ function seedQueue(): ScheduledPost[] {
       dateIso: isoDateOffset(1),
       startTime: "16:00",
       status: "scheduled",
+      tags: ["Только в Hostess"],
       caption: "Закрываем тихие часы вторника скидкой на домашнюю пасту.",
       createdAt: Date.now() - 1000 * 60 * 40,
     },
@@ -123,7 +150,9 @@ function seedQueue(): ScheduledPost[] {
       durationHours: 72,
       dateIso: isoDateOffset(2),
       startTime: "11:00",
-      status: "scheduled",
+      status: "review",
+      reviewAt: Date.now(),
+      tags: ["Бранч", "Ивент"],
       caption: "Мастер-класс по пицце для детей 5–12 лет в субботу.",
       createdAt: Date.now() - 1000 * 60 * 25,
     },
@@ -145,14 +174,38 @@ function seedQueue(): ScheduledPost[] {
       durationHours: 168,
       dateIso: isoDateOffset(4),
       startTime: "18:00",
-      status: "scheduled",
+      status: "draft",
+      tags: ["Сет"],
       caption: "Вечерний сет выходного дня.",
       createdAt: Date.now() - 1000 * 60 * 10,
+    },
+    {
+      id: "qp-pech-0",
+      venueId: "pech",
+      spec: {
+        template: "happy",
+        format: "4:5",
+        palette: "cream",
+        photo: photo("pizzaTop"),
+        brand: "Pech",
+        headline: "Бизнес-ланч с пиццей −30%",
+        sub: "Будни до 16:00",
+        badge: "−30%",
+        meta: "Пн–Пт · 12:00–16:00",
+      },
+      price: 3900,
+      durationHours: 72,
+      dateIso: isoDateOffset(-4),
+      startTime: "12:00",
+      status: "ended",
+      tags: ["Акция дня"],
+      caption: "Ланч-неделя завершена: 214 переходов, 38 броней.",
+      createdAt: Date.now() - 1000 * 60 * 60 * 24 * 5,
     },
   ];
 }
 
-export const businessStore = createStore<BusinessState>("ph.biz.v1", {
+export const businessStore = createStore<BusinessState>("ph.biz.v2", {
   activeVenueId: "pech",
   scheduledPosts: seedQueue(),
   overrides: {},
@@ -167,6 +220,56 @@ export const bizActions = {
     const item: ScheduledPost = { ...post, id: `qp-${uid()}`, createdAt: Date.now() };
     businessStore.set((s) => ({ ...s, scheduledPosts: [item, ...s.scheduledPosts] }));
     return item;
+  },
+  setPostStatus: (postId: string, status: PostStatus) =>
+    businessStore.set((s) => ({
+      ...s,
+      scheduledPosts: s.scheduledPosts.map((p) =>
+        p.id === postId ? { ...p, status, reviewAt: status === "review" ? Date.now() : p.reviewAt } : p,
+      ),
+    })),
+  /** Черновик → на проверку (после модерации сам уйдёт в ленту или в очередь). */
+  submitForReview: (postId: string, publishNow?: boolean) =>
+    businessStore.set((s) => ({
+      ...s,
+      scheduledPosts: s.scheduledPosts.map((p) =>
+        p.id === postId
+          ? { ...p, status: "review", reviewAt: Date.now(), publishNow: publishNow ?? p.publishNow }
+          : p,
+      ),
+    })),
+  /** Демо-модерация: всё, что пролежало на проверке REVIEW_MS, одобряется. Возвращает одобренные. */
+  processReviews: () => {
+    const now = Date.now();
+    const approved: ScheduledPost[] = [];
+    businessStore.set((s) => {
+      let changed = false;
+      const next = s.scheduledPosts.map((p) => {
+        if (p.status !== "review" || now - (p.reviewAt ?? 0) < REVIEW_MS) return p;
+        changed = true;
+        const goLive = p.publishNow || p.dateIso <= isoDateOffset(0);
+        const upd: ScheduledPost = { ...p, status: goLive ? "live" : "scheduled" };
+        approved.push(upd);
+        return upd;
+      });
+      return changed ? { ...s, scheduledPosts: next } : s;
+    });
+    return approved;
+  },
+  duplicatePost: (postId: string) => {
+    const src = businessStore.get().scheduledPosts.find((p) => p.id === postId);
+    if (!src) return;
+    const copy: ScheduledPost = {
+      ...src,
+      id: `qp-${uid()}`,
+      status: "draft",
+      dateIso: isoDateOffset(1),
+      createdAt: Date.now(),
+      publishNow: false,
+      reviewAt: undefined,
+    };
+    businessStore.set((s) => ({ ...s, scheduledPosts: [copy, ...s.scheduledPosts] }));
+    return copy;
   },
   togglePostStatus: (postId: string) =>
     businessStore.set((s) => ({

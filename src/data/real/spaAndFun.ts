@@ -356,7 +356,7 @@ export const realSpaVenues: Venue[] = [
     followers: 26400,
     socials: [ig("worldclass.astana"), site("https://worldclass.kz"), gis("World Class Астана Орынбор 14а")],
     accent: "#ef4444",
-    logoDomain: "worldclass.kz",
+    logoDomain: "worldclass.ru",
     menu: [
       {
         title: "Карты и визиты",

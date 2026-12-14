@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarClock, Check, Clock, Image as ImageIcon, Send, Sparkles } from "lucide-react";
+import { CalendarClock, Check, Clock, FileText, Image as ImageIcon, Send, ShieldCheck, Sparkles, Tag } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router";
 import { venueById, venues } from "@/data/venues";
@@ -19,6 +19,7 @@ import { ICON_STROKE, ProgressiveBlur, VenueAvatar, spring, toast } from "@/comp
 import { userStore } from "@/lib/store";
 import {
   DURATION_OPTIONS,
+  POST_TAGS,
   applyVenueOverride,
   bizActions,
   businessStore,
@@ -94,7 +95,7 @@ export function BusinessCreatives({
   const venue = useMemo(() => applyVenueOverride(rawVenue, overrides), [rawVenue, overrides]);
   const d = useMemo(() => studioFor(venue), [venue]);
   const promos = useMemo(() => promosOfVenue(venue.id), [venue.id]);
-  const queueCount = useVenueScheduledPosts(venue.id).length;
+  const queueCount = useVenueScheduledPosts(venue.id).filter((p) => p.status !== "ended").length;
   const pendingBookings = useMemo(
     () => allBookings.filter((b) => b.venueId === venue.id && b.status === "whatsapp_sent").length,
     [allBookings, venue.id],
@@ -113,6 +114,22 @@ export function BusinessCreatives({
   const [dateIso, setDateIso] = useState<string>(() => isoDateOffset(1));
   const [startTime, setStartTime] = useState<string>("18:00");
   const [priceStr, setPriceStr] = useState<string>(String(promos[0]?.pricePerPerson ?? venue.avgCheck));
+  const [tags, setTags] = useState<string[]>(["Акция дня"]);
+
+  // Демо-модерация: посты «На проверке» через несколько секунд одобряются и уходят в ленту/очередь
+  useEffect(() => {
+    const t = setInterval(() => {
+      const approved = bizActions.processReviews();
+      approved.forEach((p) =>
+        toast({
+          title: p.status === "live" ? "Пост прошёл проверку и уже в ленте" : "Пост прошёл проверку · в очереди",
+          body: p.spec.headline,
+          image: p.spec.photo,
+        }),
+      );
+    }, 1000);
+    return () => clearInterval(t);
+  }, []);
 
   const days = useMemo(() => buildDays(), []);
 
@@ -139,7 +156,7 @@ export function BusinessCreatives({
     return Array.from(new Set([...venue.photos, ...extra])).slice(0, 8);
   }, [venue.photos, d.vertical]);
 
-  const handlePublish = () => {
+  const handlePublish = (asDraft = false) => {
     haptic(14);
     const now = new Date();
     const currentHm = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
@@ -153,13 +170,20 @@ export function BusinessCreatives({
       durationHours,
       dateIso: targetDate,
       startTime: targetTime,
-      status: mode === "now" ? "live" : "scheduled",
+      status: asDraft ? "draft" : "review",
+      reviewAt: asDraft ? undefined : Date.now(),
+      publishNow: mode === "now",
+      tags,
       caption: `${spec.headline} — ${spec.sub}`,
     });
 
     toast({
-      title: mode === "now" ? "Пост опубликован в Hostess" : "Пост добавлен в очередь",
-      body: `Будет висеть ${formatDuration(durationHours)} · открыли очередь`,
+      title: asDraft ? "Черновик сохранён" : "Пост отправлен на проверку",
+      body: asDraft
+        ? "Найдёте его в «Очереди» → Черновики"
+        : mode === "now"
+          ? `После проверки (~1 мин) сразу в ленте на ${formatDuration(durationHours)}`
+          : `После проверки встанет в очередь на ${targetDate.split("-").reverse().slice(0, 2).join(".")} ${targetTime}`,
       image: spec.photo,
     });
     setSubTab("queue");
@@ -413,6 +437,39 @@ export function BusinessCreatives({
           </div>
         </Panel>
 
+        {/* Метки поста */}
+        <Panel className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-1.5 text-[14px] font-semibold text-ink">
+              <Tag className="size-4 text-[#800020]" strokeWidth={ICON_STROKE} />
+              Метки
+            </div>
+            <span className="text-[12px] text-ink-3">до 3 · видны гостям в фильтрах</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {POST_TAGS.map((t) => {
+              const on = tags.includes(t);
+              return (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => {
+                    haptic(4);
+                    setTags((cur) => (on ? cur.filter((x) => x !== t) : cur.length >= 3 ? [...cur.slice(1), t] : [...cur, t]));
+                  }}
+                  className={cx(
+                    "press inline-flex h-8 items-center gap-1 rounded-full px-3 text-[12px] font-semibold transition-colors",
+                    on ? "bg-ink text-white" : "bg-paper text-ink-2",
+                  )}
+                >
+                  {on && <Check className="size-3" strokeWidth={2.8} />}
+                  {t}
+                </button>
+              );
+            })}
+          </div>
+        </Panel>
+
         {/* Кнопки длительности: сколько пост будет висеть в Hostess */}
         <Panel className="space-y-3.5">
           <div className="flex items-center justify-between">
@@ -525,24 +582,46 @@ export function BusinessCreatives({
           </div>
         </Panel>
 
-        {/* Главная кнопка публикации */}
-        <button
-          type="button"
-          onClick={handlePublish}
-          className="press flex h-[54px] w-full items-center justify-center gap-2 rounded-[18px] bg-ink text-[15px] font-semibold text-white shadow-[0_16px_32px_-16px_rgb(18_19_22/0.75)]"
-        >
-          {mode === "now" ? (
-            <>
-              <Send className="size-4" strokeWidth={2.1} />
-              Отправить пост на {formatDuration(durationHours)}
-            </>
-          ) : (
-            <>
-              <Sparkles className="size-4" strokeWidth={2.1} />
-              Запланировать в очередь ({formatDuration(durationHours)})
-            </>
-          )}
-        </button>
+        {/* Путь поста — чтобы было понятно, что произойдёт после нажатия */}
+        <div className="flex items-center justify-between gap-1 rounded-[16px] bg-surface px-3 py-2.5 text-[11px] font-semibold text-ink-3 shadow-[var(--shadow-hairline)]">
+          {["Черновик", "Проверка", mode === "now" ? "Сразу в ленту" : "Очередь", "Завершён"].map((st, i, arr) => (
+            <span key={st} className="flex items-center gap-1">
+              <span
+                className={cx(
+                  "grid size-4 place-items-center rounded-full text-[9.5px] t-num",
+                  i === 0 ? "bg-ink text-white" : "bg-paper text-ink-2",
+                )}
+              >
+                {i + 1}
+              </span>
+              <span className={i === 0 ? "text-ink" : undefined}>{st}</span>
+              {i < arr.length - 1 && <span className="ml-0.5 text-ink-3/60">→</span>}
+            </span>
+          ))}
+        </div>
+
+        {/* Главные кнопки: черновик и отправка на проверку */}
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => handlePublish(true)}
+            className="press flex h-[54px] shrink-0 items-center justify-center gap-1.5 rounded-[18px] bg-stone px-4 text-[14px] font-semibold text-ink"
+          >
+            <FileText className="size-4" strokeWidth={2} />
+            Черновик
+          </button>
+          <button
+            type="button"
+            onClick={() => handlePublish(false)}
+            className="press flex h-[54px] min-w-0 flex-1 items-center justify-center gap-2 rounded-[18px] bg-ink text-[14.5px] font-semibold text-white shadow-[0_16px_32px_-16px_rgb(18_19_22/0.75)]"
+          >
+            {mode === "now" ? <Send className="size-4 shrink-0" strokeWidth={2.1} /> : <Sparkles className="size-4 shrink-0" strokeWidth={2.1} />}
+            <span className="truncate">{mode === "now" ? "Опубликовать" : "Запланировать"} · {formatDuration(durationHours)}</span>
+          </button>
+        </div>
+        <p className="flex items-center justify-center gap-1 text-center text-[11.5px] text-ink-3">
+          <ShieldCheck className="size-3.5" strokeWidth={ICON_STROKE} /> Каждый пост проходит быструю проверку Hostess (~1 мин)
+        </p>
             </motion.div>
           )}
         </AnimatePresence>

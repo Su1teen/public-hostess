@@ -1,4 +1,4 @@
-import type { LngLat, Promo } from "@/data/types";
+import type { LngLat, Promo, Venue } from "@/data/types";
 import { USER_LOCATION } from "@/data/meta";
 
 export { clsx as cx } from "clsx";
@@ -140,3 +140,6 @@ export async function shareLink(title: string, text: string, url: string) {
     return "failed" as const;
   }
 }
+
+/** Бронь столика через WhatsApp доступна ресторанам, барам и кофейням с залом. */
+export const canBook = (v: Pick<Venue, "category">) => v.category === "food" || v.category === "bar" || v.category === "coffee";

@@ -42,6 +42,7 @@ export function Notifications() {
               type="button"
               onClick={() => {
                 if (n.bookingId) navigate(`/booking/confirm/${n.bookingId}`);
+                else if (n.promoId) navigate(`/promo/${n.promoId}`);
                 else if (v) navigate(`/venue/${v.id}`);
               }}
               className={cx(

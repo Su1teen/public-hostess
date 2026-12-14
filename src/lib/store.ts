@@ -93,6 +93,14 @@ type UserState = {
   bookedEvents: BookedEvent[];
   claimedSlots: Record<string, string>;
   walletPassAdded: boolean;
+  /** Когда подписались на заведение (для «Новое от подписок» и сортировки списка подписок) */
+  followedAt: Record<string, number>;
+  /** Подписки без пуш-уведомлений (колокольчик выключен) */
+  mutedVenues: string[];
+  /** Когда лайкнули акцию */
+  likedAt: Record<string, number>;
+  /** Акции, о скором окончании которых уже напомнили */
+  remindedPromos: string[];
 };
 
 export const userStore = createStore<UserState>("ph.user.v3", {
@@ -137,6 +145,10 @@ export const userStore = createStore<UserState>("ph.user.v3", {
   bookedEvents: [],
   claimedSlots: {},
   walletPassAdded: false,
+  followedAt: {},
+  mutedVenues: [],
+  likedAt: {},
+  remindedPromos: [],
 });
 
 /** Актуальное число подписчиков заведения с учётом подписки текущего пользователя. */
@@ -152,9 +164,28 @@ const toggleIn = (arr: string[], id: string) => (arr.includes(id) ? arr.filter((
 
 export const actions = {
   setRole: (role: AppRole) => userStore.set((s) => ({ ...s, role })),
-  toggleSave: (promoId: string) => userStore.set((s) => ({ ...s, savedPromos: toggleIn(s.savedPromos, promoId) })),
+  /** Лайк = сохранение акции (сигнал для рекомендаций + напоминание до конца акции). */
+  toggleSave: (promoId: string) =>
+    userStore.set((s) => ({
+      ...s,
+      savedPromos: toggleIn(s.savedPromos, promoId),
+      likedAt: s.savedPromos.includes(promoId) ? s.likedAt : { ...s.likedAt, [promoId]: Date.now() },
+    })),
   toggleFav: (venueId: string) => userStore.set((s) => ({ ...s, favVenues: toggleIn(s.favVenues, venueId) })),
-  toggleSub: (venueId: string) => userStore.set((s) => ({ ...s, subscriptions: toggleIn(s.subscriptions, venueId) })),
+  toggleSub: (venueId: string) =>
+    userStore.set((s) => {
+      const on = s.subscriptions.includes(venueId);
+      return {
+        ...s,
+        subscriptions: toggleIn(s.subscriptions, venueId),
+        favVenues: on ? s.favVenues.filter((x) => x !== venueId) : s.favVenues,
+        followedAt: on ? s.followedAt : { ...s.followedAt, [venueId]: Date.now() },
+        mutedVenues: on ? s.mutedVenues.filter((x) => x !== venueId) : s.mutedVenues,
+      };
+    }),
+  toggleMute: (venueId: string) => userStore.set((s) => ({ ...s, mutedVenues: toggleIn(s.mutedVenues, venueId) })),
+  markReminded: (promoIds: string[]) =>
+    userStore.set((s) => ({ ...s, remindedPromos: Array.from(new Set([...s.remindedPromos, ...promoIds])) })),
   markStorySeen: (venueId: string) =>
     userStore.set((s) =>
       s.seenStories.includes(venueId) ? s : { ...s, seenStories: [...s.seenStories, venueId] },

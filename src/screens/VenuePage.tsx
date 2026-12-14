@@ -1,15 +1,12 @@
-import { motion, useScroll, useTransform } from "motion/react";
+import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
 import {
   ArrowUpRight,
-  Bell,
-  BellRing,
   Building2,
   Calendar,
   Check,
   CheckCircle2,
   Clock,
   Globe,
-  Heart,
   Link2,
   MapPin,
   MessageCircle,
@@ -24,7 +21,7 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { venueById } from "@/data/venues";
 import { promosOfVenue } from "@/data/promos";
 import { categoryById, districtById, friends, moodMeta } from "@/data/meta";
@@ -38,7 +35,8 @@ import {
   Img,
   LiveChip,
   ProgressiveBlur,
-  askNotificationPermission,
+  FollowBell,
+  SubscribeButton,
   spring,
   toast,
   useOpen,
@@ -46,7 +44,7 @@ import {
 import { track, useDwell } from "@/lib/analytics";
 import { actions, liveFollowersCount, userStore } from "@/lib/store";
 import { applyVenueOverride, bizActions, businessStore } from "@/lib/businessStore";
-import { compact, cx, distanceKm, haptic, kmLabel, quoteText, shareLink, tenge, typograph } from "@/lib/utils";
+import { canBook, cx, distanceKm, haptic, kmLabel, quoteText, shareLink, tenge, typograph } from "@/lib/utils";
 import { staticMap } from "@/lib/map";
 
 const Instagram = ({ className }: { className?: string }) => (
@@ -94,14 +92,23 @@ export function VenuePage() {
   const menuRef = useRef<HTMLDivElement>(null);
   const infoRef = useRef<HTMLDivElement>(null);
 
+  const [params] = useSearchParams();
+  const wantsBooking = params.get("book") === "1";
+
   useDwell(v?.id);
   useEffect(() => {
     if (v) track("venue_view", v.id);
   }, [v]);
+  // Пришли из акции по кнопке «Забронировать» — сразу к форме брони
+  useEffect(() => {
+    if (!wantsBooking) return;
+    const t = setTimeout(() => bookingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 420);
+    return () => clearTimeout(t);
+  }, [wantsBooking]);
   if (!v) return null;
 
   const promos = promosOfVenue(v.id);
-  const isRestaurant = v.category === "food";
+  const isRestaurant = canBook(v);
   const isClothes = v.category === "clothes";
   const hasMenu = Boolean(v.menu && v.menu.length > 0);
   const followers = liveFollowersCount(v, subs);
@@ -184,15 +191,12 @@ export function VenuePage() {
             <span>· чек&nbsp;{tenge(v.avgCheck)}</span>
           </div>
           <div className="text-[12.5px] text-ink-3">
-            <span className="font-semibold text-ink-2">{compact(followers)} подписчиков</span> ·{" "}
             {districtById[v.districtId].name} · {kmLabel(distanceKm(v.coords))}
           </div>
         </div>
 
         {/* Подписка с живым счётчиком + уведомления */}
-        <div className="mt-5 flex gap-2">
-          <UnifiedSaveVenueButton venue={v} followers={followers} />
-        </div>
+        <VenueFollowRow venue={v} followers={followers} promosCount={promos.length} />
 
         {/* Навигация внутри страницы */}
         <div className="mt-3.5 flex rounded-[16px] bg-stone/90 p-1">
@@ -495,76 +499,59 @@ function ClothesCatalog({ venue }: { venue: Venue }) {
   );
 }
 
-function UnifiedSaveVenueButton({ venue, followers }: { venue: Venue; followers: number }) {
-  const fav = userStore.use((s) => s.favVenues.includes(venue.id));
+/**
+ * Подписка как в Instagram: крупная однозначная кнопка «Подписаться» → «Вы подписаны ✓»,
+ * рядом колокольчик пушей (появляется только после подписки) и живой счётчик подписчиков.
+ */
+function VenueFollowRow({ venue, followers, promosCount }: { venue: Venue; followers: number; promosCount: number }) {
   const sub = userStore.use((s) => s.subscriptions.includes(venue.id));
-  const saved = fav || sub;
-
+  const likes = userStore.use((s) => s.savedPromos.filter((id) => promosOfVenue(venue.id).some((p) => p.id === id)).length);
   return (
-    <>
-      <button
-        type="button"
-        onClick={() => {
-          haptic(10);
-          if (saved) {
-            if (fav) actions.toggleFav(venue.id);
-            if (sub) actions.toggleSub(venue.id);
-            toast({ title: "Подписка отменена" });
-          } else {
-            actions.toggleFav(venue.id);
-            actions.toggleSub(venue.id);
-            track("subscribe", venue.id);
-            toast({
-              title: `Вы подписались на ${venue.name}`,
-              body: "Акции этого места теперь будут появляться выше и чаще в ленте",
-              image: venue.photos[0],
-            });
-          }
-        }}
-        className={cx(
-          "press flex h-[50px] flex-1 items-center justify-center gap-2 rounded-[16px] px-4 text-[14.5px] font-semibold transition-colors",
-          saved
-            ? "bg-stone text-ink"
-            : "bg-ink text-white shadow-[0_10px_22px_-12px_rgb(18_19_22/0.7)]",
-        )}
-      >
-        <motion.span key={String(saved)} initial={{ scale: 0.8 }} animate={{ scale: 1 }} transition={spring.snappy}>
-          <Heart className={cx("size-[18px]", saved && "fill-current text-[#800020]")} strokeWidth={ICON_STROKE} />
-        </motion.span>
-        <span>{saved ? "Вы подписаны" : "Подписаться"}</span>
-        <span
-          className={cx(
-            "rounded-full px-2 py-0.5 text-[11.5px] font-semibold t-num",
-            saved ? "bg-surface text-ink-2" : "bg-white/16 text-white/90",
+    <div className="mt-4">
+      {/* Счётчики профиля — как в шапке Instagram */}
+      <div className="mb-3 grid grid-cols-3 rounded-[18px] bg-surface py-2.5 text-center shadow-[var(--shadow-hairline)]">
+        <div>
+          <motion.div
+            key={followers}
+            initial={{ y: -6, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            className="text-[16px] font-semibold tracking-[-0.02em] text-ink t-num"
+          >
+            {followers.toLocaleString("ru-RU")}
+          </motion.div>
+          <div className="text-[11.5px] text-ink-3">подписчиков</div>
+        </div>
+        <div className="border-x border-line">
+          <div className="text-[16px] font-semibold tracking-[-0.02em] text-ink t-num">{promosCount}</div>
+          <div className="text-[11.5px] text-ink-3">акций</div>
+        </div>
+        <div>
+          <div className="text-[16px] font-semibold tracking-[-0.02em] text-ink t-num">{likes}</div>
+          <div className="text-[11.5px] text-ink-3">ваших лайков</div>
+        </div>
+      </div>
+      <div className="flex gap-2">
+        <SubscribeButton venue={venue} />
+        <AnimatePresence initial={false}>
+          {sub && (
+            <motion.div
+              initial={{ width: 0, opacity: 0 }}
+              animate={{ width: 50, opacity: 1 }}
+              exit={{ width: 0, opacity: 0 }}
+              transition={spring.snappy}
+              className="shrink-0 overflow-hidden"
+            >
+              <FollowBell venue={venue} />
+            </motion.div>
           )}
-        >
-          {compact(followers)}
-        </span>
-      </button>
-
-      {saved && (
-        <button
-          type="button"
-          aria-label={sub ? "Отключить уведомления" : "Включить уведомления"}
-          onClick={async () => {
-            haptic(8);
-            actions.toggleSub(venue.id);
-            if (!sub) {
-              toast({ title: "Уведомления включены", body: `Сообщим о новых акциях ${venue.name}` });
-              await askNotificationPermission();
-            } else {
-              toast({ title: "Уведомления отключены" });
-            }
-          }}
-          className={cx(
-            "press grid size-[50px] shrink-0 place-items-center rounded-[16px] transition-colors",
-            sub ? "bg-[#f9ebef] text-[#800020]" : "bg-surface text-ink-3 shadow-[var(--shadow-hairline)]",
-          )}
-        >
-          {sub ? <BellRing className="size-[18px]" strokeWidth={ICON_STROKE} /> : <Bell className="size-[18px]" strokeWidth={ICON_STROKE} />}
-        </button>
+        </AnimatePresence>
+      </div>
+      {sub && (
+        <p className="mt-2 text-[11.5px] leading-snug text-ink-3">
+          Акции {venue.name} теперь выше и чаще в ленте «Для вас» и собраны во вкладке «Подписки».
+        </p>
       )}
-    </>
+    </div>
   );
 }
 
@@ -575,8 +562,17 @@ function venueWhatsappPhone(venueId: string): string {
   return `7701${tail}`;
 }
 
-const BOOK_DAYS = ["Сегодня", "Завтра", "Послезавтра"] as const;
-const BOOK_TIMES = ["13:00", "15:00", "18:00", "19:00", "20:00", "21:00", "22:00"] as const;
+const WD = ["вс", "пн", "вт", "ср", "чт", "пт", "сб"];
+const MONTHS = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+/** Ближайшие 7 дней: «Сегодня», «Завтра», дальше «пт, 18 дек» */
+const BOOK_DAYS: string[] = Array.from({ length: 7 }, (_, i) => {
+  const d = new Date();
+  d.setDate(d.getDate() + i);
+  if (i === 0) return "Сегодня";
+  if (i === 1) return "Завтра";
+  return `${WD[d.getDay()][0].toUpperCase()}${WD[d.getDay()].slice(1)}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+});
+const BOOK_TIMES = ["12:00", "13:00", "14:00", "15:00", "17:00", "18:00", "18:30", "19:00", "19:30", "20:00", "20:30", "21:00", "22:00"] as const;
 
 function RestaurantBookingCard({ venue }: { venue: Venue }) {
   const navigate = useNavigate();
@@ -770,7 +766,7 @@ function RestaurantBookingCard({ venue }: { venue: Venue }) {
           <div className="mb-2 flex items-center gap-1.5 text-[12px] font-semibold text-ink-2">
             <Calendar className="size-3.5 text-ink-3" strokeWidth={ICON_STROKE} /> Дата
           </div>
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="rail -mx-4 gap-1.5 px-4">
             {BOOK_DAYS.map((d) => (
               <button
                 key={d}
@@ -780,7 +776,7 @@ function RestaurantBookingCard({ venue }: { venue: Venue }) {
                   setDay(d);
                 }}
                 className={cx(
-                  "press rounded-[13px] py-2 text-center text-[12.5px] font-semibold transition-colors",
+                  "press shrink-0 whitespace-nowrap rounded-[13px] px-3.5 py-2 text-center text-[12.5px] font-semibold transition-colors",
                   day === d ? "bg-ink text-white" : "bg-paper text-ink",
                 )}
               >
