@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, animate, motion, useMotionTemplate, useMotionValue, useTransform } from "motion/react";
 import { ArrowUpRight, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -9,7 +9,7 @@ import { sized } from "@/data/images";
 import type { Venue } from "@/data/types";
 import { track } from "@/lib/analytics";
 import { actions, liveFollowersCount, userStore } from "@/lib/store";
-import { compact, haptic, quoteText } from "@/lib/utils";
+import { compact, cx, haptic, quoteText } from "@/lib/utils";
 import { ICON_STROKE, SaveButton, SubscribeButton, VenueAvatar, spring } from "./ui";
 
 const STORY_MS = 5200;
@@ -108,6 +108,163 @@ export function StoriesRow() {
   );
 }
 
+function StoryFace({
+  v,
+  interactive,
+  si,
+  progress,
+  nextName,
+  guard,
+  prev,
+  next,
+  onClose,
+  setPaused,
+}: {
+  v: Venue;
+  interactive: boolean;
+  si: number;
+  progress: number;
+  nextName?: string;
+  guard: (fn: () => void) => () => void;
+  prev: () => void;
+  next: () => void;
+  onClose: () => void;
+  setPaused: (p: boolean) => void;
+}) {
+  const navigate = useNavigate();
+  const subs = userStore.use((s) => s.subscriptions);
+  const promos = promosOfVenue(v.id);
+  const slides = [
+    ...promos.map((p) => ({ img: p.photo, promo: p })),
+    { img: v.photos[1] ?? v.photos[0], promo: undefined },
+  ];
+  const slide = slides[Math.min(si, slides.length - 1)];
+  const vi = v.id;
+  return (
+    <div className={cx("absolute inset-0 overflow-hidden bg-ink", !interactive && "pointer-events-none")}>
+          <AnimatePresence initial={false} mode="popLayout">
+        <motion.img
+          key={`${vi}-${si}`}
+          src={sized(slide.img, 900, 1600)}
+          alt=""
+          className="absolute inset-0 size-full object-cover"
+          initial={{ opacity: 0, scale: 1.04 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.35 }}
+          draggable={false}
+        />
+      </AnimatePresence>
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/80" />
+
+      <div className="absolute inset-x-0 top-0 px-3" style={{ paddingTop: "calc(var(--sat) + 10px)" }}>
+        <div className="flex gap-1">
+          {slides.map((_, i) => (
+            <div key={i} className="h-[2.5px] flex-1 overflow-hidden rounded-full bg-white/30">
+              <div
+                className="h-full bg-white"
+                style={{ width: `${(i < si ? 1 : i === si ? progress : 0) * 100}%` }}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="mt-3 flex items-center gap-2.5 text-white">
+          <span className="relative">
+            <VenueAvatar venue={v} size={34} />
+            <span className="absolute -bottom-1 -right-1">
+              <SubscribeButton venue={v} variant="dot" tone="dark" />
+            </span>
+          </span>
+          <button
+            type="button"
+            className="min-w-0 text-left"
+            onClick={guard(() => {
+              onClose();
+              navigate(`/venue/${v.id}`);
+            })}
+          >
+            <span className="block truncate text-[14.5px] font-semibold leading-tight">{v.name}</span>
+            <span className="block truncate text-[11.5px] text-white/65 t-num">
+              {compact(liveFollowersCount(v, subs))} подписчиков · {v.cuisine}
+            </span>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрыть"
+            className="ml-auto grid size-9 shrink-0 place-items-center rounded-full bg-white/15 backdrop-blur-md"
+          >
+            <X className="size-5" strokeWidth={ICON_STROKE} />
+          </button>
+        </div>
+      </div>
+
+      <div
+        className="absolute inset-0 bottom-44 top-24 flex"
+        onPointerDown={() => setPaused(true)}
+        onPointerUp={() => setPaused(false)}
+        onPointerLeave={() => setPaused(false)}
+      >
+        <button type="button" className="h-full w-1/3" aria-label="Назад" onClick={guard(prev)} />
+        <button type="button" className="h-full flex-1" aria-label="Дальше" onClick={guard(next)} />
+      </div>
+
+      <div className="absolute inset-x-0 bottom-0 px-4 text-white" style={{ paddingBottom: "calc(var(--sab) + 20px)" }}>
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={`${vi}-${si}`}
+            initial={{ y: 16, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={spring.base}
+          >
+            {slide.promo ? (
+              <>
+                <span className="inline-block rounded-full bg-white px-3.5 py-1.5 text-[18px] font-semibold leading-none tracking-[-0.02em] text-ink t-num">
+                  {slide.promo.badge}
+                </span>
+                <h3 className="mt-3 text-[28px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance">
+                  {slide.promo.title}
+                </h3>
+                <div className="mt-4 flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={guard(() => {
+                      onClose();
+                      track("details_click", v.id, { promoId: slide.promo!.id });
+                      navigate(`/promo/${slide.promo!.id}`);
+                    })}
+                    className="press flex h-[50px] flex-1 items-center justify-center gap-2 rounded-[16px] bg-white text-[14.5px] font-semibold text-ink"
+                  >
+                    Смотреть акцию <ArrowUpRight className="size-4" strokeWidth={2} />
+                  </button>
+                  <div className="rounded-full bg-white text-ink">
+                    <SaveButton promo={slide.promo} />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className="mt-2 text-[22px] font-medium leading-snug tracking-[-0.02em] text-balance">
+                  {quoteText(v.why)}
+                </p>
+                <div className="mt-4 flex">
+                  <SubscribeButton venue={v} tone="dark" />
+                </div>
+              </>
+            )}
+          </motion.div>
+        </AnimatePresence>
+        {nextName && (
+          <div className="mt-3 text-center text-[11px] text-white/55">
+            Свайп влево — {nextName}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function StoryViewer({
   queue,
   start,
@@ -123,18 +280,27 @@ function StoryViewer({
   const [si, setSi] = useState(0);
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
-  const navigate = useNavigate();
-  const subs = userStore.use((s) => s.subscriptions);
   const v: Venue = queue[vi];
-  const promos = promosOfVenue(v.id);
-  const slides = [
-    ...promos.map((p) => ({ img: p.photo, promo: p })),
-    { img: v.photos[1] ?? v.photos[0], promo: undefined },
-  ];
-  const slide = slides[si];
+  const slideCount = promosOfVenue(v.id).length + 1;
   const raf = useRef(0);
   const startT = useRef(performance.now());
   const acc = useRef(0);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const [W, setW] = useState(390);
+  const p = useMotionValue(0); // -1..1 — доля поворота куба
+  const y = useMotionValue(0);
+  const busy = useRef(false);
+  const axis = useRef<"x" | "y" | null>(null);
+  const dragged = useRef(false);
+
+  useEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setW(el.clientWidth || 390));
+    ro.observe(el);
+    setW(el.clientWidth || 390);
+    return () => ro.disconnect();
+  }, []);
 
   useEffect(() => {
     onSeen(v.id);
@@ -150,9 +316,9 @@ function StoryViewer({
     if (paused) return;
     startT.current = performance.now();
     const tick = () => {
-      const p = (acc.current + performance.now() - startT.current) / STORY_MS;
-      setProgress(Math.min(1, p));
-      if (p >= 1) next();
+      const t = (acc.current + performance.now() - startT.current) / STORY_MS;
+      setProgress(Math.min(1, t));
+      if (t >= 1) next();
       else raf.current = requestAnimationFrame(tick);
     };
     raf.current = requestAnimationFrame(tick);
@@ -163,40 +329,74 @@ function StoryViewer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paused, vi, si]);
 
-  const dragged = useRef(false);
-  const [dir, setDir] = useState(1);
-
-  function nextVenue() {
-    if (vi < queue.length - 1) {
-      haptic(6);
-      setDir(1);
-      setVi(vi + 1);
-      setSi(0);
-    } else onClose();
-  }
-
-  function prevVenue() {
-    if (vi > 0) {
-      haptic(6);
-      setDir(-1);
-      setVi(vi - 1);
-      setSi(0);
+  /** Докрутить куб до соседнего заведения (или вернуть на место) и только потом сменить состояние. */
+  function settle(to: -1 | 0 | 1) {
+    if (busy.current) return;
+    if ((to === 1 && vi >= queue.length - 1) || (to === -1 && vi <= 0)) {
+      if (to === 1) return onClose();
+      to = 0;
     }
+    busy.current = to !== 0;
+    if (to !== 0) haptic(6);
+    animate(p, to, {
+      type: "spring",
+      stiffness: 260,
+      damping: 32,
+      onComplete: () => {
+        if (to !== 0) {
+          setVi((i) => i + to);
+          setSi(0);
+          p.set(0);
+        }
+        busy.current = false;
+      },
+    });
   }
 
+  const nextVenue = () => settle(1);
+  const prevVenue = () => settle(-1);
   function next() {
-    if (si < slides.length - 1) setSi(si + 1);
+    if (si < slideCount - 1) setSi(si + 1);
     else nextVenue();
   }
-
   function prev() {
     if (si > 0) setSi(si - 1);
     else prevVenue();
   }
-
   const guard = (fn: () => void) => () => {
     if (dragged.current) return;
     fn();
+  };
+
+  const deg = useTransform(p, (x) => x * 90);
+  const transform = useMotionTemplate`translateZ(${-W / 2}px) rotateY(${deg}deg)`;
+  const rootScale = useTransform(y, [0, 300], [1, 0.88]);
+  const shade = useTransform(p, (x) => Math.min(0.55, Math.abs(x) * 0.6));
+
+  const face = (k: -1 | 0 | 1) => {
+    const venue = queue[vi + k];
+    if (!venue) return null;
+    return (
+      <div
+        key={venue.id}
+        className="absolute inset-0"
+        style={{ transform: `rotateY(${k * 90}deg) translateZ(${W / 2}px)`, backfaceVisibility: "hidden" }}
+      >
+        <StoryFace
+          v={venue}
+          interactive={k === 0}
+          si={k === 0 ? si : 0}
+          progress={k === 0 ? progress : 0}
+          nextName={k === 0 && vi < queue.length - 1 ? queue[vi + 1].name : undefined}
+          guard={guard}
+          prev={prev}
+          next={next}
+          onClose={onClose}
+          setPaused={setPaused}
+        />
+        {k !== 0 && <div className="absolute inset-0 bg-black/40" />}
+      </div>
+    );
   };
 
   return (
@@ -206,160 +406,49 @@ function StoryViewer({
       animate={{ opacity: 1, scale: 1, borderRadius: 0 }}
       exit={{ opacity: 0, scale: 0.94, y: 40 }}
       transition={spring.base}
-      drag
-      dragDirectionLock
-      dragConstraints={{ top: 0, bottom: 0, left: 0, right: 0 }}
-      dragElastic={{ top: 0, bottom: 0.55, left: 0.32, right: 0.32 }}
-      onDragStart={() => {
-        dragged.current = true;
-        setPaused(true);
+      style={{ y, scale: rootScale, touchAction: "none" }}
+      onPanStart={() => {
+        axis.current = null;
+        dragged.current = false;
       }}
-      onDragEnd={(_, i) => {
+      onPan={(_, i) => {
+        if (busy.current) return;
+        if (!axis.current) {
+          if (Math.abs(i.offset.x) < 6 && Math.abs(i.offset.y) < 6) return;
+          axis.current = Math.abs(i.offset.x) > Math.abs(i.offset.y) ? "x" : "y";
+          dragged.current = true;
+          setPaused(true);
+        }
+        if (axis.current === "x") {
+          let t = i.offset.x / W;
+          // за краем очереди — только лёгкое сопротивление
+          if ((t < 0 && vi >= queue.length - 1) || (t > 0 && vi <= 0)) t *= 0.18;
+          p.set(Math.max(-1, Math.min(1, t)));
+        } else y.set(Math.max(0, i.offset.y));
+      }}
+      onPanEnd={(_, i) => {
         setPaused(false);
         setTimeout(() => (dragged.current = false), 60);
-        // Свайп влево/вправо — следующее/предыдущее заведение (как в Instagram), вниз — закрыть
-        if (i.offset.y > 110) return onClose();
-        if (i.offset.x < -70 || i.velocity.x < -500) nextVenue();
-        else if (i.offset.x > 70 || i.velocity.x > 500) prevVenue();
+        if (axis.current === "x") {
+          if (i.offset.x < -W * 0.22 || i.velocity.x < -450) settle(1);
+          else if (i.offset.x > W * 0.22 || i.velocity.x > 450) settle(-1);
+          else settle(0);
+        } else if (axis.current === "y") {
+          if (y.get() > 110 || i.velocity.y > 600) onClose();
+          else animate(y, 0, { type: "spring", stiffness: 300, damping: 30 });
+        }
+        axis.current = null;
       }}
     >
-      <AnimatePresence initial={false} custom={dir}>
-        <motion.div
-          key={v.id}
-          custom={dir}
-          variants={{
-            enter: (d: number) => ({ x: d > 0 ? "100%" : "-100%", rotateY: d > 0 ? 38 : -38, opacity: 0.6 }),
-            center: { x: 0, rotateY: 0, opacity: 1 },
-            exit: (d: number) => ({ x: d > 0 ? "-100%" : "100%", rotateY: d > 0 ? -38 : 38, opacity: 0.6 }),
-          }}
-          initial="enter"
-          animate="center"
-          exit="exit"
-          transition={{ type: "spring", stiffness: 300, damping: 34 }}
-          style={{ transformPerspective: 1100, transformOrigin: dir > 0 ? "left center" : "right center" }}
-          className="absolute inset-0 bg-ink"
-        >
-          <AnimatePresence initial={false} mode="popLayout">
-            <motion.img
-              key={`${vi}-${si}`}
-              src={sized(slide.img, 900, 1600)}
-              alt=""
-              className="absolute inset-0 size-full object-cover"
-              initial={{ opacity: 0, scale: 1.04 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.35 }}
-              draggable={false}
-            />
-          </AnimatePresence>
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/80" />
-
-          <div className="absolute inset-x-0 top-0 px-3" style={{ paddingTop: "calc(var(--sat) + 10px)" }}>
-            <div className="flex gap-1">
-              {slides.map((_, i) => (
-                <div key={i} className="h-[2.5px] flex-1 overflow-hidden rounded-full bg-white/30">
-                  <div
-                    className="h-full bg-white"
-                    style={{ width: `${(i < si ? 1 : i === si ? progress : 0) * 100}%` }}
-                  />
-                </div>
-              ))}
-            </div>
-            <div className="mt-3 flex items-center gap-2.5 text-white">
-              <span className="relative">
-                <VenueAvatar venue={v} size={34} />
-                <span className="absolute -bottom-1 -right-1">
-                  <SubscribeButton venue={v} variant="dot" tone="dark" />
-                </span>
-              </span>
-              <button
-                type="button"
-                className="min-w-0 text-left"
-                onClick={guard(() => {
-                  onClose();
-                  navigate(`/venue/${v.id}`);
-                })}
-              >
-                <span className="block truncate text-[14.5px] font-semibold leading-tight">{v.name}</span>
-                <span className="block truncate text-[11.5px] text-white/65 t-num">
-                  {compact(liveFollowersCount(v, subs))} подписчиков · {v.cuisine}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Закрыть"
-                className="ml-auto grid size-9 shrink-0 place-items-center rounded-full bg-white/15 backdrop-blur-md"
-              >
-                <X className="size-5" strokeWidth={ICON_STROKE} />
-              </button>
-            </div>
-          </div>
-
-          <div
-            className="absolute inset-0 bottom-44 top-24 flex"
-            onPointerDown={() => setPaused(true)}
-            onPointerUp={() => setPaused(false)}
-            onPointerLeave={() => setPaused(false)}
-          >
-            <button type="button" className="h-full w-1/3" aria-label="Назад" onClick={guard(prev)} />
-            <button type="button" className="h-full flex-1" aria-label="Дальше" onClick={guard(next)} />
-          </div>
-
-          <div className="absolute inset-x-0 bottom-0 px-4 text-white" style={{ paddingBottom: "calc(var(--sab) + 20px)" }}>
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={`${vi}-${si}`}
-                initial={{ y: 16, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={spring.base}
-              >
-                {slide.promo ? (
-                  <>
-                    <span className="inline-block rounded-full bg-white px-3.5 py-1.5 text-[18px] font-semibold leading-none tracking-[-0.02em] text-ink t-num">
-                      {slide.promo.badge}
-                    </span>
-                    <h3 className="mt-3 text-[28px] font-semibold leading-[1.08] tracking-[-0.03em] text-balance">
-                      {slide.promo.title}
-                    </h3>
-                    <div className="mt-4 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={guard(() => {
-                          onClose();
-                          track("details_click", v.id, { promoId: slide.promo!.id });
-                          navigate(`/promo/${slide.promo!.id}`);
-                        })}
-                        className="press flex h-[50px] flex-1 items-center justify-center gap-2 rounded-[16px] bg-white text-[14.5px] font-semibold text-ink"
-                      >
-                        Смотреть акцию <ArrowUpRight className="size-4" strokeWidth={2} />
-                      </button>
-                      <div className="rounded-full bg-white text-ink">
-                        <SaveButton promo={slide.promo} />
-                      </div>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <p className="mt-2 text-[22px] font-medium leading-snug tracking-[-0.02em] text-balance">
-                      {quoteText(v.why)}
-                    </p>
-                    <div className="mt-4 flex">
-                      <SubscribeButton venue={v} tone="dark" />
-                    </div>
-                  </>
-                )}
-              </motion.div>
-            </AnimatePresence>
-            {queue.length > 1 && vi < queue.length - 1 && (
-              <div className="mt-3 text-center text-[11px] text-white/55">
-                Свайп влево — {queue[vi + 1].name}
-              </div>
-            )}
-          </div>
+      {/* Куб: три грани вокруг общей оси — как переход между историями в Instagram */}
+      <div ref={stageRef} className="absolute inset-0" style={{ perspective: 1400 }}>
+        <motion.div className="absolute inset-0" style={{ transform, transformStyle: "preserve-3d" }}>
+          {face(-1)}
+          {face(0)}
+          {face(1)}
         </motion.div>
-      </AnimatePresence>
+        <motion.div className="pointer-events-none absolute inset-0 bg-black" style={{ opacity: shade }} />
+      </div>
     </motion.div>
   );
 }
