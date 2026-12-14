@@ -330,7 +330,7 @@ function StoryViewer({
   }, [paused, vi, si]);
 
   /** Докрутить куб до соседнего заведения (или вернуть на место) и только потом сменить состояние. */
-  function settle(to: -1 | 0 | 1) {
+  function settle(to: -1 | 0 | 1, velocity = 0) {
     if (busy.current) return;
     if ((to === 1 && vi >= queue.length - 1) || (to === -1 && vi <= 0)) {
       if (to === 1) return onClose();
@@ -338,10 +338,12 @@ function StoryViewer({
     }
     busy.current = to !== 0;
     if (to !== 0) haptic(6);
-    animate(p, to, {
+    // куб вращается в сторону, противоположную направлению перехода: следующее = p→-1, предыдущее = p→+1
+    animate(p, -to, {
       type: "spring",
-      stiffness: 260,
-      damping: 32,
+      stiffness: 420,
+      damping: 42,
+      velocity,
       onComplete: () => {
         if (to !== 0) {
           setVi((i) => i + to);
@@ -394,7 +396,6 @@ function StoryViewer({
           onClose={onClose}
           setPaused={setPaused}
         />
-        {k !== 0 && <div className="absolute inset-0 bg-black/40" />}
       </div>
     );
   };
@@ -430,9 +431,11 @@ function StoryViewer({
         setPaused(false);
         setTimeout(() => (dragged.current = false), 60);
         if (axis.current === "x") {
-          if (i.offset.x < -W * 0.22 || i.velocity.x < -450) settle(1);
-          else if (i.offset.x > W * 0.22 || i.velocity.x > 450) settle(-1);
-          else settle(0);
+          // палец вправо (p>0) → предыдущее заведение, влево (p<0) → следующее
+          const vel = i.velocity.x / W;
+          if (i.offset.x < -W * 0.2 || i.velocity.x < -450) settle(1, vel);
+          else if (i.offset.x > W * 0.2 || i.velocity.x > 450) settle(-1, vel);
+          else settle(0, vel);
         } else if (axis.current === "y") {
           if (y.get() > 110 || i.velocity.y > 600) onClose();
           else animate(y, 0, { type: "spring", stiffness: 300, damping: 30 });
@@ -441,7 +444,7 @@ function StoryViewer({
       }}
     >
       {/* Куб: три грани вокруг общей оси — как переход между историями в Instagram */}
-      <div ref={stageRef} className="absolute inset-0" style={{ perspective: 1400 }}>
+      <div ref={stageRef} className="absolute inset-0" style={{ perspective: 2600 }}>
         <motion.div className="absolute inset-0" style={{ transform, transformStyle: "preserve-3d" }}>
           {face(-1)}
           {face(0)}
