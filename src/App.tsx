@@ -14,6 +14,7 @@ import { VenuePage } from "@/screens/VenuePage";
 import { Saved } from "@/screens/Saved";
 import { Profile } from "@/screens/Profile";
 import { Notifications } from "@/screens/Notifications";
+import { History } from "@/screens/History";
 import { BookingConfirm } from "@/screens/BookingConfirm";
 import { BusinessList } from "@/screens/Business";
 import { BusinessFeed } from "@/screens/biz/BusinessFeed";
@@ -209,6 +210,7 @@ export default function App() {
               <Route path="/promo/:id" element={<PromoPage />} />
               <Route path="/venue/:id" element={<VenuePage />} />
               <Route path="/notifications" element={<Notifications />} />
+              <Route path="/history" element={<History />} />
               <Route path="/booking/confirm/:bookingId" element={<BookingConfirm />} />
               {/* Hostess Studio в гостевом режиме оставлен неизменным как референс */}
               <Route path="/business" element={<BusinessList />} />

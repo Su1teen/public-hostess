@@ -1,11 +1,12 @@
 import { AnimatePresence, motion } from "motion/react";
-import { Heart } from "lucide-react";
+import { ChevronRight, Heart } from "lucide-react";
+import { categoryById } from "@/data/meta";
 import { useRef, useState } from "react";
 import type { Promo } from "@/data/types";
 import { venueById } from "@/data/venues";
 import { track } from "@/lib/analytics";
 import { userStore } from "@/lib/store";
-import { cx, haptic, shareLink, tenge, typograph } from "@/lib/utils";
+import { cx, distanceKm, haptic, kmLabel, shareLink, tenge, typograph } from "@/lib/utils";
 import { Img, SaveButton, SubscribeButton, VenueAvatar, likePromo, toast, useOpen, useImpression } from "./ui";
 
 export function openOutbound(p: Promo) {
@@ -32,6 +33,7 @@ export function PromoCard({ promo }: { promo: Promo }) {
   const ref = useRef<HTMLElement>(null);
   const open = useOpen();
   const isLiked = userStore.use((s) => s.savedPromos.includes(promo.id));
+  const isFollowing = userStore.use((s) => s.subscriptions.includes(v.id));
   useImpression(ref, v.id, promo.id);
   const isClothes = v.category === "clothes";
   const [burst, setBurst] = useState(0);
@@ -54,6 +56,35 @@ export function PromoCard({ promo }: { promo: Promo }) {
 
   return (
     <article ref={ref} className="mb-7 px-5">
+      {/* Шапка поста как в Instagram: кто публикует → тап открывает заведение, справа — подписка */}
+      <div className="mb-2.5 flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => open.venue(v)}
+          className="press flex min-w-0 flex-1 items-center gap-2.5 text-left"
+          aria-label={`Открыть ${v.name}`}
+        >
+          <span
+            className="grid shrink-0 place-items-center rounded-full p-[1.5px]"
+            style={{ background: isFollowing ? "linear-gradient(135deg,#800020,#c81d4e 60%,#e5b95c)" : "rgb(18 19 22 / 0.1)" }}
+          >
+            <span className="grid place-items-center rounded-full border-[1.5px] border-canvas bg-white">
+              <VenueAvatar venue={v} size={34} />
+            </span>
+          </span>
+          <span className="min-w-0">
+            <span className="flex items-center gap-1">
+              <span className="truncate text-[14.5px] font-semibold leading-tight tracking-[-0.015em] text-ink">{v.name}</span>
+              <ChevronRight className="size-3.5 shrink-0 text-ink-3" strokeWidth={2.2} />
+            </span>
+            <span className="block truncate text-[12px] leading-tight text-ink-3 t-num">
+              {categoryById[v.category].label} · ★ {v.rating} · {kmLabel(distanceKm(v.coords))}
+            </span>
+          </span>
+        </button>
+        <SubscribeButton venue={v} variant="compact" />
+      </div>
+
       <div className="relative overflow-hidden rounded-[24px] bg-stone shadow-[0_14px_32px_-20px_rgb(18_19_22/0.26)]">
         <button type="button" onClick={onPhotoTap} className="press block w-full text-left">
           <Img src={promo.photo} w={840} h={720} className="aspect-[4/3.35] w-full object-cover" />
@@ -89,21 +120,6 @@ export function PromoCard({ promo }: { promo: Promo }) {
           <SaveButton promo={promo} variant="glass" />
         </div>
 
-        {/* Где: логотип + название заведения + «+» подписки (✓ — уже подписаны), как в TikTok */}
-        <div className="frost-dark absolute bottom-3 left-3 flex max-w-[calc(100%-24px)] items-center gap-2 rounded-full py-1 pl-1 pr-1">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              open.venue(v);
-            }}
-            className="press flex min-w-0 items-center gap-2 text-left"
-          >
-            <VenueAvatar venue={v} size={24} />
-            <span className="min-w-0 truncate text-[13px] font-semibold leading-tight text-white">{v.name}</span>
-          </button>
-          <SubscribeButton venue={v} variant="dot" tone="dark" />
-        </div>
       </div>
 
       {/* Вся суть в одной компактной строке: что и почём */}

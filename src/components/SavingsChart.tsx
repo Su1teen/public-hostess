@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { TrendingDown, TrendingUp } from "lucide-react";
+import { ChevronRight, TrendingDown, TrendingUp } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { promos } from "@/data/promos";
 import { venueById } from "@/data/venues";
@@ -105,20 +105,14 @@ const PAD = { l: 6, r: 6, t: 14, b: 22 };
  * Сколько сэкономлено в этом месяце: hero-число + накопительный график по дням
  * (каждая покупка или поход прибавляет разницу «было → стало») + список покупок.
  */
-export function SavingsChart() {
+/** Экономия за текущий месяц: покупки, накопительный ряд по дням и сравнение с прошлым месяцем на ту же дату. */
+export function useMonthSavings() {
   const reserved = userStore.use((s) => s.reservedDrops);
   const bookings = userStore.use((s) => s.bookings);
-  const open = useOpen();
-  const [hover, setHover] = useState<number | null>(null);
-  const [showAll, setShowAll] = useState(false);
-  const svgRef = useRef<SVGSVGElement>(null);
-
   const now = new Date();
   const today = now.getDate();
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
   const entries = useMemo(() => buildEntries(reserved, bookings), [reserved, bookings]);
-
-  const { cum, total, spent, original } = useMemo(() => {
+  const sums = useMemo(() => {
     const byDay = Array.from({ length: today + 1 }, () => 0);
     for (const e of entries) byDay[e.day] += e.original - e.paid;
     const c: number[] = [];
@@ -131,12 +125,72 @@ export function SavingsChart() {
       original: entries.reduce((a, e) => a + e.original, 0),
     };
   }, [entries, today]);
-
   const lastMonth = 24600; // итог прошлого месяца (демо)
   const prevDays = new Date(now.getFullYear(), now.getMonth(), 0).getDate();
   // Честное сравнение: прошлый месяц на ту же дату, а не целиком
   const lastMonthToDate = Math.round((lastMonth * Math.min(today, prevDays)) / prevDays);
-  const delta = total - lastMonthToDate;
+  return {
+    entries,
+    ...sums,
+    lastMonth,
+    delta: sums.total - lastMonthToDate,
+    monthName: MONTHS_NOM[now.getMonth()],
+    prevMonthDat: MONTHS_DAT[(now.getMonth() + 11) % 12],
+  };
+}
+
+/** Компактная карточка для профиля: одна главная цифра месяца + переход в историю. */
+export function SavingsSummaryCard({ onOpen }: { onOpen: () => void }) {
+  const { total, delta, entries, monthName, prevMonthDat, cum } = useMonthSavings();
+  const max = Math.max(1, cum[cum.length - 1] ?? 1);
+  const spark = cum.map((v, i) => `${(i / Math.max(1, cum.length - 1)) * 100},${28 - (v / max) * 26}`).join(" ");
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        haptic(6);
+        onOpen();
+      }}
+      className="press w-full rounded-[22px] bg-surface p-4 text-left shadow-[var(--shadow-soft)]"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-[12.5px] font-semibold text-ink-3">Сэкономлено за {monthName}</div>
+          <div className="mt-1 text-[28px] font-semibold leading-none tracking-[-0.035em] text-ink t-num">{tenge(total)}</div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[12px] t-num">
+            <span className={cx("font-semibold", delta >= 0 ? "text-live" : "text-ink-2")}>
+              {delta >= 0 ? "+" : "−"}
+              {tenge(Math.abs(delta))} к {prevMonthDat}
+            </span>
+            <span className="text-ink-3">· {plural(entries.length, ["покупка", "покупки", "покупок"])}</span>
+          </div>
+        </div>
+        <svg viewBox="0 0 100 30" preserveAspectRatio="none" className="mt-1 h-10 w-24 shrink-0" aria-hidden>
+          <polyline points={spark} fill="none" stroke="#800020" strokeWidth={2} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+        </svg>
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-line pt-2.5 text-[12.5px] font-semibold text-ink">
+        История покупок, брони и подписки
+        <ChevronRight className="size-4 text-ink-3" strokeWidth={2} />
+      </div>
+    </button>
+  );
+}
+
+/**
+ * Сколько сэкономлено в этом месяце: hero-число + накопительный график по дням
+ * (каждая покупка или поход прибавляет разницу «было → стало») + список покупок.
+ */
+export function SavingsChart() {
+  const open = useOpen();
+  const [hover, setHover] = useState<number | null>(null);
+  const [showAll, setShowAll] = useState(false);
+  const svgRef = useRef<SVGSVGElement>(null);
+
+  const now = new Date();
+  const today = now.getDate();
+  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+  const { entries, cum, total, spent, original, lastMonth, delta } = useMonthSavings();
   const max = Math.max(lastMonth, total, 1) * 1.12;
   const x = (d: number) => PAD.l + ((d - 1) / Math.max(1, daysInMonth - 1)) * (W - PAD.l - PAD.r);
   const yv = (v: number) => PAD.t + (1 - v / max) * (H - PAD.t - PAD.b);

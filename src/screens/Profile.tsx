@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "motion/react";
-import { BarChart3, Bell, Building2, ChevronRight, Copy, Crown, Download, Map, Send, UserPlus } from "lucide-react";
+import { BarChart3, Bell, Building2, Check, ChevronRight, Copy, Crown, Download, History, Map, Plus, Send, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useNavigate } from "react-router";
 import { friends, ME } from "@/data/meta";
@@ -8,10 +8,10 @@ import { venueById } from "@/data/venues";
 import { loyaltyCards } from "@/data/experiences";
 import { sized } from "@/data/images";
 import { VenueStoriesGrid } from "@/components/VenueStoriesGrid";
-import { SavingsChart } from "@/components/SavingsChart";
+import { SavingsSummaryCard } from "@/components/SavingsChart";
 import { FollowingSheet } from "@/components/FollowingSheet";
-import { buildTaste, describeTaste } from "@/lib/reco";
-import { ICON_STROKE, Img, ProgressiveBlur, askNotificationPermission, spring, toast, useOpen } from "@/components/ui";
+import { ReservationsList, useReservationsCount } from "@/components/Reservations";
+import { ICON_STROKE, Img, ProgressiveBlur, VenueAvatar, askNotificationPermission, spring, toast, useOpen } from "@/components/ui";
 import { actions, userStore } from "@/lib/store";
 import { cx, haptic, plural, shareLink, tenge } from "@/lib/utils";
 
@@ -39,7 +39,8 @@ export function Profile() {
 
   const onlineFriends = friends.filter((f) => f.online).length;
   const totalPoints = loyaltyCards.reduce((acc, c) => acc + c.points, 0);
-  const taste = describeTaste(buildTaste(s.savedPromos, s.subscriptions));
+  const reservations = useReservationsCount();
+  const followed = s.subscriptions.map((id) => venueById[id]).filter(Boolean);
 
   const friendsSavedTop = promos.filter((p) => friends.some((x) => x.savedPromoIds.includes(p.id))).slice(0, 4);
 
@@ -141,78 +142,156 @@ export function Profile() {
             exit={{ opacity: 0, y: -6 }}
             transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
           >
-            {/* Одна спокойная полоса статистики в едином формате тенге */}
+            {/* 3 главные цифры аккаунта */}
             <div className="px-5">
               <div className="grid grid-cols-3 divide-x divide-line rounded-[22px] bg-surface py-4 text-center shadow-[var(--shadow-hairline)]">
                 <button type="button" onClick={() => navigate("/saved")} className="press px-2">
-                  <div className="text-[18px] font-semibold tracking-[-0.02em] text-ink t-num">
-                    {tenge(totalPoints)}
-                  </div>
+                  <div className="text-[18px] font-semibold tracking-[-0.02em] text-ink t-num">{tenge(totalPoints)}</div>
                   <div className="mt-0.5 text-[12px] text-ink-3">Бонусами</div>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    haptic(6);
-                    setFollowingOpen(true);
-                  }}
-                  className="press px-2"
-                >
-                  <div className="text-[18px] font-semibold tracking-[-0.02em] text-[#800020] t-num">
-                    {s.subscriptions.length}
-                  </div>
+                <button type="button" onClick={() => navigate("/history?tab=following")} className="press px-2">
+                  <div className="text-[18px] font-semibold tracking-[-0.02em] text-[#800020] t-num">{s.subscriptions.length}</div>
                   <div className="mt-0.5 text-[12px] text-ink-3">Подписки</div>
                 </button>
-                <button type="button" onClick={() => setTab("friends")} className="press px-2">
-                  <div className="text-[18px] font-semibold tracking-[-0.02em] text-live t-num">
-                    {onlineFriends}
-                  </div>
-                  <div className="mt-0.5 text-[12px] text-ink-3">Друзей онлайн</div>
+                <button type="button" onClick={() => navigate("/history?tab=bookings")} className="press px-2">
+                  <div className="text-[18px] font-semibold tracking-[-0.02em] text-live t-num">{reservations}</div>
+                  <div className="mt-0.5 text-[12px] text-ink-3">Брони</div>
                 </button>
               </div>
             </div>
 
-            {/* Сколько сэкономлено в этом месяце */}
-            <div className="mt-6 px-5">
-              <SavingsChart />
-            </div>
-
-            {/* Профиль вкуса: из лайков и подписок (на нём строится лента «Для вас») */}
+            {/* Главная статистика месяца — подробности на отдельном экране */}
             <div className="mt-4 px-5">
-              <button
-                type="button"
-                onClick={() => {
-                  haptic(5);
-                  setFollowingOpen(true);
-                }}
-                className="press w-full rounded-[22px] bg-surface p-4 text-left shadow-[var(--shadow-hairline)]"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-[12.5px] font-semibold text-ink-3">Ваш вкус · по лайкам и подпискам</span>
-                  <span className="text-[12px] text-ink-3 t-num">
-                    ♥ {s.savedPromos.length} · подписок {s.subscriptions.length}
-                  </span>
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  {taste.topCats.map((c) => (
-                    <span key={c} className="rounded-full bg-paper px-2.5 py-1 text-[12px] font-semibold text-ink">
-                      {c}
-                    </span>
-                  ))}
-                  {taste.band && (
-                    <span className="rounded-full bg-[#f9ebef] px-2.5 py-1 text-[12px] font-semibold text-[#800020]">
-                      {taste.band}
-                    </span>
-                  )}
-                  {taste.topCats.length === 0 && (
-                    <span className="text-[12.5px] text-ink-3">Лайкайте акции — лента подстроится под вас</span>
-                  )}
-                </div>
-              </button>
+              <SavingsSummaryCard onOpen={() => navigate("/history")} />
             </div>
 
-            {/* Сатиновая титановая карта приглашения */}
+            {/* Мои брони */}
+            <section className="mt-7 px-5">
+              <div className="mb-3 flex items-baseline justify-between">
+                <h2 className="t-title">Мои брони</h2>
+                <button
+                  type="button"
+                  onClick={() => navigate("/history?tab=bookings")}
+                  className="press text-[13px] font-semibold text-[#800020]"
+                >
+                  Все
+                </button>
+              </div>
+              <ReservationsList limit={3} />
+            </section>
+
+            {/* Подписки — аватары с ✓, тап открывает место */}
+            <section className="mt-7">
+              <div className="mb-3 flex items-baseline justify-between px-5">
+                <h2 className="t-title">
+                  Подписки <span className="text-ink-3 t-num">{s.subscriptions.length}</span>
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => navigate("/history?tab=following")}
+                  className="press text-[13px] font-semibold text-[#800020]"
+                >
+                  Управлять
+                </button>
+              </div>
+              <div className="rail gap-3 px-5 pb-1">
+                {followed.map((v) => (
+                  <button
+                    key={v.id}
+                    type="button"
+                    onClick={() => open.venue(v)}
+                    className="press flex w-[62px] shrink-0 flex-col items-center gap-1"
+                  >
+                    <span className="relative">
+                      <VenueAvatar venue={v} size={54} ring />
+                      <span className="absolute -bottom-0.5 -right-0.5 grid size-[18px] place-items-center rounded-full bg-[#800020] text-white ring-2 ring-canvas">
+                        <Check className="size-2.5" strokeWidth={3.2} />
+                      </span>
+                    </span>
+                    <span className="w-full truncate text-center text-[10.5px] font-medium text-ink-2">{v.name}</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setFollowingOpen(true)}
+                  className="press flex w-[62px] shrink-0 flex-col items-center gap-1"
+                >
+                  <span className="grid size-[54px] place-items-center rounded-full border-[1.5px] border-dashed border-ink-3/50 text-ink-2">
+                    <Plus className="size-5" strokeWidth={2} />
+                  </span>
+                  <span className="w-full truncate text-center text-[10.5px] font-medium text-ink-3">Найти ещё</span>
+                </button>
+              </div>
+            </section>
+
+            {/* Настройки и разделы */}
+            <div className="mt-7 px-5">
+              <div className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
+                <Row
+                  icon={<History className="size-[18px]" strokeWidth={ICON_STROKE} />}
+                  title="История и экономия"
+                  sub="Покупки по месяцам, брони, подписки, ваш вкус"
+                  onClick={() => navigate("/history")}
+                />
+                <Row
+                  icon={<Bell className="size-[18px]" strokeWidth={ICON_STROKE} />}
+                  title="Уведомления"
+                  sub={
+                    perm === "granted"
+                      ? "Включены · о подписках и истекающих лайках"
+                      : perm === "denied"
+                        ? "Запрещены в настройках браузера"
+                        : perm === "unsupported"
+                          ? "Доступны после установки на экран «Домой»"
+                          : "Нажмите, чтобы включить"
+                  }
+                  onClick={async () => setPerm((await askNotificationPermission()) as NotificationPermission)}
+                />
+                <Row
+                  icon={<Download className="size-[18px]" strokeWidth={ICON_STROKE} />}
+                  title="Установить на экран «Домой»"
+                  sub="Через «Поделиться» в Safari или меню Chrome"
+                />
+              </div>
+            </div>
+
+            {/* Отдельный блок для владельцев заведений (Studio остаётся неизменным как референс) */}
             <div className="mt-6 px-5">
+              <div className="mb-2 px-1 text-[12.5px] font-semibold text-ink-3">Для заведений</div>
+              <div className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
+                <Row
+                  icon={<Building2 className="size-[18px] text-[#800020]" strokeWidth={ICON_STROKE} />}
+                  title="Войти как бизнес"
+                  sub="Очередь постов, креативы, аналитика, брони и ИИ"
+                  onClick={() => {
+                    haptic(8);
+                    actions.setRole("business");
+                    navigate("/biz");
+                  }}
+                />
+                <Row
+                  icon={<BarChart3 className="size-[18px] text-ink" strokeWidth={ICON_STROKE} />}
+                  title="Hostess Studio"
+                  sub="ИИ-аналитик, креативы, меню, финансы и маркетинг"
+                  onClick={() => navigate("/business")}
+                />
+              </div>
+            </div>
+
+            <p className="mt-7 px-5 text-center text-[11.5px] text-ink-3">Hostess · Астана</p>
+          </motion.div>
+        )}
+
+        {tab === "friends" && (
+          <motion.div
+            key="friends"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+          >
+            {/* Сатиновая титановая карта приглашения */}
+            <div className="mb-7 px-5">
               <div className="titanium micro-grain relative overflow-hidden rounded-[26px] p-5 text-ink">
                 <div className="relative">
                   <div className="flex items-center justify-between">
@@ -266,66 +345,6 @@ export function Profile() {
               </div>
             </div>
 
-            {/* Настройки приложения */}
-            <div className="mt-6 px-5">
-              <div className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
-                <Row
-                  icon={<Bell className="size-[18px]" strokeWidth={ICON_STROKE} />}
-                  title="Уведомления о подписках и лайках"
-                  sub={
-                    perm === "granted"
-                      ? "Включены"
-                      : perm === "denied"
-                        ? "Запрещены в настройках браузера"
-                        : perm === "unsupported"
-                          ? "Доступны после установки на экран «Домой»"
-                          : "Нажмите, чтобы включить"
-                  }
-                  onClick={async () => setPerm((await askNotificationPermission()) as NotificationPermission)}
-                />
-                <Row
-                  icon={<Download className="size-[18px]" strokeWidth={ICON_STROKE} />}
-                  title="Установить на экран «Домой»"
-                  sub="Через кнопку «Поделиться» в Safari или меню Chrome"
-                />
-              </div>
-            </div>
-
-            {/* Отдельный блок для владельцев заведений (Studio остаётся неизменным как референс) */}
-            <div className="mt-6 px-5">
-              <div className="mb-2 px-1 text-[12.5px] font-semibold text-ink-3">Для заведений</div>
-              <div className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
-                <Row
-                  icon={<Building2 className="size-[18px] text-[#800020]" strokeWidth={ICON_STROKE} />}
-                  title="Войти как бизнес"
-                  sub="Очередь постов, креативы, аналитика, брони и ИИ"
-                  onClick={() => {
-                    haptic(8);
-                    actions.setRole("business");
-                    navigate("/biz");
-                  }}
-                />
-                <Row
-                  icon={<BarChart3 className="size-[18px] text-ink" strokeWidth={ICON_STROKE} />}
-                  title="Hostess Studio"
-                  sub="ИИ-аналитик, креативы, меню, финансы и маркетинг"
-                  onClick={() => navigate("/business")}
-                />
-              </div>
-            </div>
-
-            <p className="mt-7 px-5 text-center text-[11.5px] text-ink-3">Hostess · Астана</p>
-          </motion.div>
-        )}
-
-        {tab === "friends" && (
-          <motion.div
-            key="friends"
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-          >
             {/* Переход на живую карту друзей */}
             <div className="mb-7 px-5">
               <button

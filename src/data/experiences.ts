@@ -1,3 +1,4 @@
+import { venueById } from "./venues";
 import { photo as p } from "./images";
 import { sxodimAstanaEvents } from "./real/events";
 import type {
@@ -240,6 +241,31 @@ export const loyaltyCards: LoyaltyCard[] = [
     cardNo: "4821 · 5192",
   },
 ];
+
+const TINTS = ["#1e1b4b", "#064e3b", "#451a03", "#0c4a6e", "#78350f", "#3f0d1c", "#1f2937"];
+
+/**
+ * Карта лояльности есть у каждого заведения: у постоянных мест — накопленная (выше),
+ * у новых — стартовая Silver-карта с 0 баллов, на которую сразу применяются акции Hostess.
+ */
+export function loyaltyCardFor(venueId: string): LoyaltyCard {
+  const known = loyaltyCards.find((c) => c.venueId === venueId);
+  if (known) return known;
+  const v = venueById[venueId];
+  let h = 0;
+  for (let i = 0; i < venueId.length; i++) h = (h * 31 + venueId.charCodeAt(i)) >>> 0;
+  return {
+    id: `lc-${venueId}`,
+    venueId,
+    tier: "Silver",
+    points: 0,
+    cashbackPct: 5,
+    visits: 0,
+    photo: v?.photos[0] ?? p("hall"),
+    tint: TINTS[h % TINTS.length],
+    cardNo: `4821 · ${String(1000 + (h % 8999)).padStart(4, "0")}`,
+  };
+}
 
 /**
  * Живые 2-колоночные сторис друзей из заведений (мост с Hostess Elite Social):

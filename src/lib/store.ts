@@ -78,6 +78,33 @@ export type TableBooking = {
 
 export const INITIAL_SUBSCRIPTIONS = ["khlebnaya", "panorama-18"];
 
+const WD_SHORT = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+const MON_SHORT = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+/** «Пт, 19 дек» через n дней */
+export function dayLabel(offset: number) {
+  const d = new Date();
+  d.setDate(d.getDate() + offset);
+  if (offset === 0) return "Сегодня";
+  if (offset === 1) return "Завтра";
+  return `${WD_SHORT[d.getDay()]}, ${d.getDate()} ${MON_SHORT[d.getMonth()]}`;
+}
+
+/** Постоянная подтверждённая демо-бронь в аккаунте гостя. */
+const DEMO_CONFIRMED_BOOKING: TableBooking = {
+  id: "bk-demo-panorama",
+  venueId: "panorama-18",
+  day: dayLabel(3),
+  time: "19:30",
+  guests: 2,
+  guestName: "Айгерим",
+  note: "Столик у панорамного окна",
+  prepaymentAmount: 10000,
+  status: "confirmed",
+  createdAt: Date.now() - 1000 * 60 * 60 * 26,
+  linkSentAt: Date.now() - 1000 * 60 * 60 * 25,
+  confirmedAt: Date.now() - 1000 * 60 * 60 * 24,
+};
+
 type UserState = {
   role: AppRole;
   savedPromos: string[];
@@ -101,6 +128,7 @@ type UserState = {
   likedAt: Record<string, number>;
   /** Акции, о скором окончании которых уже напомнили */
   remindedPromos: string[];
+  demoSeed: number;
 };
 
 export const userStore = createStore<UserState>("ph.user.v3", {
@@ -122,6 +150,7 @@ export const userStore = createStore<UserState>("ph.user.v3", {
       status: "whatsapp_sent",
       createdAt: Date.now() - 1000 * 60 * 18,
     },
+    DEMO_CONFIRMED_BOOKING,
   ],
   notifications: [
     {
@@ -149,7 +178,17 @@ export const userStore = createStore<UserState>("ph.user.v3", {
   mutedVenues: [],
   likedAt: {},
   remindedPromos: [],
+  demoSeed: 0,
 });
+
+// Миграция для уже открывавших демо: добавляем подтверждённую бронь один раз
+if (!userStore.get().demoSeed) {
+  userStore.set((s) => ({
+    ...s,
+    demoSeed: 1,
+    bookings: s.bookings.some((b) => b.id === DEMO_CONFIRMED_BOOKING.id) ? s.bookings : [...s.bookings, DEMO_CONFIRMED_BOOKING],
+  }));
+}
 
 /** Актуальное число подписчиков заведения с учётом подписки текущего пользователя. */
 export function liveFollowersCount(venue: Pick<Venue, "id" | "followers">, subscriptions: string[]): number {

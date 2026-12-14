@@ -16,17 +16,19 @@ import {
   Send,
   ShoppingBag,
   Smartphone,
-  Star,
   Users,
   UtensilsCrossed,
+  QrCode,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { venueById } from "@/data/venues";
+import { loyaltyCardFor } from "@/data/experiences";
+import { LoyaltyCardModal } from "@/components/WalletStack";
 import { promosOfVenue } from "@/data/promos";
-import { categoryById, districtById, friends, moodMeta } from "@/data/meta";
+import { districtById, friends, moodMeta } from "@/data/meta";
 import { sized } from "@/data/images";
-import type { Cta, Promo, Venue } from "@/data/types";
+import type { Cta, MenuSection, Promo, Venue } from "@/data/types";
 import { BackButton, PageShell } from "@/components/PageShell";
 import { EndlessGrid } from "@/components/Endless";
 import {
@@ -35,8 +37,10 @@ import {
   Img,
   LiveChip,
   ProgressiveBlur,
+  AppPortal,
   FollowBell,
   SubscribeButton,
+  VenueAvatar,
   spring,
   toast,
   useOpen,
@@ -171,32 +175,31 @@ export function VenuePage() {
         </div>
       </div>
 
-      <div className="relative -mt-10 px-4">
-        <div className="inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-[12px] font-medium text-ink-2 shadow-[var(--shadow-hairline)]">
-          <CategoryIcon id={v.category} className="size-3.5 text-ink" />
-          <span>{categoryById[v.category].label}</span>
-          <span className="text-ink-3">·</span>
-          <span>{v.cuisine}</span>
+      <div className="relative -mt-12 px-4">
+        {/* Шапка профиля места как в Instagram: логотип, имя, счётчики, действия */}
+        <div className="flex items-end gap-3">
+          <span className="rounded-full bg-canvas p-1 shadow-[var(--shadow-soft)]">
+            <VenueAvatar venue={v} size={72} ring />
+          </span>
+          <div className="min-w-0 flex-1 pb-1">
+            <div className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-surface px-2.5 py-0.5 text-[11.5px] font-medium text-ink-2 shadow-[var(--shadow-hairline)]">
+              <CategoryIcon id={v.category} className="size-3 shrink-0 text-ink" />
+              <span className="truncate">{v.cuisine}</span>
+            </div>
+          </div>
         </div>
 
         <h1 className="t-hero mt-2.5">{v.name}</h1>
-
-        {/* Сводка с живым счётчиком подписчиков */}
-        <div className="mt-2.5 space-y-1 text-[13.5px] text-ink-2 t-num">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className="inline-flex items-center gap-1 font-semibold text-ink">
-              <Star className="size-3.5 fill-ink text-ink" /> {v.rating}
-            </span>
-            <span>· {v.reviews.toLocaleString("ru-RU")}&nbsp;отзывов</span>
-            <span>· чек&nbsp;{tenge(v.avgCheck)}</span>
-          </div>
-          <div className="text-[12.5px] text-ink-3">
-            {districtById[v.districtId].name} · {kmLabel(distanceKm(v.coords))}
-          </div>
+        <div className="mt-1 text-[12.5px] text-ink-3 t-num">
+          {districtById[v.districtId].name} · {kmLabel(distanceKm(v.coords))} · {v.hours}
         </div>
 
-        {/* Подписка с живым счётчиком + уведомления */}
-        <VenueFollowRow venue={v} followers={followers} promosCount={promos.length} />
+        <VenueFollowRow
+          venue={v}
+          followers={followers}
+          promosCount={promos.length}
+          onBook={isRestaurant ? () => bookingRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }) : undefined}
+        />
 
         {/* Навигация внутри страницы */}
         <div className="mt-3.5 flex rounded-[16px] bg-stone/90 p-1">
@@ -238,52 +241,6 @@ export function VenuePage() {
           </button>
         </div>
 
-        {/* Внешние ссылки */}
-        <div className={cx("mt-2.5 grid gap-2", v.socials.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
-          {v.socials.map((s) => (
-            <a
-              key={s.kind}
-              href={s.url}
-              target="_blank"
-              rel="noreferrer"
-              onClick={() => track("outbound_click", v.id)}
-              className={cx(
-                "press flex h-10 items-center justify-center rounded-[14px] bg-paper font-medium text-ink",
-                v.socials.length === 3 ? "gap-1 px-2 text-[12px]" : "gap-1.5 px-2.5 text-[13px]",
-              )}
-            >
-              {ctaIcon(s.kind)}
-              <span className="truncate">{s.label}</span>
-              <ArrowUpRight className="size-3 shrink-0 text-ink-3" strokeWidth={2} />
-            </a>
-          ))}
-        </div>
-
-        {/* Редакционная заметка */}
-        <div className="mt-5 rounded-[22px] bg-paper p-4">
-          <p className="text-[15.5px] font-semibold leading-snug tracking-[-0.015em] text-ink text-pretty">
-            {quoteText(v.why)}
-          </p>
-          <p className="mt-2 text-[14px] leading-relaxed text-ink-2 text-pretty">{typograph(v.about)}</p>
-        </div>
-
-        {/* Теги */}
-        <div className="mt-4 flex flex-wrap gap-1.5">
-          {v.moods.map((m) => (
-            <span
-              key={m}
-              className="rounded-full bg-surface px-3 py-1.5 text-[12.5px] font-medium text-ink shadow-[var(--shadow-hairline)]"
-            >
-              {typograph(moodMeta[m].label)}
-            </span>
-          ))}
-          {v.features.map((f) => (
-            <span key={f} className="rounded-full bg-paper px-3 py-1.5 text-[12.5px] font-medium text-ink-2">
-              {typograph(f)}
-            </span>
-          ))}
-        </div>
-
         {fansFriends.length > 0 && (
           <div className="mt-4 flex items-center gap-2.5 text-[13px] text-ink-2">
             <span className="flex -space-x-2">
@@ -313,6 +270,13 @@ export function VenuePage() {
           ))}
         </div>
       </div>
+
+      {/* Главное о ресторане: ланч, залы, банкеты, сервисы */}
+      {v.dining && (
+        <div className="mt-8 px-4">
+          <DiningFacts venue={v} />
+        </div>
+      )}
 
       {/* Бронирование столика → WhatsApp + двухсторонняя демо-система подтверждения */}
       {isRestaurant && (
@@ -354,29 +318,61 @@ export function VenuePage() {
           {isClothes ? (
             <ClothesCatalog venue={v} />
           ) : (
-            <div className="mt-3 space-y-3.5">
-              {v.menu.map((sec) => (
-                <div key={sec.title} className="overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
-                  <div className="border-b border-line px-4 py-2.5 text-[12.5px] font-semibold text-ink-2">
-                    {sec.title}
-                  </div>
-                  <div className="divide-y divide-line">
-                    {sec.items.map((item) => (
-                      <div key={item.name} className="flex items-start justify-between gap-3 px-4 py-3">
-                        <div className="min-w-0 flex-1">
-                          <div className="text-[14px] font-semibold leading-snug text-ink">{item.name}</div>
-                          {item.desc && <div className="mt-0.5 text-[12px] leading-snug text-ink-3">{item.desc}</div>}
-                        </div>
-                        <span className="shrink-0 text-[14px] font-semibold text-ink t-num">{tenge(item.price)}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
+            <RestaurantMenu sections={v.menu} />
           )}
         </div>
       )}
+
+      {/* О месте: заметка редакции, теги и ссылки — ниже основного */}
+      <div className="mt-8 px-4">
+        <h2 className="t-title mb-3">О месте</h2>
+        {/* Внешние ссылки */}
+        <div className={cx("mt-2.5 grid gap-2", v.socials.length === 2 ? "grid-cols-2" : "grid-cols-3")}>
+          {v.socials.map((s) => (
+            <a
+              key={s.kind}
+              href={s.url}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => track("outbound_click", v.id)}
+              className={cx(
+                "press flex h-10 items-center justify-center rounded-[14px] bg-paper font-medium text-ink",
+                v.socials.length === 3 ? "gap-1 px-2 text-[12px]" : "gap-1.5 px-2.5 text-[13px]",
+              )}
+            >
+              {ctaIcon(s.kind)}
+              <span className="truncate">{s.label}</span>
+              <ArrowUpRight className="size-3 shrink-0 text-ink-3" strokeWidth={2} />
+            </a>
+          ))}
+        </div>
+
+        {/* Редакционная заметка */}
+        <div className="mt-3 rounded-[22px] bg-paper p-4">
+          <p className="text-[15.5px] font-semibold leading-snug tracking-[-0.015em] text-ink text-pretty">
+            {quoteText(v.why)}
+          </p>
+          <p className="mt-2 text-[14px] leading-relaxed text-ink-2 text-pretty">{typograph(v.about)}</p>
+        </div>
+
+        {/* Теги */}
+        <div className="mt-4 flex flex-wrap gap-1.5">
+          {v.moods.map((m) => (
+            <span
+              key={m}
+              className="rounded-full bg-surface px-3 py-1.5 text-[12.5px] font-medium text-ink shadow-[var(--shadow-hairline)]"
+            >
+              {typograph(moodMeta[m].label)}
+            </span>
+          ))}
+          {v.features.map((f) => (
+            <span key={f} className="rounded-full bg-paper px-3 py-1.5 text-[12.5px] font-medium text-ink-2">
+              {typograph(f)}
+            </span>
+          ))}
+        </div>
+
+      </div>
 
       {/* Адрес и маршрут */}
       <div ref={infoRef} className="mt-8 scroll-mt-24 space-y-3 px-4">
@@ -503,34 +499,46 @@ function ClothesCatalog({ venue }: { venue: Venue }) {
  * Подписка как в Instagram: крупная однозначная кнопка «Подписаться» → «Вы подписаны ✓»,
  * рядом колокольчик пушей (появляется только после подписки) и живой счётчик подписчиков.
  */
-function VenueFollowRow({ venue, followers, promosCount }: { venue: Venue; followers: number; promosCount: number }) {
+function VenueFollowRow({
+  venue,
+  followers,
+  promosCount,
+  onBook,
+}: {
+  venue: Venue;
+  followers: number;
+  promosCount: number;
+  onBook?: () => void;
+}) {
   const sub = userStore.use((s) => s.subscriptions.includes(venue.id));
-  const likes = userStore.use((s) => s.savedPromos.filter((id) => promosOfVenue(venue.id).some((p) => p.id === id)).length);
+  const [cardOpen, setCardOpen] = useState(false);
+  const card = loyaltyCardFor(venue.id);
   return (
     <div className="mt-4">
-      {/* Счётчики профиля — как в шапке Instagram */}
-      <div className="mb-3 grid grid-cols-3 rounded-[18px] bg-surface py-2.5 text-center shadow-[var(--shadow-hairline)]">
-        <div>
-          <motion.div
-            key={followers}
-            initial={{ y: -6, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            className="text-[16px] font-semibold tracking-[-0.02em] text-ink t-num"
-          >
-            {followers.toLocaleString("ru-RU")}
-          </motion.div>
-          <div className="text-[11.5px] text-ink-3">подписчиков</div>
-        </div>
-        <div className="border-x border-line">
-          <div className="text-[16px] font-semibold tracking-[-0.02em] text-ink t-num">{promosCount}</div>
-          <div className="text-[11.5px] text-ink-3">акций</div>
-        </div>
-        <div>
-          <div className="text-[16px] font-semibold tracking-[-0.02em] text-ink t-num">{likes}</div>
-          <div className="text-[11.5px] text-ink-3">ваших лайков</div>
-        </div>
+      {/* Счётчики в одну строку, как в шапке профиля соцсети */}
+      <div className="grid grid-cols-4 text-center">
+        {[
+          { v: compactNum(followers), l: "подписчиков" },
+          { v: String(promosCount), l: "акций" },
+          { v: `★ ${venue.rating}`, l: `${compactNum(venue.reviews)} отзывов` },
+          { v: compactNum(venue.avgCheck), l: "средний чек" },
+        ].map((x) => (
+          <div key={x.l}>
+            <motion.div
+              key={x.v}
+              initial={{ y: -4, opacity: 0.4 }}
+              animate={{ y: 0, opacity: 1 }}
+              className="text-[16px] font-semibold tracking-[-0.02em] text-ink t-num"
+            >
+              {x.v}
+            </motion.div>
+            <div className="text-[11px] text-ink-3">{x.l}</div>
+          </div>
+        ))}
       </div>
-      <div className="flex gap-2">
+
+      {/* Главные действия: подписка (+колокольчик) и бронь */}
+      <div className="mt-4 flex gap-2">
         <SubscribeButton venue={venue} />
         <AnimatePresence initial={false}>
           {sub && (
@@ -545,15 +553,185 @@ function VenueFollowRow({ venue, followers, promosCount }: { venue: Venue; follo
             </motion.div>
           )}
         </AnimatePresence>
+        {onBook && (
+          <button
+            type="button"
+            onClick={() => {
+              haptic(8);
+              onBook();
+            }}
+            className="press flex h-[50px] flex-1 items-center justify-center gap-2 rounded-[16px] bg-ink text-[14.5px] font-semibold text-white"
+          >
+            <Calendar className="size-4" strokeWidth={2} /> Забронировать
+          </button>
+        )}
       </div>
-      {sub && (
-        <p className="mt-2 text-[11.5px] leading-snug text-ink-3">
-          Акции {venue.name} теперь выше и чаще в ленте «Для вас» и собраны во вкладке «Подписки».
-        </p>
+
+      {/* Карта лояльности места: QR для кассы, к нему применяются акции */}
+      <button
+        type="button"
+        onClick={() => {
+          haptic(8);
+          setCardOpen(true);
+        }}
+        className="press mt-2.5 flex w-full items-center gap-3 rounded-[16px] bg-surface p-2.5 text-left shadow-[var(--shadow-hairline)]"
+      >
+        <span
+          className="grid h-9 w-16 shrink-0 place-items-center rounded-[9px] text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#e5b95c]"
+          style={{ background: card.tint }}
+        >
+          {card.tier}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[13.5px] font-semibold text-ink">Карта лояльности · кэшбэк {card.cashbackPct}%</span>
+          <span className="block text-[11.5px] text-ink-3 t-num">
+            {card.points > 0 ? `${tenge(card.points)} баллами · ${card.visits} визитов` : "Покажите QR на кассе — акции применятся автоматически"}
+          </span>
+        </span>
+        <QrCode className="size-5 shrink-0 text-ink-2" strokeWidth={ICON_STROKE} />
+      </button>
+
+      <AppPortal>
+        <AnimatePresence>
+          {cardOpen && <LoyaltyCardModal card={card} promo={promosOfVenue(venue.id)[0]} onClose={() => setCardOpen(false)} />}
+        </AnimatePresence>
+      </AppPortal>
+    </div>
+  );
+}
+
+/** Ключевые данные ресторана одной карточкой: то, что гость спрашивает перед бронью. */
+function DiningFacts({ venue }: { venue: Venue }) {
+  const d = venue.dining!;
+  const seats = d.halls.reduce((a, h) => a + h.seats, 0);
+  const facts = [
+    d.lunch && { k: "Бизнес-ланч", v: `от ${tenge(d.lunch.price)}`, s: `${d.lunch.days} ${d.lunch.hours}` },
+    { k: "Средний чек", v: tenge(venue.avgCheck), s: "на гостя" },
+    { k: "Подача", v: `~${d.waitMin} мин`, s: "горячее" },
+    d.banquetUpTo ? { k: "Банкеты", v: `до ${d.banquetUpTo}`, s: "гостей" } : { k: "Мест", v: String(seats), s: "в зале" },
+  ].filter(Boolean) as { k: string; v: string; s: string }[];
+  return (
+    <section>
+      <h2 className="t-title mb-3">Главное о ресторане</h2>
+      <div className="grid grid-cols-2 gap-2">
+        {facts.map((f) => (
+          <div key={f.k} className="rounded-[18px] bg-surface p-3 shadow-[var(--shadow-hairline)]">
+            <div className="text-[11.5px] font-medium text-ink-3">{f.k}</div>
+            <div className="mt-0.5 text-[16px] font-semibold tracking-[-0.02em] text-ink t-num">{f.v}</div>
+            <div className="text-[11.5px] text-ink-3">{f.s}</div>
+          </div>
+        ))}
+      </div>
+
+      <div className="mt-2 rounded-[18px] bg-surface p-3 shadow-[var(--shadow-hairline)]">
+        <div className="text-[11.5px] font-medium text-ink-3">Залы</div>
+        <div className="mt-1.5 flex flex-wrap gap-1.5">
+          {d.halls.map((h) => (
+            <span key={h.name} className="rounded-full bg-paper px-2.5 py-1 text-[12px] font-semibold text-ink t-num">
+              {h.name} · {h.seats} мест
+            </span>
+          ))}
+        </div>
+        {d.deposit && (
+          <div className="mt-2 text-[12px] text-ink-3 t-num">
+            Вечером по пт–сб — депозит {tenge(d.deposit)} на гостя, засчитывается в счёт
+          </div>
+        )}
+      </div>
+
+      <div className="mt-2 flex flex-wrap gap-1.5">
+        {d.chefPick && (
+          <span className="rounded-full bg-[#f9ebef] px-3 py-1.5 text-[12px] font-semibold text-[#800020]">
+            Выбор шефа: {d.chefPick}
+          </span>
+        )}
+        {d.services.map((x) => (
+          <span key={x} className="rounded-full bg-paper px-3 py-1.5 text-[12px] font-medium text-ink-2">
+            {x}
+          </span>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+/** Меню с быстрыми разделами-чипами и сворачиванием длинных списков. */
+function RestaurantMenu({ sections }: { sections: MenuSection[] }) {
+  const [all, setAll] = useState(false);
+  const refs = useRef<Record<string, HTMLDivElement | null>>({});
+  const total = sections.reduce((a, s) => a + s.items.length, 0);
+  const shown = all ? sections : sections.slice(0, 2);
+  return (
+    <div className="mt-3">
+      {sections.length > 2 && (
+        <div className="rail -mx-4 mb-3 gap-1.5 px-4">
+          {sections.map((sec) => (
+            <button
+              key={sec.title}
+              type="button"
+              onClick={() => {
+                haptic(5);
+                setAll(true);
+                requestAnimationFrame(() =>
+                  refs.current[sec.title]?.scrollIntoView({ behavior: "smooth", block: "start" }),
+                );
+              }}
+              className="press shrink-0 rounded-full bg-surface px-3 py-1.5 text-[12.5px] font-semibold text-ink shadow-[var(--shadow-hairline)]"
+            >
+              {sec.title.split(" · ")[0]}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="space-y-3.5">
+        {shown.map((sec) => (
+          <div
+            key={sec.title}
+            ref={(el) => {
+              refs.current[sec.title] = el;
+            }}
+            className="scroll-mt-24 overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]"
+          >
+            <div className="border-b border-line px-4 py-2.5 text-[12.5px] font-semibold text-ink-2">{sec.title}</div>
+            <div className="divide-y divide-line">
+              {sec.items.map((item) => (
+                <div key={item.name} className="flex items-start justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5 text-[14px] font-semibold leading-snug text-ink">
+                      {item.name}
+                      {item.tag && (
+                        <span className="rounded-full bg-[#f9ebef] px-1.5 py-px text-[10.5px] font-semibold text-[#800020]">
+                          {item.tag}
+                        </span>
+                      )}
+                    </div>
+                    {item.desc && <div className="mt-0.5 text-[12px] leading-snug text-ink-3">{item.desc}</div>}
+                  </div>
+                  <span className="shrink-0 text-[14px] font-semibold text-ink t-num">{tenge(item.price)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      {sections.length > 2 && (
+        <button
+          type="button"
+          onClick={() => {
+            haptic(6);
+            setAll((x) => !x);
+          }}
+          className="press mt-3 h-11 w-full rounded-[15px] bg-paper text-[13.5px] font-semibold text-ink"
+        >
+          {all ? "Свернуть меню" : `Всё меню · ${total} позиций`}
+        </button>
       )}
     </div>
   );
 }
+
+const compactNum = (n: number) =>
+  n >= 1000 ? `${(n / 1000).toFixed(n >= 10000 ? 0 : 1).replace(".", ",")}K` : String(n);
 
 function venueWhatsappPhone(venueId: string): string {
   let h = 0;

@@ -1,6 +1,7 @@
 import { photo as p } from "./images";
 import type { Cta, Venue } from "./types";
 import { realRestaurantVenues } from "./real/restaurants";
+import { enrichRestaurant } from "./real/restaurantExtras";
 import { realBarVenues, realCoffeeVenues } from "./real/barsAndCoffee";
 import { realClothesVenues } from "./real/clothes";
 import { realAutoVenues, realGamingVenues } from "./real/autoAndGaming";
@@ -531,6 +532,7 @@ export const venues: Venue[] = allRawVenues
     seenVenueIds.add(v.id);
     return true;
   })
-  .map(withGis);
+  .map(withGis)
+  .map(enrichRestaurant);
 
 export const venueById = Object.fromEntries(venues.map((v) => [v.id, v])) as Record<string, Venue>;

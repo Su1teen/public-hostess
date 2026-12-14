@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { cityEvents, dropById, loyaltyCards } from "@/data/experiences";
 import { venueById } from "@/data/venues";
-import type { LoyaltyCard } from "@/data/types";
+import type { LoyaltyCard, Promo } from "@/data/types";
 import qrcodegen from "@/lib/qrcodegen";
 import { actions, userStore } from "@/lib/store";
 import { cx, haptic, tenge } from "@/lib/utils";
@@ -378,21 +378,27 @@ function ResidentPassCard({
   );
 }
 
-function LoyaltyCardModal({
+/**
+ * QR карты лояльности. Если передана акция — она «прикреплена» к QR:
+ * официант сканирует карту, и скидка по акции применяется вместе с кэшбэком.
+ */
+export function LoyaltyCardModal({
   card,
+  promo,
   onClose,
   onOpenVenue,
 }: {
   card: LoyaltyCard;
+  promo?: Promo;
   onClose: () => void;
-  onOpenVenue: () => void;
+  onOpenVenue?: () => void;
 }) {
   const v = venueById[card.venueId];
   const [nfcDone, setNfcDone] = useState(false);
 
   const qr = useMemo(() => {
     const q = qrcodegen.QrCode.encodeText(
-      `https://hostess.kz/loyalty/${card.id}/${card.cardNo.replace(/\s/g, "")}`,
+      `https://hostess.kz/loyalty/${card.id}/${card.cardNo.replace(/\s/g, "")}${promo ? `?promo=${promo.id}` : ""}`,
       qrcodegen.QrCode.Ecc.MEDIUM,
     );
     const cells: string[] = [];
@@ -402,7 +408,7 @@ function LoyaltyCardModal({
       }
     }
     return { size: q.size, d: cells.join("") };
-  }, [card.cardNo, card.id]);
+  }, [card.cardNo, card.id, promo]);
 
   return (
     <motion.div
@@ -441,6 +447,17 @@ function LoyaltyCardModal({
           </button>
         </div>
 
+        {promo && (
+          <div className="mb-2.5 flex items-center gap-3 rounded-[18px] bg-surface p-2.5 shadow-[var(--shadow-hairline)]">
+            <Img src={promo.photo} w={96} h={96} eager className="size-12 shrink-0 rounded-[12px] object-cover" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[11px] font-semibold text-live">Акция прикреплена к карте</div>
+              <div className="truncate text-[14px] font-semibold text-ink">{promo.title}</div>
+            </div>
+            <span className="shrink-0 rounded-full bg-ink px-2.5 py-1 text-[12px] font-semibold text-white t-num">{promo.badge}</span>
+          </div>
+        )}
+
         <div className="obsidian-gold micro-grain flex flex-col items-center rounded-[26px] p-5 text-center text-white">
           <div className="rounded-[18px] bg-white p-3.5 shadow-lg">
             <svg viewBox={`-1 -1 ${qr.size + 2} ${qr.size + 2}`} className="size-[164px]" aria-label={card.cardNo}>
@@ -449,7 +466,11 @@ function LoyaltyCardModal({
             </svg>
           </div>
           <div className="t-mono mt-3 text-[15px] font-semibold tracking-[0.14em] text-[#e5b95c]">{card.cardNo}</div>
-          <div className="mt-1 text-[12px] text-white/65">Покажите официанту для списания или начисления баллов</div>
+          <div className="mt-1 text-[12px] text-white/65">
+            {promo
+              ? `Покажите на кассе: скидка по акции + кэшбэк ${card.cashbackPct}% баллами`
+              : "Покажите официанту для списания или начисления баллов"}
+          </div>
         </div>
 
         <div className="mt-3 grid grid-cols-2 gap-2">
@@ -480,10 +501,16 @@ function LoyaltyCardModal({
           </button>
           <button
             type="button"
-            onClick={onOpenVenue}
+            onClick={onOpenVenue ?? onClose}
             className="press flex h-11 items-center justify-center gap-1.5 rounded-[15px] bg-surface text-[13px] font-semibold text-ink shadow-[var(--shadow-hairline)]"
           >
-            <MapPin className="size-4 text-ink-2" /> Страница места
+            {onOpenVenue ? (
+              <>
+                <MapPin className="size-4 text-ink-2" /> Страница места
+              </>
+            ) : (
+              "Готово"
+            )}
           </button>
         </div>
       </motion.div>

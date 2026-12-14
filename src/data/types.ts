@@ -65,6 +65,18 @@ export type Venue = {
   menuUrl?: string;
   /** Позиции реального меню / прайса с ценами в ₸ */
   menu?: MenuSection[];
+  /** Ключевые данные ресторана: ланч, залы, банкеты, сервисы */
+  dining?: Dining;
+};
+
+export type Dining = {
+  lunch?: { price: number; hours: string; days: string };
+  halls: { name: string; seats: number }[];
+  banquetUpTo?: number;
+  deposit?: number;
+  waitMin: number;
+  services: string[];
+  chefPick?: string;
 };
 
 export type PromoKind = "discount" | "oneplusone" | "set" | "gift" | "happyhour" | "event" | "lunch";

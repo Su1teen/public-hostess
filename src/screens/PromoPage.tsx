@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useScroll, useTransform } from "motion/react";
-import { ArrowUpRight, CalendarClock, Check, Clock, MapPin, QrCode, Send, ShoppingBag, UserPlus, UtensilsCrossed } from "lucide-react";
+import { ArrowUpRight, CalendarClock, Check, ChevronRight, Clock, MapPin, MessageCircle, QrCode, Send, UserPlus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { promoById } from "@/data/promos";
@@ -8,9 +8,11 @@ import { districtById, friends, kindLabel } from "@/data/meta";
 import { sized } from "@/data/images";
 import { BackButton, PageShell } from "@/components/PageShell";
 import { EndlessGrid } from "@/components/Endless";
-import { Ticket } from "@/components/Ticket";
+import { LoyaltyCardModal } from "@/components/WalletStack";
+import { loyaltyCardFor } from "@/data/experiences";
 import { openOutbound, sharePromo } from "@/components/PromoCard";
 import {
+  AppPortal,
   ICON_STROKE,
   Img,
   InviteTray,
@@ -21,7 +23,6 @@ import {
   SubscribeButton,
   VenueAvatar,
   spring,
-  toast,
   useOpen,
 } from "@/components/ui";
 import { track, useDwell } from "@/lib/analytics";
@@ -35,7 +36,6 @@ export function PromoPage() {
   const { id = "" } = useParams();
   const promo = promoById[id];
   const scrollRef = useRef<HTMLDivElement>(null);
-  const couponRef = useRef<HTMLDivElement>(null);
   const { scrollY } = useScroll({ container: scrollRef });
   const heroScale = useTransform(scrollY, [-180, 0, 360], [1.18, 1, 1.08]);
   const heroY = useTransform(scrollY, [0, 360], [0, 100]);
@@ -44,7 +44,7 @@ export function PromoPage() {
   const navigate = useNavigate();
   const [guests, setGuests] = useState<number>(promo?.moods.includes("date") ? 2 : 1);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [couponActive, setCouponActive] = useState(false);
+  const [cardOpen, setCardOpen] = useState(false);
   const subs = userStore.use((s) => s.subscriptions);
 
   useDwell(promo?.venueId, promo?.id);
@@ -115,6 +115,27 @@ export function PromoPage() {
         </div>
 
         <div className="relative -mt-12 px-4">
+          {/* Кто публикует — как шапка поста: тап ведёт в заведение, подписка рядом */}
+          <div className="mb-4 flex items-center gap-3 rounded-[20px] bg-surface/95 p-2.5 shadow-[var(--shadow-soft)] backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => open.venue(v)}
+              className="press flex min-w-0 flex-1 items-center gap-2.5 text-left"
+            >
+              <VenueAvatar venue={v} size={42} ring />
+              <span className="min-w-0">
+                <span className="flex items-center gap-1">
+                  <span className="truncate text-[15px] font-semibold tracking-[-0.015em] text-ink">{v.name}</span>
+                  <ChevronRight className="size-3.5 shrink-0 text-ink-3" strokeWidth={2.2} />
+                </span>
+                <span className="block truncate text-[12px] text-ink-3 t-num">
+                  ★ {v.rating} · {compact(followers)} подписчиков · {kmLabel(distanceKm(v.coords))}
+                </span>
+              </span>
+            </button>
+            <SubscribeButton venue={v} variant="compact" />
+          </div>
+
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-ink px-3 py-1 text-[13px] font-semibold text-white t-num">
               {promo.badge}
@@ -191,56 +212,28 @@ export function PromoPage() {
             </div>
           </div>
 
-          {/* Карточка заведения + число подписчиков + подписка + быстрый переход к меню / товарам */}
-          <div className="mt-3.5 rounded-[22px] bg-surface p-3.5 shadow-[var(--shadow-soft)]">
-            <div
-              role="button"
-              tabIndex={0}
-              onClick={() => open.venue(v)}
-              onKeyDown={(e) => e.key === "Enter" && open.venue(v)}
-              className="press flex w-full cursor-pointer items-center gap-3 text-left"
+          {/* Бронь через WhatsApp — главный сценарий для ресторанов, баров и кофеен */}
+          {canBook(v) && (
+            <button
+              type="button"
+              onClick={() => {
+                haptic(8);
+                navigate(`/venue/${v.id}?book=1`);
+              }}
+              className="press mt-3.5 flex w-full items-center gap-3 rounded-[22px] bg-surface p-3.5 text-left shadow-[var(--shadow-soft)]"
             >
-              <VenueAvatar venue={v} size={46} ring />
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[15.5px] font-semibold tracking-[-0.015em]">{v.name}</div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12.5px] text-ink-2 t-num">
-                  <span className="shrink-0 font-semibold text-ink">★ {v.rating}</span>
-                  <span className="text-ink-3">·</span>
-                  <span className="truncate">{compact(followers)} подписчиков</span>
-                </div>
-              </div>
-              <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-paper px-3 text-[12px] font-semibold text-ink">
-                {v.category === "clothes" ? (
-                  <>
-                    <ShoppingBag className="size-3.5 text-ink-2" /> Товары
-                  </>
-                ) : v.menu && v.menu.length > 0 ? (
-                  <>
-                    <UtensilsCrossed className="size-3.5 text-ink-2" /> Меню
-                  </>
-                ) : (
-                  "О месте"
-                )}
+              <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-[#25d366] text-white">
+                <MessageCircle className="size-5" strokeWidth={2} />
               </span>
-            </div>
-            <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3">
-              <span className="truncate text-[12px] text-ink-3">Акции места выше в ленте</span>
-              <SubscribeButton venue={v} compact />
-            </div>
-            {canBook(v) && (
-              <button
-                type="button"
-                onClick={() => {
-                  haptic(8);
-                  navigate(`/venue/${v.id}?book=1`);
-                }}
-                className="press mt-2.5 flex h-11 w-full items-center justify-center gap-2 rounded-[14px] bg-[#800020] text-[13.5px] font-semibold text-white shadow-[0_12px_24px_-14px_rgb(128_0_32/0.7)]"
-              >
-                <CalendarClock className="size-4" strokeWidth={2} />
-                Забронировать столик · WhatsApp
-              </button>
-            )}
-          </div>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14.5px] font-semibold text-ink">Забронировать столик</span>
+                <span className="block text-[12px] leading-snug text-ink-3">
+                  Дата и время → WhatsApp → подтверждение в Hostess
+                </span>
+              </span>
+              <ChevronRight className="size-4 shrink-0 text-ink-3" strokeWidth={2} />
+            </button>
+          )}
 
           {/* Вся детальная информация по акции и заведению (время работы, расписание, адрес, условия) */}
           <div className="mt-4 space-y-3.5 rounded-[22px] bg-surface p-4 shadow-[var(--shadow-hairline)]">
@@ -302,16 +295,6 @@ export function PromoPage() {
           </div>
         </div>
 
-        <div ref={couponRef} className="scroll-mt-24">
-          <h2 className="t-headline mb-3 mt-6 px-4">Ваш купон на кассе</h2>
-          <Ticket
-            promo={promo}
-            venue={v}
-            activated={couponActive}
-            onToggleActivated={() => setCouponActive((a) => !a)}
-          />
-        </div>
-
         <div className="mt-5 px-4">
           <div className="rounded-[22px] bg-paper p-4">
             <p className="text-[15px] font-medium leading-snug tracking-[-0.012em] text-ink text-pretty">
@@ -353,21 +336,39 @@ export function PromoPage() {
             style={{ paddingBottom: "calc(var(--sab) + 12px)" }}
           >
             <ProgressiveBlur edge="bottom" height={96} tint="#faf9f6" />
-            <div className="relative flex gap-2.5">
-              <SaveButton promo={promo} variant="pill" />
+            <div className="relative flex gap-2">
+              <div className="grid size-[50px] shrink-0 place-items-center rounded-[16px] bg-stone">
+                <SaveButton promo={promo} />
+              </div>
               <button
                 type="button"
                 onClick={() => {
-                  haptic(12);
-                  setCouponActive(true);
-                  couponRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-                  toast({ title: "Купон готов", body: "Покажите QR-код официанту или на кассе" });
+                  haptic(10);
+                  setCardOpen(true);
                 }}
-                className="press flex h-[50px] min-w-0 flex-[1.9] items-center justify-center gap-2 whitespace-nowrap rounded-[16px] bg-ink px-4 text-[14.5px] font-semibold text-white shadow-[0_14px_30px_-14px_rgb(18_19_22/0.75)]"
+                className={cx(
+                  "press flex h-[50px] min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-[16px] px-3 text-[14px] font-semibold",
+                  canBook(v)
+                    ? "bg-stone text-ink"
+                    : "bg-ink text-white shadow-[0_14px_30px_-14px_rgb(18_19_22/0.75)]",
+                )}
               >
                 <QrCode className="size-4 shrink-0" strokeWidth={2} />
-                <span className="truncate">{couponActive ? "Купон активен" : "Показать купон"}</span>
+                <span className="truncate">{canBook(v) ? "QR-карта" : "Показать QR на кассе"}</span>
               </button>
+              {canBook(v) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic(12);
+                    navigate(`/venue/${v.id}?book=1`);
+                  }}
+                  className="press flex h-[50px] min-w-0 flex-[1.3] items-center justify-center gap-2 whitespace-nowrap rounded-[16px] bg-[#800020] px-3 text-[14px] font-semibold text-white shadow-[0_14px_30px_-14px_rgb(128_0_32/0.7)]"
+                >
+                  <CalendarClock className="size-4 shrink-0" strokeWidth={2} />
+                  <span className="truncate">Забронировать</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
@@ -376,6 +377,15 @@ export function PromoPage() {
       <AnimatePresence>
         {inviteOpen && <InviteTray promo={promo} onClose={() => setInviteOpen(false)} />}
       </AnimatePresence>
+
+      {/* QR карты лояльности с прикреплённой акцией (вместо отдельного купона) */}
+      <AppPortal>
+        <AnimatePresence>
+          {cardOpen && (
+            <LoyaltyCardModal card={loyaltyCardFor(v.id)} promo={promo} onClose={() => setCardOpen(false)} />
+          )}
+        </AnimatePresence>
+      </AppPortal>
     </>
   );
 }

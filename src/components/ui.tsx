@@ -564,7 +564,9 @@ export function SubscribeButton({
       aria-pressed={on}
       className={cx(
         "press relative flex shrink-0 items-center justify-center gap-1.5 font-semibold transition-colors duration-200",
-        kind === "compact" ? "h-8 rounded-full px-3.5 text-[12.5px]" : "h-[50px] flex-1 rounded-[16px] text-[14.5px]",
+        kind === "compact"
+          ? cx("h-8 rounded-full text-[12.5px]", on ? "w-10" : "px-3.5")
+          : "h-[50px] flex-1 rounded-[16px] text-[14.5px]",
         on
           ? tone === "dark"
             ? "bg-white/18 text-white backdrop-blur-md"
@@ -585,7 +587,11 @@ export function SubscribeButton({
           <UserPlus className={kind === "compact" ? "size-3.5" : "size-4"} strokeWidth={2.2} />
         )}
       </motion.span>
-      <span>{on ? (kind === "compact" ? "Подписки" : "Вы подписаны") : "Подписаться"}</span>
+      {kind === "compact" && on ? (
+        <span className="sr-only">Вы подписаны</span>
+      ) : (
+        <span>{on ? "Вы подписаны" : "Подписаться"}</span>
+      )}
     </button>
   );
 }
