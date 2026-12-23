@@ -136,7 +136,7 @@ export default function MapScreen({
       // Высота peek вмещает заголовок и полные карточки карусели НАД BottomNav
       peek: Math.round(H - 344 - (inSection ? 44 : 0)),
       // mini: над BottomNav остаётся только узкая полоска — ручка + заголовок «Акции рядом»
-      mini: Math.round(H - (64 + sab + 10) - 84),
+      mini: Math.round(H - (56 + sab + 8) - 84),
     }),
     [H, sab, inSection],
   );

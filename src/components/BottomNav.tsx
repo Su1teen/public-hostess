@@ -15,8 +15,8 @@ const tabs = [
 
 /**
  * Apple iOS 26 Liquid Glass Bottom Navigation:
- * — математически концентрические радиусы: внешняя капсула h-[64px] rounded-[32px] p-[5px],
- *   внутренняя линза активного таба inset-0 rounded-[27px] (32 - 5 = 27px — идеальная дуга на краях!);
+ * — математически концентрические радиусы: внешняя капсула h-[56px] rounded-[28px] p-[4px],
+ *   внутренняя линза активного таба inset-0 rounded-[24px] (28 - 4 = 24px — идеальная дуга на краях!);
  * — стеклянная линза с верхним бликом и пружинным полётом (layoutId) + мягкий lift иконки.
  */
 export function BottomNav({
@@ -44,13 +44,13 @@ export function BottomNav({
         "pointer-events-none absolute inset-x-0 bottom-0 z-50 flex justify-center px-4 transition-[transform,opacity] duration-300 ease-[var(--ease-out-quint)]",
         hidden && "translate-y-[116px] opacity-0",
       )}
-      style={{ paddingBottom: "calc(var(--sab) + 10px)" }}
+      style={{ paddingBottom: "calc(var(--sab) + 8px)" }}
     >
-      <div className="pointer-events-auto relative flex h-[var(--nav-h)] w-full max-w-[392px] items-center gap-1 rounded-[32px] p-[5px]">
+      <div className="pointer-events-auto relative flex h-[var(--nav-h)] w-full max-w-[392px] items-center gap-1 rounded-[28px] p-[4px]">
         {/* Изолированный слой стекла без transform/детей — не ломает backdrop-filter в iOS Safari и Android Chrome */}
         <div
           aria-hidden
-          className="liquid-glass-nav pointer-events-none absolute inset-0 rounded-[32px]"
+          className="liquid-glass-nav pointer-events-none absolute inset-0 rounded-[28px]"
         />
         {tabs.map((t) => {
           if (t.path === "ai")
@@ -66,9 +66,9 @@ export function BottomNav({
                   haptic(10);
                   onOpenAi();
                 }}
-                className="relative z-10 mx-0.5 grid size-[50px] shrink-0 place-items-center rounded-full bg-ink text-white shadow-[0_10px_24px_-8px_rgb(18_19_22/0.7),inset_0_1px_0.5px_rgb(255_255_255/0.28),0_0_0_1px_rgb(255_255_255/0.12)]"
+                className="relative z-10 mx-0.5 grid size-[44px] shrink-0 place-items-center rounded-full bg-ink text-white shadow-[0_10px_24px_-8px_rgb(18_19_22/0.7),inset_0_1px_0.5px_rgb(255_255_255/0.28),0_0_0_1px_rgb(255_255_255/0.12)]"
               >
-                <AiMark size={22} tone="dark" />
+                <AiMark size={20} tone="dark" />
               </motion.button>
             );
 
@@ -86,14 +86,14 @@ export function BottomNav({
               }}
               aria-current={on ? "page" : undefined}
               className={cx(
-                "relative z-10 flex h-full flex-1 flex-col items-center justify-center gap-0.5 rounded-[27px] transition-colors duration-200",
+                "relative z-10 flex h-full flex-1 flex-col items-center justify-center gap-0.5 rounded-[24px] transition-colors duration-200",
                 on ? "text-ink" : "text-ink-2/75",
               )}
             >
               {on && (
                 <motion.span
                   layoutId="nav-pill"
-                  className="liquid-glass-lens absolute inset-0 rounded-[27px]"
+                  className="liquid-glass-lens absolute inset-0 rounded-[24px]"
                   transition={{ type: "spring", stiffness: 420, damping: 32, mass: 0.85 }}
                 />
               )}

@@ -38,10 +38,10 @@ export function BusinessNav({
     <nav
       aria-label="Навигация бизнеса"
       className="pointer-events-none absolute inset-x-0 bottom-0 z-50 flex justify-center px-4"
-      style={{ paddingBottom: "calc(var(--sab) + 10px)" }}
+      style={{ paddingBottom: "calc(var(--sab) + 8px)" }}
     >
-      <div className="pointer-events-auto relative flex h-[var(--nav-h)] w-full max-w-[392px] items-center gap-1 rounded-[32px] p-[5px]">
-        <div aria-hidden className="liquid-glass-nav pointer-events-none absolute inset-0 rounded-[32px]" />
+      <div className="pointer-events-auto relative flex h-[var(--nav-h)] w-full max-w-[392px] items-center gap-1 rounded-[28px] p-[4px]">
+        <div aria-hidden className="liquid-glass-nav pointer-events-none absolute inset-0 rounded-[28px]" />
         {bizTabs.map((t) => {
           if (t.path === "ai")
             return (
@@ -56,9 +56,9 @@ export function BusinessNav({
                   haptic(10);
                   onOpenAi();
                 }}
-                className="relative z-10 mx-0.5 grid size-[50px] shrink-0 place-items-center rounded-full bg-[#800020] text-white shadow-[0_10px_24px_-8px_rgb(128_0_32/0.7),inset_0_1px_0.5px_rgb(255_255_255/0.28),0_0_0_1px_rgb(255_255_255/0.12)]"
+                className="relative z-10 mx-0.5 grid size-[44px] shrink-0 place-items-center rounded-full bg-[#800020] text-white shadow-[0_10px_24px_-8px_rgb(128_0_32/0.7),inset_0_1px_0.5px_rgb(255_255_255/0.28),0_0_0_1px_rgb(255_255_255/0.12)]"
               >
-                <AiMark size={22} tone="dark" />
+                <AiMark size={20} tone="dark" />
               </motion.button>
             );
 
@@ -76,14 +76,14 @@ export function BusinessNav({
               }}
               aria-current={on ? "page" : undefined}
               className={cx(
-                "relative z-10 flex h-full flex-1 flex-col items-center justify-center gap-0.5 rounded-[27px] transition-colors duration-200",
+                "relative z-10 flex h-full flex-1 flex-col items-center justify-center gap-0.5 rounded-[24px] transition-colors duration-200",
                 on ? "text-ink" : "text-ink-2/75",
               )}
             >
               {on && (
                 <motion.span
                   layoutId="biz-nav-pill"
-                  className="liquid-glass-lens absolute inset-0 rounded-[27px]"
+                  className="liquid-glass-lens absolute inset-0 rounded-[24px]"
                   transition={{ type: "spring", stiffness: 420, damping: 32, mass: 0.85 }}
                 />
               )}
