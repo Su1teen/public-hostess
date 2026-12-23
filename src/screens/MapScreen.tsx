@@ -30,6 +30,7 @@ import { SearchSheet } from "@/components/SearchSheet";
 import {
   AiMark,
   AppPortal,
+  CategoryIcon,
   ICON_STROKE,
   Img,
   LiveChip,
@@ -908,7 +909,7 @@ export default function MapScreen({
             <MapChip
               key={c.id}
               label={c.label}
-              icon={<img src={TILE_ART[c.id]} alt="" className="size-[22px] object-contain" />}
+              icon={<CategoryIcon id={c.id} className="size-3.5" />}
               active={mode === "promos" && cat === c.id && !ai}
               onClick={() => pickCat(cat === c.id ? null : c.id)}
             />

@@ -951,7 +951,7 @@ input:focus-visible {
   animation-delay: var(--snow-shift, 0s);
 }
 .snow--back {
-  opacity: 0.75;
+  opacity: 0.7;
   background-size: 96px 96px;
   background-image:
     radial-gradient(circle at 14px 18px, #fff 1.3px, transparent 1.9px),
@@ -960,7 +960,8 @@ input:focus-visible {
     radial-gradient(circle at 34px 80px, #fff 1.1px, transparent 1.7px);
 }
 .snow--front {
-  animation-duration: 5.5s;
+  opacity: 0.85;
+  animation-duration: 7s;
   background-size: 96px 96px;
   background-image:
     radial-gradient(circle at 24px 50px, #fff 1.9px, transparent 2.7px),

@@ -19,25 +19,25 @@ import techArt from "@/assets/cat/tech.webp";
 export type FeedSection = CategoryId | "events";
 export type TileId = FeedSection | "boxes" | "map";
 
-type Tile = { id: TileId; label: string; art: string; from: string; to: string };
+type Tile = { id: TileId; label: string; art: string };
 
-/** Фон плиток — зимние пастельные тона: белый снег на них читается, а интерфейс остаётся дневным. */
+/** Все иконки в одной палитре — слоновая кость, бордо #800020 и немного золота; фон плиток общий. */
 const MAIN: Tile[] = [
-  { id: "food", label: "Рестораны", art: foodArt, from: "#dba98f", to: "#f3dccb" },
-  { id: "clothes", label: "Одежда", art: clothesArt, from: "#c3a9b6", to: "#ecdde3" },
-  { id: "auto", label: "Автомойки", art: autoArt, from: "#93b2d6", to: "#d6e4f3" },
-  { id: "spa", label: "Спа и бьюти", art: spaArt, from: "#9dbda9", to: "#dbe9df" },
-  { id: "events", label: "Афиша", art: eventsArt, from: "#aba3d0", to: "#e1ddf1" },
-  { id: "boxes", label: "Боксы", art: boxesArt, from: "#d9b368", to: "#f5e5c1" },
+  { id: "food", label: "Рестораны", art: foodArt },
+  { id: "clothes", label: "Одежда", art: clothesArt },
+  { id: "auto", label: "Автомойки", art: autoArt },
+  { id: "spa", label: "Спа и бьюти", art: spaArt },
+  { id: "events", label: "Афиша", art: eventsArt },
+  { id: "boxes", label: "Боксы", art: boxesArt },
 ];
 
 const MORE: Tile[] = [
-  { id: "bar", label: "Бары", art: barArt, from: "#c99aa8", to: "#f0dbe1" },
-  { id: "coffee", label: "Кофе", art: coffeeArt, from: "#c4aa8c", to: "#eee0cf" },
-  { id: "tech", label: "Техника", art: techArt, from: "#a3afc4", to: "#dfe5ee" },
-  { id: "gaming", label: "Гейминг", art: gamingArt, from: "#9fa6d6", to: "#dde0f4" },
-  { id: "fun", label: "Досуг", art: funArt, from: "#8fbcc0", to: "#d8eaeb" },
-  { id: "map", label: "На карте", art: mapArt, from: "#a5c39a", to: "#e0ecda" },
+  { id: "bar", label: "Бары", art: barArt },
+  { id: "coffee", label: "Кофе", art: coffeeArt },
+  { id: "tech", label: "Техника", art: techArt },
+  { id: "gaming", label: "Гейминг", art: gamingArt },
+  { id: "fun", label: "Досуг", art: funArt },
+  { id: "map", label: "На карте", art: mapArt },
 ];
 
 export const TILE_ART = Object.fromEntries([...MAIN, ...MORE].map((t) => [t.id, t.art])) as Record<TileId, string>;
@@ -68,7 +68,7 @@ function TileFace({ tile, small, index }: { tile: Tile; small?: boolean; index: 
       <span
         className={cx("absolute inset-0 overflow-hidden", small ? "rounded-[20px]" : "rounded-[22px]")}
         style={{
-          background: `linear-gradient(180deg, ${tile.from} 0%, ${tile.to} 100%)`,
+          background: "linear-gradient(180deg, #ddd3c4 0%, #f0eae0 100%)",
           boxShadow: "inset 0 1px 0 rgb(255 255 255 / 0.45), inset 0 0 0 0.5px rgb(18 19 22 / 0.06)",
         }}
       >
