@@ -169,7 +169,7 @@ export function BusinessDashboard({
                 onClick={() => {
                   haptic(6);
                   if (onCreatePost) onCreatePost();
-                  else navigate("/biz/creatives");
+                  else navigate("/biz/creatives?create=post");
                 }}
                 className="press inline-flex h-8 items-center gap-1 rounded-full bg-ink px-3 text-[12px] font-semibold text-white"
               >
@@ -264,7 +264,7 @@ export function BusinessDashboard({
                     <p className="mt-0.5 text-[12px] text-ink-3">Соберите креатив и отправьте его на проверку</p>
                     <button
                       type="button"
-                      onClick={() => (onCreatePost ? onCreatePost() : navigate("/biz/creatives"))}
+                      onClick={() => (onCreatePost ? onCreatePost() : navigate("/biz/creatives?create=post"))}
                       className="press mt-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-paper px-4 text-[12.5px] font-semibold text-ink"
                     >
                       <Plus className="size-3.5" /> Создать пост
@@ -299,6 +299,7 @@ export function BusinessDashboard({
                               </span>
                               <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-2 t-num">
                                 <Clock className="size-3 text-ink-3" />
+                                {post.kind === "story" ? "Сторис · " : ""}
                                 {formatDuration(post.durationHours)}
                               </span>
                             </div>

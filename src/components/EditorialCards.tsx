@@ -1,7 +1,7 @@
 import { AnimatePresence, motion, useMotionTemplate, useMotionValue, useSpring, useTransform } from "motion/react";
 import { ArrowUpRight, Check, ChevronLeft, ChevronRight, Crown, MapPin, Ticket, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { cityEvents, nativeStories } from "@/data/experiences";
+import { nativeStories, upcomingEvents } from "@/data/experiences";
 import { friends } from "@/data/meta";
 import { promoById } from "@/data/promos";
 import { venueById } from "@/data/venues";
@@ -320,30 +320,31 @@ export function NativeStoryCard({ story = nativeStories[0] }: { story?: NativeSt
  * 4. Бутиковая афиша событий (Hostess Elite × DICE × District):
  * Полноценная спокойная линза «Афиша» — дата сверху, крупные чистые постеры ниже.
  */
-export function EventsSection({ variant = "full" }: { variant?: "full" | "rail" }) {
+export function EventsSection() {
   const days = useMemo(() => {
-    const map = new Map<string, { key: string; label: string; dateNum: string; count: number }>();
-    cityEvents.forEach((e) => {
-      const cur = map.get(e.dayKey);
-      if (cur) cur.count += 1;
-      else map.set(e.dayKey, { key: e.dayKey, label: e.dayLabel, dateNum: e.dateNum, count: 1 });
+    const map = new Map<string, { key: string; label: string }>();
+    upcomingEvents.forEach((e) => {
+      if (!map.has(e.dayKey)) map.set(e.dayKey, { key: e.dayKey, label: e.dayLabel });
     });
-    return [{ key: "all", label: "Все", dateNum: `${cityEvents.length}`, count: cityEvents.length }, ...map.values()];
+    return [{ key: "all", label: "Все" }, ...map.values()];
   }, []);
 
   const [day, setDay] = useState("all");
   const [activeEvent, setActiveEvent] = useState<CityEvent | null>(null);
-  const booked = userStore.use((s) => s.bookedEvents);
-  const filtered = day === "all" ? cityEvents : cityEvents.filter((e) => e.dayKey === day);
+  const filtered = day === "all" ? upcomingEvents : upcomingEvents.filter((e) => e.dayKey === day);
+
+  if (upcomingEvents.length === 0) {
+    return (
+      <div className="px-5 py-12 text-center">
+        <p className="t-title">Новая афиша уже в пути</p>
+        <p className="t-caption mt-1.5">Скоро добавим ближайшие события города</p>
+      </div>
+    );
+  }
 
   return (
     <>
-      <section className={cx(variant === "full" ? "pb-6" : "mb-10")}>
-        <div className="px-5 pb-3">
-          <h2 className="t-display">События в Астане</h2>
-          <p className="t-caption mt-1">Дегустации, камерный джаз и закрытые ужины</p>
-        </div>
-
+      <section className="pb-6">
         {/* Полоса дат */}
         <div className="rail gap-2 px-5 pb-5">
           {days.map((d) => {
@@ -357,88 +358,19 @@ export function EventsSection({ variant = "full" }: { variant?: "full" | "rail" 
                   setDay(d.key);
                 }}
                 className={cx(
-                  "press flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 transition-colors",
+                  "press shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[13px] font-semibold transition-colors",
                   on ? "bg-ink text-white" : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
                 )}
               >
-                <span className="text-[13px] font-semibold">{d.label}</span>
-                <span className={cx("text-[12px] t-num", on ? "text-white/80" : "text-ink-3")}>{d.dateNum}</span>
+                {d.label}
               </button>
             );
           })}
         </div>
-
-        {/* Список постеров событий */}
-        <div className={cx(variant === "full" ? "space-y-6 px-5" : "rail gap-3 px-5")}>
-          {filtered.map((ev) => {
-            const v = venueById[ev.venueId];
-            const isBooked = booked.some((b) => b.eventId === ev.id);
-            const going = friends.filter((f) => ev.friendIds.includes(f.id));
-            return (
-              <motion.button
-                key={ev.id}
-                type="button"
-                whileTap={{ scale: 0.98 }}
-                transition={spring.snappy}
-                onClick={() => {
-                  haptic(6);
-                  setActiveEvent(ev);
-                }}
-                style={{ ["--glow" as string]: ev.accent }}
-                className={cx(
-                  "poster-ambient relative overflow-hidden rounded-[26px] bg-ink text-left text-white",
-                  variant === "full" ? "block w-full" : "w-[244px] shrink-0 snap-start",
-                )}
-              >
-                <div className={cx("relative w-full", variant === "full" ? "aspect-[16/11]" : "aspect-[4/4.8]")}>
-                  <Img src={ev.photo} w={760} h={560} className="size-full object-cover" />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/86 via-black/22 to-black/22" />
-
-                  <div className="absolute inset-x-4 top-4 flex items-center justify-between gap-2">
-                    <span className="frost-dark rounded-full px-3 py-1 text-[11.5px] font-semibold text-white">
-                      {ev.dayLabel} · {ev.time}
-                    </span>
-                    {ev.kaspi004 && (
-                      <span className="rounded-full bg-[#e11d48] px-2.5 py-1 text-[11px] font-semibold text-white t-num">
-                        Kaspi 0·0·4
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="absolute inset-x-4 bottom-4">
-                    <div className="truncate text-[12px] font-medium text-white/75">
-                      {ev.category} · {ev.venueName ?? v.name}
-                    </div>
-                    <div className="mt-1 text-[20px] font-semibold leading-[1.12] tracking-[-0.024em] text-balance">
-                      {ev.title}
-                    </div>
-                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/15 pt-2.5">
-                      <div className="flex items-baseline gap-2">
-                        <span className="text-[16px] font-semibold t-num">
-                          {ev.price === 0 ? "Бесплатно" : `от ${tenge(ev.price)}`}
-                        </span>
-                        <span className="text-[12px] text-white/65 t-num">
-                          {isBooked ? "Билет в Кошельке" : ev.dateNum}
-                        </span>
-                      </div>
-                      {going.length > 0 && (
-                        <div className="flex -space-x-1.5">
-                          {going.map((f) => (
-                            <img
-                              key={f.id}
-                              src={sized(f.avatar, 44, 44)}
-                              className="size-6 rounded-full border border-white/75 object-cover"
-                              alt={f.name}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </motion.button>
-            );
-          })}
+        <div className="space-y-6 px-5">
+          {filtered.map((ev) => (
+            <EventCard key={ev.id} event={ev} onOpen={setActiveEvent} />
+          ))}
         </div>
       </section>
 
@@ -447,7 +379,74 @@ export function EventsSection({ variant = "full" }: { variant?: "full" | "rail" 
   );
 }
 
-function EventSheet({ event, onClose }: { event: CityEvent | null; onClose: () => void }) {
+/** Постер события: один и тот же в афише и в общей ленте. */
+export function EventCard({ event: ev, onOpen }: { event: CityEvent; onOpen: (e: CityEvent) => void }) {
+  const isBooked = userStore.use((s) => s.bookedEvents.some((b) => b.eventId === ev.id));
+  const v = venueById[ev.venueId];
+  const going = friends.filter((f) => ev.friendIds.includes(f.id));
+  return (
+    <motion.button
+          type="button"
+      whileTap={{ scale: 0.98 }}
+      transition={spring.snappy}
+      onClick={() => {
+        haptic(6);
+        onOpen(ev);
+      }}
+      style={{ ["--glow" as string]: ev.accent }}
+      className="poster-ambient relative overflow-hidden rounded-[26px] bg-ink text-left text-white block w-full"
+    >
+      <div className="relative aspect-[16/11] w-full">
+        <Img src={ev.photo} w={760} h={560} className="size-full object-cover" />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/86 via-black/22 to-black/22" />
+
+        <div className="absolute inset-x-4 top-4 flex items-center justify-between gap-2">
+          <span className="frost-dark rounded-full px-3 py-1 text-[11.5px] font-semibold text-white">
+            {ev.dayLabel} · {ev.time}
+          </span>
+          {ev.kaspi004 && (
+            <span className="rounded-full bg-[#e11d48] px-2.5 py-1 text-[11px] font-semibold text-white t-num">
+              Kaspi 0·0·4
+            </span>
+          )}
+        </div>
+
+        <div className="absolute inset-x-4 bottom-4">
+          <div className="truncate text-[12px] font-medium text-white/75">
+            {ev.category} · {ev.venueName ?? v.name}
+          </div>
+          <div className="mt-1 text-[20px] font-semibold leading-[1.12] tracking-[-0.024em] text-balance">
+            {ev.title}
+          </div>
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/15 pt-2.5">
+            <div className="flex items-baseline gap-2">
+              <span className="text-[16px] font-semibold t-num">
+                {ev.price === 0 ? "Бесплатно" : `от ${tenge(ev.price)}`}
+              </span>
+              <span className="text-[12px] text-white/65 t-num">
+                {isBooked ? "Билет в Кошельке" : ev.dateNum}
+              </span>
+            </div>
+            {going.length > 0 && (
+              <div className="flex -space-x-1.5">
+                {going.map((f) => (
+                  <img
+                    key={f.id}
+                    src={sized(f.avatar, 44, 44)}
+                    className="size-6 rounded-full border border-white/75 object-cover"
+                    alt={f.name}
+                  />
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </motion.button>
+  );
+}
+
+export function EventSheet({ event, onClose }: { event: CityEvent | null; onClose: () => void }) {
   const booked = userStore.use((s) => (event ? s.bookedEvents.find((b) => b.eventId === event.id) : undefined));
   const open = useOpen();
 

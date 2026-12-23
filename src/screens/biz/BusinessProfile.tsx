@@ -324,7 +324,7 @@ export function BusinessProfile() {
                   <h2 className="t-title">Посты в ленте</h2>
                   <button
                     type="button"
-                    onClick={() => navigate("/biz/creatives")}
+                    onClick={() => navigate("/biz/creatives?create=post")}
                     className="press inline-flex h-8 items-center gap-1 rounded-full bg-ink px-3 text-[12px] font-semibold text-white"
                   >
                     <Plus className="size-3.5" strokeWidth={2.4} />

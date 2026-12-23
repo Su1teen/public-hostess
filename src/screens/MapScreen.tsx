@@ -3,16 +3,16 @@ import { AnimatePresence, animate, motion, useDragControls, useMotionValue } fro
 import {
   ArrowUp,
   Bookmark,
+  ChevronRight,
   Check,
-  Flame,
   Heart,
   Layers,
   LocateFixed,
   Package,
   RotateCcw,
   Search,
+  Route,
   Send,
-  SlidersHorizontal,
   Users,
   X,
 } from "lucide-react";
@@ -20,16 +20,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { promosOfVenue } from "@/data/promos";
 import { venueById, venues } from "@/data/venues";
-import { categories, categoryById, CITY_CENTER, districtById, districts, friends, moodMeta, USER_LOCATION } from "@/data/meta";
+import { categories, categoryById, CITY_CENTER, districtById, districts, friends, USER_LOCATION } from "@/data/meta";
 import { eveningDrops } from "@/data/experiences";
 import { sized } from "@/data/images";
 import type { CategoryId, EveningDrop, Friend, Promo, Venue } from "@/data/types";
 import { DropSheet } from "@/components/EveningDrops";
+import { TILE_ART } from "@/components/CategoryTiles";
 import { SearchSheet } from "@/components/SearchSheet";
 import {
   AiMark,
   AppPortal,
-  CategoryIcon,
   ICON_STROKE,
   Img,
   LiveChip,
@@ -41,13 +41,22 @@ import {
   toast,
   useOpen,
 } from "@/components/ui";
-import { AI_SUGGESTIONS, askConcierge, type ConciergeAnswer } from "@/lib/ai";
+import { AiWelcome, GUEST_SKILLS } from "@/components/AiWelcome";
+import { askConcierge, type ConciergeAnswer } from "@/lib/ai";
 import { track } from "@/lib/analytics";
 import { actions } from "@/lib/store";
 import { cx, distanceKm, haptic, kmLabel, plural, promoNow, shareLink, tenge } from "@/lib/utils";
 import { MAPBOX_TOKEN } from "@/lib/map";
 
 type Mode = "promos" | "districts";
+/** Быстрые фильтры внутри выбранного раздела (как «Рядом / Открыто» в 2ГИС). */
+type Quick = "live" | "near" | "top";
+const QUICK: { id: Quick; label: string }[] = [
+  { id: "live", label: "Действует сейчас" },
+  { id: "near", label: "До 2 км" },
+  { id: "top", label: "Рейтинг 4,7+" },
+];
+type Cat = CategoryId | "date" | "drops" | null;
 type Panel =
   | { t: "nearby" }
   | { t: "venue"; id: string }
@@ -62,6 +71,23 @@ function topPromoOf(venueId: string) {
   return [...promosOfVenue(venueId)].sort((a, b) => (b.discount ?? 0) - (a.discount ?? 0))[0];
 }
 
+/** Чем выше, тем раньше место получает подпись на карте; остальные остаются точками. */
+const prominence = (v: Venue) => v.rating * 2 + Math.log10(v.reviews + 10) + (v.logoDomain ? 1.5 : 0);
+
+function matchesFilters(v: Venue, cat: Cat, quick: Quick[]) {
+  if (cat === "drops") return Boolean(dropByVenueId[v.id]);
+  if (cat === "date" && !v.moods.includes("date")) return false;
+  if (cat && cat !== "date" && v.category !== cat) return false;
+  return quick.every((q) =>
+    q === "near" ? distanceKm(v.coords) <= 2 : q === "top" ? v.rating >= 4.7 : promosOfVenue(v.id).some((p) => promoNow(p).live),
+  );
+}
+
+/** Лимиты, чтобы карта не превращалась в кашу: подписанные места и точки в кадре. */
+const MAX_PINS = 12;
+const MAX_DOTS = 45;
+const DOT_GAP = 24;
+
 export default function MapScreen({
   active,
   onNavHideChange,
@@ -74,42 +100,44 @@ export default function MapScreen({
   const container = useRef<HTMLDivElement>(null);
   const frame = useRef<HTMLDivElement>(null);
   const map = useRef<mapboxgl.Map | null>(null);
-  const dynamicMarkers = useRef<mapboxgl.Marker[]>([]);
+  const dynamicMarkers = useRef(new Map<string, { marker: mapboxgl.Marker; sig: string }>());
   const districtMarkers = useRef<mapboxgl.Marker[]>([]);
 
   const [ready, setReady] = useState(false);
   const [mode, setMode] = useState<Mode>("promos");
-  const [cat, setCat] = useState<CategoryId | "date" | "drops" | null>(null);
+  const [cat, setCat] = useState<Cat>(null);
+  const [quick, setQuick] = useState<Quick[]>([]);
   const [showFriends, setShowFriends] = useState(false);
   const [activeDrop, setActiveDrop] = useState<EveningDrop | null>(null);
   const [panel, setPanel] = useState<Panel>({ t: "nearby" });
   const [ai, setAi] = useState<ConciergeAnswer | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [catSheetOpen, setCatSheetOpen] = useState(false);
+  const [layersOpen, setLayersOpen] = useState(false);
 
   const location = useLocation();
   const navigate = useNavigate();
 
   // Скрываем нижнюю навигацию, когда открыта карточка места, района, ИИ или шторка разделов — никакого перекрытия!
   useEffect(() => {
-    onNavHideChange?.(panel.t !== "nearby" || catSheetOpen);
-  }, [panel.t, catSheetOpen, onNavHideChange]);
+    onNavHideChange?.(panel.t !== "nearby" || layersOpen);
+  }, [panel.t, layersOpen, onNavHideChange]);
 
   /* ── Геометрия шторки ──────────────────────────────────── */
   const [H, setH] = useState(800);
   const y = useMotionValue(9999);
   const dragControls = useDragControls();
   const [sab, setSab] = useState(0);
+  const inSection = mode === "promos" && cat !== null && cat !== "drops" && cat !== "date";
   const snaps = useMemo(
     () => ({
       full: 54,
       half: Math.round(H * 0.44),
       // Высота peek вмещает заголовок и полные карточки карусели НАД BottomNav
-      peek: Math.round(H - 344),
+      peek: Math.round(H - 344 - (inSection ? 44 : 0)),
       // mini: над BottomNav остаётся только узкая полоска — ручка + заголовок «Акции рядом»
       mini: Math.round(H - (64 + sab + 10) - 84),
     }),
-    [H, sab],
+    [H, sab, inSection],
   );
   type Snap = keyof typeof snaps;
   const SNAP_ORDER: Snap[] = ["full", "half", "peek", "mini"];
@@ -139,7 +167,9 @@ export default function MapScreen({
   }, []);
 
   useEffect(() => {
-    y.set(snaps[snap]);
+    // Первая установка — без анимации, дальше высота меняется плавно
+    if (y.get() > H * 1.5) y.set(snaps[snap]);
+    else animate(y, snaps[snap], spring.sheet);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [snaps]);
 
@@ -203,7 +233,14 @@ export default function MapScreen({
       const m = map.current;
       if (!m) return;
       const b = new mapboxgl.LngLatBounds();
-      venuesWithPromos.forEach((v) => b.extend([v.coords.lng, v.coords.lat]));
+      // Кадр по основной массе мест: единичные точки на окраинах не отдаляют карту
+      const mid = (xs: number[]) => {
+        const s = [...xs].sort((a, c) => a - c);
+        return [s[Math.floor(s.length * 0.08)], s[Math.floor(s.length * 0.92)]];
+      };
+      const [w, e] = mid(venuesWithPromos.map((v) => v.coords.lng));
+      const [so, no] = mid(venuesWithPromos.map((v) => v.coords.lat));
+      b.extend([w, so]).extend([e, no]);
       const h = frame.current?.clientHeight ?? H;
       const peek = Math.round(h - 392);
       m.fitBounds(b, {
@@ -233,6 +270,7 @@ export default function MapScreen({
   const latestRef = useRef({
     mode,
     cat,
+    quick,
     showFriends,
     panel,
     aiIds,
@@ -240,23 +278,49 @@ export default function MapScreen({
     selectDistrict,
     selectFriend,
   });
-  latestRef.current = { mode, cat, showFriends, panel, aiIds, selectVenue, selectDistrict, selectFriend };
+  latestRef.current = { mode, cat, quick, showFriends, panel, aiIds, selectVenue, selectDistrict, selectFriend };
 
-  /* ── Рендер сквиркл-пинов Авиасейлс + веерных кластеров + друзей ── */
+  /* ── Пины в духе 2ГИС: несколько подписанных мест + точки + друзья ── */
   const renderMarkers = useCallback(() => {
     const m = map.current;
     if (!m) return;
     const {
       mode: curMode,
       cat: curCat,
+      quick: curQuick,
       showFriends: curFriends,
       panel: curPanel,
       aiIds: curAiIds,
     } = latestRef.current;
 
-    // Очистить прошлые динамические маркеры
-    dynamicMarkers.current.forEach((mk) => mk.remove());
-    dynamicMarkers.current = [];
+    // Маркеры переиспользуются по ключу: при сдвиге карты DOM не пересоздаётся и пины не мигают
+    const alive = new Set<string>();
+    const put = (key: string, sig: string, lngLat: [number, number], build: () => { el: HTMLElement; anchor: "bottom" | "left"; offset?: [number, number] }) => {
+      alive.add(key);
+      const cur = dynamicMarkers.current.get(key);
+      if (cur?.sig === sig) return;
+      cur?.marker.remove();
+      const { el, anchor, offset } = build();
+      dynamicMarkers.current.set(key, {
+        sig,
+        marker: new mapboxgl.Marker({ element: el, anchor, offset }).setLngLat(lngLat).addTo(m),
+      });
+    };
+    const finish = (dots: Venue[]) => {
+      dynamicMarkers.current.forEach(({ marker }, key) => {
+        if (alive.has(key)) return;
+        marker.remove();
+        dynamicMarkers.current.delete(key);
+      });
+      (m.getSource("venue-dots") as mapboxgl.GeoJSONSource | undefined)?.setData({
+        type: "FeatureCollection",
+        features: dots.map((v) => ({
+          type: "Feature",
+          properties: { id: v.id },
+          geometry: { type: "Point", coordinates: [v.coords.lng, v.coords.lat] },
+        })),
+      });
+    };
 
     // Подписи районов видны ТОЛЬКО в режиме «Районы» без активного ИИ
     const showDistrictLabels = curMode === "districts" && !curAiIds;
@@ -268,124 +332,94 @@ export default function MapScreen({
     });
 
     // В режиме «Районы» без выбранного района пины заведений скрыты
-    if (curMode === "districts" && !curAiIds && curPanel.t !== "district") return;
+    if (curMode === "districts" && !curAiIds && curPanel.t !== "district") return finish([]);
 
     const selectedId = curPanel.t === "venue" ? curPanel.id : null;
     const list = venuesWithPromos.filter((v) => {
       if (curAiIds) return curAiIds.includes(v.id);
       if (curPanel.t === "district") return v.districtId === curPanel.id;
-      if (!curCat) return true;
-      if (curCat === "drops") return Boolean(dropByVenueId[v.id]);
-      return curCat === "date" ? v.moods.includes("date") : v.category === curCat;
+      return matchesFilters(v, curCat, curQuick);
     });
 
-    const zoom = m.getZoom();
-    const shouldCluster = !curAiIds && curCat !== "drops" && curPanel.t !== "district" && zoom < 14.1;
-    const CLUSTER_RADIUS = zoom < 12.2 ? 58 : 46;
-
-    // Проецируем все точки в пиксели и собираем кластеры (выбранная всегда отдельно!)
-    const projected = list
+    // Только то, что реально в кадре; выбранное место всегда первым, дальше — по заметности
+    const box = m.getContainer();
+    const inView = list
       .map((v) => ({ v, pt: m.project([v.coords.lng, v.coords.lat]) }))
-      .sort((a, b) => Number(b.v.id === selectedId) - Number(a.v.id === selectedId) || b.v.rating - a.v.rating);
+      .filter(({ v, pt }) => v.id === selectedId || (pt.x > -20 && pt.y > -20 && pt.x < box.clientWidth + 20 && pt.y < box.clientHeight + 20))
+      .sort((a, b) => Number(b.v.id === selectedId) - Number(a.v.id === selectedId) || prominence(b.v) - prominence(a.v));
 
-    const groups: { lead: Venue; items: Venue[]; cx: number; cy: number }[] = [];
+    const photoPins = Boolean(curAiIds) || curCat === "drops";
+    const taken: [number, number, number, number][] = [];
+    const free = (x0: number, y0: number, x1: number, y1: number) =>
+      taken.every(([a, b, c, d]) => x1 < a || x0 > c || y1 < b || y0 > d);
+    const dotsAt: { x: number; y: number }[] = [];
+    const dots: Venue[] = [];
+    let pins = 0;
 
-    for (const item of projected) {
-      const isForcedSingle = item.v.id === selectedId || Boolean(curAiIds);
-      if (shouldCluster && !isForcedSingle) {
-        const hit = groups.find(
-          (g) =>
-            g.lead.id !== selectedId &&
-            Math.hypot(g.cx - item.pt.x, g.cy - item.pt.y) < CLUSTER_RADIUS,
-        );
-        if (hit) {
-          hit.items.push(item.v);
-          continue;
-        }
-      }
-      groups.push({ lead: item.v, items: [item.v], cx: item.pt.x, cy: item.pt.y });
-    }
+    for (const { v, pt } of inView) {
+      const isSel = v.id === selectedId;
+      const lngLat: [number, number] = [v.coords.lng, v.coords.lat];
 
-    for (const g of groups) {
-      if (g.items.length > 1) {
-        // Веерный фото-кластер (никаких чёрных точек!)
-        const el = document.createElement("div");
-        el.className = "av-cluster";
-        const p0 = topPromoOf(g.items[0].id);
-        const p1 = topPromoOf(g.items[1].id);
-        const p2 = g.items[2] ? topPromoOf(g.items[2].id) : null;
-        el.innerHTML = `
-          <img class="av-cluster__back av-cluster__back--l" src="${sized(p1.photo, 96, 96)}" alt="" />
-          ${p2 ? `<img class="av-cluster__back av-cluster__back--r" src="${sized(p2.photo, 96, 96)}" alt="" />` : ""}
-          <div class="av-cluster__main"><img src="${sized(p0.photo, 120, 120)}" alt="" /></div>
-          <span class="av-cluster__count">${g.items.length} мест${g.items.length < 5 ? "а" : ""}</span>
-        `;
-        el.addEventListener("click", (e) => {
-          e.stopPropagation();
-          haptic(8);
-          const bounds = new mapboxgl.LngLatBounds();
-          g.items.forEach((v) => bounds.extend([v.coords.lng, v.coords.lat]));
-          m.fitBounds(bounds, {
-            padding: { top: 150, bottom: visibleSheet() + 60, left: 60, right: 60 },
-            maxZoom: 14.8,
-            duration: 650,
+      // Крупный фото-пин: выбранное место, подборка ИИ, вечерние боксы
+      if (photoPins || isSel) {
+        const top = topPromoOf(v.id);
+        const drop = dropByVenueId[v.id];
+        const isDropMode = curCat === "drops" && Boolean(drop);
+        const st = promoNow(top);
+        const aiIdx = curAiIds ? curAiIds.indexOf(v.id) : -1;
+        taken.push([pt.x - 48, pt.y - 96, pt.x + 48, pt.y + 26]);
+        put(`v-${v.id}`, `photo|${isSel}|${aiIdx}|${isDropMode}`, lngLat, () => {
+          const wrap = document.createElement("div");
+          wrap.className = cx("av-pin-wrap", isSel && "av-pin-wrap--sel", aiIdx >= 0 && "av-pin-wrap--ai");
+          const pin = document.createElement("button");
+          pin.type = "button";
+          pin.className = cx("av-pin", isSel && "av-pin--sel", aiIdx >= 0 && "av-pin--ai");
+          pin.setAttribute("aria-label", `${v.name} — ${isDropMode ? `${drop.leftBoxes} боксов` : top.badge}`);
+          pin.innerHTML = `
+            <span class="av-pin__frame">
+              ${aiIdx === 0 ? '<span class="av-pin__halo"></span>' : ""}
+              ${aiIdx >= 0 ? `<span class="av-pin__num">${aiIdx + 1}</span>` : ""}
+              <img src="${sized(isDropMode ? drop.photo : top.photo, isSel ? 180 : 120, isSel ? 180 : 120)}" alt="" />
+              <span class="av-pin__badge ${isDropMode ? "av-pin__badge--drop" : st.live ? "av-pin__badge--live" : ""}">${
+                isDropMode ? `${drop.leftBoxes} шт` : top.badge
+              }</span>
+            </span>
+            <span class="av-pin__label">${v.name}</span>
+          `;
+          pin.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (isDropMode && drop) {
+              haptic(8);
+              setActiveDrop(drop);
+            } else {
+              latestRef.current.selectVenue(v.id, true);
+            }
           });
+          wrap.appendChild(pin);
+          return { el: wrap, anchor: "bottom", offset: [0, -4] };
         });
-        const avgLng = g.items.reduce((s, v) => s + v.coords.lng, 0) / g.items.length;
-        const avgLat = g.items.reduce((s, v) => s + v.coords.lat, 0) / g.items.length;
-        const mk = new mapboxgl.Marker({ element: el, anchor: "center" }).setLngLat([avgLng, avgLat]).addTo(m);
-        dynamicMarkers.current.push(mk);
         continue;
       }
 
-      // Одиночный сквиркл фото-пин (как в Авиасейлс!)
-      const v = g.lead;
-      const top = topPromoOf(v.id);
-      const drop = dropByVenueId[v.id];
-      const isDropMode = curCat === "drops" && Boolean(drop);
-      const st = promoNow(top);
-      const aiIdx = curAiIds ? curAiIds.indexOf(v.id) : -1;
-      const isSel = v.id === selectedId;
-      const isDim = Boolean(selectedId && !isSel && !curAiIds);
+      // Подписанный пин: логотип и название справа, если вокруг есть место
+      const labelW = Math.min(118, v.name.length * 7 + 8);
+      const rect: [number, number, number, number] = [pt.x - 22, pt.y - 22, pt.x + 24 + labelW, pt.y + 22];
+      if (pins < MAX_PINS && free(...rect) && dotsAt.every((d) => d.x < rect[0] || d.x > rect[2] || d.y < rect[1] || d.y > rect[3])) {
+        pins += 1;
+        taken.push(rect);
+        put(`v-${v.id}`, "logo", lngLat, () => ({ el: buildVenuePin(v, () => latestRef.current.selectVenue(v.id, true)), anchor: "left", offset: [-18, 0] }));
+        continue;
+      }
 
-      const wrap = document.createElement("div");
-      wrap.className = cx("av-pin-wrap", isSel && "av-pin-wrap--sel", aiIdx >= 0 && "av-pin-wrap--ai");
-
-      const pin = document.createElement("button");
-      pin.type = "button";
-      pin.className = cx(
-        "av-pin",
-        isSel && "av-pin--sel",
-        aiIdx >= 0 && "av-pin--ai",
-        isDim && "av-pin--dim",
-      );
-      pin.setAttribute("aria-label", `${v.name} — ${isDropMode ? `${drop.leftBoxes} боксов` : top.badge}`);
-      pin.innerHTML = `
-        <span class="av-pin__frame">
-          ${aiIdx === 0 ? '<span class="av-pin__halo"></span>' : ""}
-          ${aiIdx >= 0 ? `<span class="av-pin__num">${aiIdx + 1}</span>` : ""}
-          <img src="${sized(isDropMode ? drop.photo : top.photo, isSel ? 180 : 120, isSel ? 180 : 120)}" alt="" />
-          <span class="av-pin__badge ${isDropMode ? "av-pin__badge--drop" : st.live ? "av-pin__badge--live" : ""}">${
-            isDropMode ? `${drop.leftBoxes} шт` : top.badge
-          }</span>
-        </span>
-        <span class="av-pin__label">${v.name}</span>
-      `;
-      pin.addEventListener("click", (e) => {
-        e.stopPropagation();
-        if (isDropMode && drop) {
-          haptic(8);
-          setActiveDrop(drop);
-        } else {
-          latestRef.current.selectVenue(v.id, true);
-        }
-      });
-      wrap.appendChild(pin);
-
-      const mk = new mapboxgl.Marker({ element: wrap, anchor: "bottom", offset: [0, -4] })
-        .setLngLat([v.coords.lng, v.coords.lat])
-        .addTo(m);
-      dynamicMarkers.current.push(mk);
+      // Остальные — маленькие точки с минимальным расстоянием; скрытые проявятся при приближении
+      if (
+        dots.length < MAX_DOTS &&
+        free(pt.x - 8, pt.y - 8, pt.x + 8, pt.y + 8) &&
+        dotsAt.every((d) => Math.hypot(d.x - pt.x, d.y - pt.y) >= DOT_GAP)
+      ) {
+        dotsAt.push(pt);
+        dots.push(v);
+      }
     }
 
     // Слой «Друзья на карте» (Hostess Elite Social поверх настоящей Mapbox!)
@@ -394,27 +428,27 @@ export default function MapScreen({
       friends
         .filter((f) => f.online && f.coords)
         .forEach((f) => {
-          const el = document.createElement("button");
-          el.type = "button";
-          el.className = "av-friend";
-          el.setAttribute("aria-label", `${f.name} — ${f.status ?? "онлайн"}`);
-          el.innerHTML = `
-            <span class="av-friend__ring ${selectedFriendId === f.id ? "av-friend__ring--sel" : ""}">
-              <img src="${sized(f.avatar, 88, 88)}" alt="" />
-              <span class="av-friend__dot"></span>
-            </span>
-            <span class="av-friend__tag">${f.name}</span>
-          `;
-          el.addEventListener("click", (e) => {
-            e.stopPropagation();
-            latestRef.current.selectFriend(f.id);
+          put(`f-${f.id}`, String(selectedFriendId === f.id), [f.coords!.lng, f.coords!.lat], () => {
+            const el = document.createElement("button");
+            el.type = "button";
+            el.className = "av-friend";
+            el.setAttribute("aria-label", `${f.name} — ${f.status ?? "онлайн"}`);
+            el.innerHTML = `
+              <span class="av-friend__ring ${selectedFriendId === f.id ? "av-friend__ring--sel" : ""}">
+                <img src="${sized(f.avatar, 88, 88)}" alt="" />
+                <span class="av-friend__dot"></span>
+              </span>
+              <span class="av-friend__tag">${f.name}</span>
+            `;
+            el.addEventListener("click", (e) => {
+              e.stopPropagation();
+              latestRef.current.selectFriend(f.id);
+            });
+            return { el, anchor: "bottom" };
           });
-          const mk = new mapboxgl.Marker({ element: el, anchor: "bottom" })
-            .setLngLat([f.coords!.lng, f.coords!.lat])
-            .addTo(m);
-          dynamicMarkers.current.push(mk);
         });
     }
+    finish(dots);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -440,16 +474,35 @@ export default function MapScreen({
       paintAviasalesBase(m);
       addDistrictLayers(m);
       addAiRouteLayer(m);
+      addVenueDots(m);
       addUserDot(m);
       buildDistrictLabels(m);
       setReady(true);
-      frameCity(1000);
+      // Карту могли открыть сразу с маршрутом ИИ или местом — тогда показываем их, а не весь город
+      const { aiIds: ids, panel: p } = latestRef.current;
+      if (ids?.length) fitVenues(ids);
+      else if (p.t === "venue") latestRef.current.selectVenue(p.id);
+      else frameCity(1000);
     });
 
-    m.on("zoomend", () => renderMarkers());
     m.on("moveend", () => renderMarkers());
 
     m.on("click", (e) => {
+      // Точка маленькая, поэтому ловим касание с запасом под палец и берём ближайшую
+      const { x, y: py } = e.point;
+      const near = m
+        .queryRenderedFeatures([[x - 16, py - 16], [x + 16, py + 16]], { layers: ["venue-dots"] })
+        .map((ft) => String((ft as unknown as { properties?: { id?: string } }).properties?.id))
+        .filter((id) => venueById[id])
+        .map((id) => {
+          const p = m.project([venueById[id].coords.lng, venueById[id].coords.lat]);
+          return { id, d: Math.hypot(p.x - x, p.y - py) };
+        })
+        .sort((a, b) => a.d - b.d)[0];
+      if (near) {
+        latestRef.current.selectVenue(near.id, true);
+        return;
+      }
       const f = m.queryRenderedFeatures(e.point, { layers: ["districts-fill"] })[0];
       if (f && latestRef.current.mode === "districts") {
         latestRef.current.selectDistrict(String((f as unknown as { properties?: { id?: string } }).properties?.id));
@@ -459,7 +512,8 @@ export default function MapScreen({
     });
 
     return () => {
-      dynamicMarkers.current.forEach((mk) => mk.remove());
+      dynamicMarkers.current.forEach(({ marker }) => marker.remove());
+      dynamicMarkers.current.clear();
       districtMarkers.current.forEach((mk) => mk.remove());
       m.remove();
       map.current = null;
@@ -617,6 +671,22 @@ export default function MapScreen({
     });
   }
 
+  /** Точки мест рисует сама карта (GL-слой), а не сотни DOM-элементов. */
+  function addVenueDots(m: mapboxgl.Map) {
+    m.addSource("venue-dots", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+    m.addLayer({
+      id: "venue-dots",
+      type: "circle",
+      source: "venue-dots",
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 4.5, 15, 6.5],
+        "circle-color": "#800020",
+        "circle-stroke-color": "#ffffff",
+        "circle-stroke-width": 2,
+      },
+    });
+  }
+
   function addUserDot(m: mapboxgl.Map) {
     const el = document.createElement("div");
     el.className = "av-me";
@@ -656,11 +726,9 @@ export default function MapScreen({
           ? ["case", ["==", ["get", "id"], panel.id], 0.5, 0.1]
           : mode === "districts" && !aiIds
             ? 0.42
-            : aiIds
-              ? 0.08
-              : 0.18;
+            : 0;
       m.setPaintProperty("districts-fill", "fill-opacity", baseOpacity as never);
-      m.setPaintProperty("districts-outline", "line-opacity", mode === "districts" && !aiIds ? 0.65 : 0.18);
+      m.setPaintProperty("districts-outline", "line-opacity", mode === "districts" && !aiIds ? 0.65 : panel.t === "district" ? 0.3 : 0);
     }
 
     // Линия маршрута вечера ИИ (1 → 2 → 3)
@@ -684,7 +752,7 @@ export default function MapScreen({
         routeSrc.setData({ type: "FeatureCollection", features: [] });
       }
     }
-  }, [ready, mode, cat, showFriends, panel, ai, aiIds, renderMarkers]);
+  }, [ready, mode, cat, quick, showFriends, panel, ai, aiIds, renderMarkers]);
 
   function openAi() {
     setMode("promos");
@@ -705,53 +773,63 @@ export default function MapScreen({
     setAi(ans);
     ans.picks.forEach((p) => track("ai_suggested", p.venue.id, { promoId: p.promo.id }));
     goSnap("half");
-    const b = new mapboxgl.LngLatBounds();
-    ans.picks.forEach((p) => b.extend([p.venue.coords.lng, p.venue.coords.lat]));
-    if (!b.isEmpty()) {
-      setTimeout(() => {
-        map.current?.fitBounds(b, {
-          padding: { top: 190, bottom: H - snaps.half + 42, left: 64, right: 64 },
-          maxZoom: 13.6,
-          pitch: 16,
-          duration: 1000,
-        });
-      }, 120);
-    }
+    setTimeout(() => fitVenues(ans.picks.map((p) => p.venue.id)), 120);
   }
 
-  const chips: { id: string; label: string; icon: React.ReactNode; on: boolean; click: () => void }[] = [
-    {
-      id: "all",
-      label: "Все",
-      icon: <Flame className="size-3.5" strokeWidth={ICON_STROKE} />,
-      on: mode === "promos" && !cat && !ai && !showFriends,
-      click: () => {
-        setMode("promos");
-        setCat(null);
-        setShowFriends(false);
-        setAi(null);
-        setPanel({ t: "nearby" });
-      },
-    },
+  function fitVenues(ids: string[]) {
+    const h = frame.current?.clientHeight ?? H;
+    const b = new mapboxgl.LngLatBounds();
+    ids.forEach((id) => b.extend([venueById[id].coords.lng, venueById[id].coords.lat]));
+    if (b.isEmpty()) return;
+    map.current?.fitBounds(b, {
+      padding: { top: 190, bottom: Math.round(h * 0.56) + 42, left: 64, right: 64 },
+      maxZoom: 13.6,
+      pitch: 16,
+      duration: 1000,
+    });
+  }
+
+  /** Раздел карты: показываем его места и, если в кадре пусто, возвращаем общий план. */
+  function pickCat(next: Cat) {
+    haptic(6);
+    setMode("promos");
+    setCat(next);
+    setQuick([]);
+    setAi(null);
+    setPanel({ t: "nearby" });
+    if (snap === "full" || snap === "half") goSnap("peek");
+    const b = map.current?.getBounds();
+    const visible = b && venuesWithPromos.some((v) => matchesFilters(v, next, []) && b.contains([v.coords.lng, v.coords.lat]));
+    if (!visible) frameCity(700);
+  }
+
+  const layers: { id: string; label: string; hint: string; icon: React.ReactNode; on: boolean; click: () => void }[] = [
     {
       id: "drops",
-      label: "Боксы",
-      icon: <Package className="size-3.5" strokeWidth={ICON_STROKE} />,
+      label: "Вечерние боксы",
+      hint: "Остатки со смены до −66%",
+      icon: <Package className="size-[18px]" strokeWidth={ICON_STROKE} />,
       on: mode === "promos" && cat === "drops" && !ai,
-      click: () => {
-        setMode("promos");
-        setCat(cat === "drops" ? null : "drops");
-        setAi(null);
-        setPanel({ t: "nearby" });
-      },
+      click: () => pickCat(cat === "drops" ? null : "drops"),
+    },
+    {
+      id: "date",
+      label: "Для свидания",
+      hint: "Красиво и спокойно на двоих",
+      icon: <Heart className="size-[18px]" strokeWidth={ICON_STROKE} />,
+      on: mode === "promos" && cat === "date" && !ai,
+      click: () => pickCat(cat === "date" ? null : "date"),
     },
     {
       id: "districts",
       label: "Районы",
-      icon: <Layers className="size-3.5" strokeWidth={ICON_STROKE} />,
+      hint: "Чем живёт каждая часть города",
+      icon: <Layers className="size-[18px]" strokeWidth={ICON_STROKE} />,
       on: mode === "districts" && !ai,
       click: () => {
         const next = mode === "districts" ? "promos" : "districts";
+        setCat(null);
+        setQuick([]);
         setMode(next);
         setAi(null);
         setPanel({ t: "nearby" });
@@ -763,8 +841,9 @@ export default function MapScreen({
     },
     {
       id: "friends",
-      label: `Друзья · ${friends.filter((f) => f.online).length}`,
-      icon: <Users className="size-3.5" strokeWidth={ICON_STROKE} />,
+      label: "Друзья",
+      hint: `${friends.filter((f) => f.online).length} сейчас в городе`,
+      icon: <Users className="size-[18px]" strokeWidth={ICON_STROKE} />,
       on: showFriends && !ai,
       click: () => {
         setMode("promos");
@@ -773,13 +852,11 @@ export default function MapScreen({
       },
     },
   ];
+  const layerOn = layers.some((l) => l.on);
 
-  const activeCategoryLabel =
-    cat && cat !== "drops"
-      ? cat === "date"
-        ? "Свидание"
-        : categoryById[cat]?.label
-      : null;
+  const nearbyList = useMemo(() => venuesWithPromos.filter((v) => matchesFilters(v, cat, quick)), [cat, quick]);
+  const nearbyTitle =
+    cat === "drops" ? "Вечерние боксы" : cat === "date" ? "Для свидания" : cat ? categoryById[cat].label : "Акции рядом";
 
   const showLocate = snap !== "full";
 
@@ -795,7 +872,7 @@ export default function MapScreen({
         </div>
       )}
 
-      {/* Чистая верхняя шапка карты: Поиск + Фильтры категорий + ровно 4 режима */}
+      {/* Чистая верхняя шапка карты: поиск, слои и разделы */}
       <div className="pointer-events-none absolute inset-x-0 top-0 z-10">
         <ProgressiveBlur edge="top" height={124} tint="#faf9f5" className="z-0" />
         <div className="pointer-events-auto relative z-10 flex items-center gap-2 px-4 pt-safe">
@@ -816,30 +893,24 @@ export default function MapScreen({
             type="button"
             onClick={() => {
               haptic(6);
-              setCatSheetOpen(true);
+              setLayersOpen(true);
             }}
-            className={cx(
-              "press flex h-10 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors",
-              activeCategoryLabel
-                ? "bg-ink text-white shadow-[0_8px_18px_-10px_rgb(18_19_22/0.6)]"
-                : "liquid-glass text-ink",
-            )}
+            aria-label="Слои карты"
+            className="press liquid-glass relative grid size-10 shrink-0 place-items-center rounded-full text-ink"
           >
-            <SlidersHorizontal className="size-3.5" strokeWidth={2} />
-            <span className="max-w-[96px] truncate">{activeCategoryLabel ?? "Разделы"}</span>
+            <Layers className="size-[18px]" strokeWidth={ICON_STROKE} />
+            {layerOn && <span className="absolute right-1.5 top-1.5 size-2 rounded-full bg-[#800020] ring-2 ring-white" />}
           </button>
         </div>
         <div className="pointer-events-auto relative z-10 rail mt-2 gap-2 pb-2.5">
-          {chips.map((c) => (
+          <MapChip label="Все" active={mode === "promos" && !cat && !ai} onClick={() => pickCat(null)} />
+          {categories.map((c) => (
             <MapChip
               key={c.id}
               label={c.label}
-              icon={c.icon}
-              active={c.on}
-              onClick={() => {
-                haptic(6);
-                c.click();
-              }}
+              icon={<img src={TILE_ART[c.id]} alt="" className="size-[22px] object-contain" />}
+              active={mode === "promos" && cat === c.id && !ai}
+              onClick={() => pickCat(cat === c.id ? null : c.id)}
             />
           ))}
         </div>
@@ -920,11 +991,13 @@ export default function MapScreen({
             >
               {panel.t === "nearby" && (
                 <Nearby
-                  list={venuesWithPromos.filter((v) => {
-                    if (!cat) return true;
-                    if (cat === "drops") return Boolean(dropByVenueId[v.id]);
-                    return cat === "date" ? v.moods.includes("date") : v.category === cat;
-                  })}
+                  list={nearbyList}
+                  title={nearbyTitle}
+                  quick={inSection ? quick : null}
+                  onQuick={(id) => {
+                    haptic(5);
+                    setQuick((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+                  }}
                   mode={mode}
                   compact={snap === "peek" || snap === "mini"}
                   mini={snap === "mini"}
@@ -995,32 +1068,59 @@ export default function MapScreen({
         onOpenDrop={(d) => setActiveDrop(d)}
         onPickMapVenue={(vid) => selectVenue(vid)}
       />
-      <MapCategorySheet
-        open={catSheetOpen}
-        selected={cat === "drops" ? null : cat}
-        onSelect={(next) => {
-          haptic(6);
-          setMode("promos");
-          setCat(next);
-          setAi(null);
-          setPanel({ t: "nearby" });
-          setCatSheetOpen(false);
-        }}
-        onClose={() => setCatSheetOpen(false)}
-      />
+      <MapLayersSheet open={layersOpen} layers={layers} onClose={() => setLayersOpen(false)} />
     </div>
   );
 }
 
-function MapCategorySheet({
+/** Логотип заведения, а если его нет — 3D-иконка раздела; название и выгода справа. */
+function buildVenuePin(v: Venue, onClick: () => void) {
+  const el = document.createElement("button");
+  el.type = "button";
+  el.className = "gp-pin";
+  const badge = topPromoOf(v.id).badge;
+  el.setAttribute("aria-label", `${v.name} — ${badge}`);
+
+  const mark = document.createElement("span");
+  mark.className = "gp-pin__mark";
+  const img = document.createElement("img");
+  img.alt = "";
+  const fallback = () => {
+    img.onload = img.onerror = null;
+    img.src = TILE_ART[v.category];
+    img.className = "gp-pin__art";
+  };
+  if (v.logoDomain) {
+    img.onerror = fallback;
+    // Сервис отдаёт мыльную иконку 16×16, если у сайта нет нормального логотипа
+    img.onload = () => img.naturalWidth < 32 && fallback();
+    img.src = `https://www.google.com/s2/favicons?domain=${encodeURIComponent(v.logoDomain)}&sz=128`;
+  } else fallback();
+  mark.appendChild(img);
+
+  const text = document.createElement("span");
+  text.className = "gp-pin__text";
+  const name = document.createElement("b");
+  name.textContent = v.name;
+  const deal = document.createElement("i");
+  deal.textContent = badge;
+  text.append(name, deal);
+
+  el.append(mark, text);
+  el.addEventListener("click", (e) => {
+    e.stopPropagation();
+    onClick();
+  });
+  return el;
+}
+
+function MapLayersSheet({
   open,
-  selected,
-  onSelect,
+  layers,
   onClose,
 }: {
   open: boolean;
-  selected: CategoryId | "date" | null;
-  onSelect: (c: CategoryId | "date" | null) => void;
+  layers: { id: string; label: string; hint: string; icon: React.ReactNode; on: boolean; click: () => void }[];
   onClose: () => void;
 }) {
   return (
@@ -1040,12 +1140,12 @@ function MapCategorySheet({
               exit={{ y: "100%" }}
               transition={spring.sheet}
               onClick={(e) => e.stopPropagation()}
-              className="no-scrollbar max-h-[84%] w-full overflow-y-auto rounded-t-[30px] bg-canvas px-5 pt-4 shadow-[0_-22px_56px_-18px_rgb(18_19_22/0.45)]"
+              className="w-full rounded-t-[30px] bg-canvas px-5 pt-4 shadow-[0_-22px_56px_-18px_rgb(18_19_22/0.45)]"
               style={{ paddingBottom: "calc(var(--sab) + 24px)" }}
             >
               <div className="mx-auto mb-3.5 h-1 w-9 rounded-full bg-stone-2" />
               <div className="mb-4 flex items-center justify-between">
-                <h3 className="t-title">Разделы на карте</h3>
+                <h3 className="t-title">Слои карты</h3>
                 <button
                   type="button"
                   onClick={onClose}
@@ -1055,49 +1155,30 @@ function MapCategorySheet({
                   <X className="size-4" strokeWidth={2.2} />
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={() => onSelect(selected === "date" ? null : "date")}
-                className={cx(
-                  "press mb-2.5 flex w-full items-center gap-2.5 rounded-[18px] p-3 text-left text-[13.5px] font-semibold transition-colors",
-                  selected === "date"
-                    ? "bg-ink text-white"
-                    : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
-                )}
-              >
-                <Heart className="size-4 shrink-0" strokeWidth={ICON_STROKE} />
-                <span className="flex-1 truncate">Подборка: Для свидания</span>
-                {selected === "date" && <Check className="size-4 text-[#e5b95c]" strokeWidth={2.4} />}
-              </button>
-              <div className="grid grid-cols-2 gap-2">
-                {categories.map((c) => {
-                  const on = selected === c.id;
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => onSelect(on ? null : c.id)}
-                      className={cx(
-                        "press flex items-center gap-2.5 rounded-[18px] p-3 text-left text-[13.5px] font-semibold transition-colors",
-                        on ? "bg-ink text-white" : "bg-surface text-ink shadow-[var(--shadow-hairline)]",
-                      )}
-                    >
-                      <CategoryIcon id={c.id} className="size-4 shrink-0" />
-                      <span className="flex-1 truncate">{c.label}</span>
-                      {on && <Check className="size-4 text-[#e5b95c]" strokeWidth={2.4} />}
-                    </button>
-                  );
-                })}
+              <div className="divide-y divide-line overflow-hidden rounded-[22px] bg-surface shadow-[var(--shadow-hairline)]">
+                {layers.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    aria-pressed={l.on}
+                    onClick={() => {
+                      haptic(6);
+                      l.click();
+                      onClose();
+                    }}
+                    className="press flex w-full items-center gap-3 p-3.5 text-left"
+                  >
+                    <span className={cx("grid size-10 shrink-0 place-items-center rounded-full", l.on ? "bg-ink text-white" : "bg-paper text-ink")}>
+                      {l.icon}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14.5px] font-semibold text-ink">{l.label}</span>
+                      <span className="block truncate text-[12.5px] text-ink-3">{l.hint}</span>
+                    </span>
+                    {l.on && <Check className="size-[18px] text-[#800020]" strokeWidth={2.4} />}
+                  </button>
+                ))}
               </div>
-              {selected && (
-                <button
-                  type="button"
-                  onClick={() => onSelect(null)}
-                  className="press mt-3.5 h-11 w-full rounded-[15px] bg-stone text-[13.5px] font-semibold text-ink"
-                >
-                  Показать все разделы
-                </button>
-              )}
             </motion.div>
           </motion.div>
         )}
@@ -1198,6 +1279,9 @@ function useMotionOffset(y: ReturnType<typeof useMotionValue<number>>, d: number
 
 function Nearby({
   list,
+  title,
+  quick,
+  onQuick,
   mode,
   compact = false,
   onVenue,
@@ -1207,6 +1291,10 @@ function Nearby({
   mini = false,
 }: {
   list: Venue[];
+  title: string;
+  /** null — быстрые фильтры скрыты (раздел не выбран) */
+  quick: Quick[] | null;
+  onQuick: (id: Quick) => void;
   mode: Mode;
   compact?: boolean;
   mini?: boolean;
@@ -1268,10 +1356,36 @@ function Nearby({
     <div className={cx("[&>*:not(:first-child)]:transition-opacity [&>*:not(:first-child)]:duration-200", mini && "[&>*:not(:first-child)]:pointer-events-none [&>*:not(:first-child)]:opacity-0")}>
       <div {...header} className="flex cursor-grab touch-none select-none items-baseline justify-between px-4 pb-2.5">
         <div>
-          <h2 className="t-title">Акции рядом</h2>
+          <h2 className="t-title">{title}</h2>
           <p className="t-caption mt-0.5">{plural(sorted.length, ["место", "места", "мест"])} · по расстоянию</p>
         </div>
       </div>
+
+      {quick && (
+        <div className="rail gap-1.5 pb-3">
+          {QUICK.map((q) => {
+            const on = quick.includes(q.id);
+            return (
+              <button
+                key={q.id}
+                type="button"
+                aria-pressed={on}
+                onClick={() => onQuick(q.id)}
+                className={cx(
+                  "press h-8 shrink-0 rounded-full px-3 text-[12.5px] font-semibold transition-colors",
+                  on ? "bg-ink text-white" : "bg-paper text-ink",
+                )}
+              >
+                {q.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      {sorted.length === 0 && (
+        <p className="t-caption px-4 py-6 text-center">Под эти условия ничего не нашлось. Снимите один из фильтров.</p>
+      )}
 
       <div className="rail mt-1 gap-2.5 pb-1">
         {sorted.slice(0, 18).map((v) => {
@@ -1299,10 +1413,10 @@ function Nearby({
         })}
       </div>
 
-      {!compact && (
+      {!compact && sorted.length > 0 && (
         <div className="mt-6 space-y-1.5 px-4">
           <h3 className="pb-1 text-[14px] font-semibold tracking-[-0.012em] text-ink-2">Все места рядом</h3>
-          {sorted.slice(0, 8).map((v) => {
+          {sorted.slice(0, quick ? 40 : 12).map((v) => {
             const cnt = promosOfVenue(v.id).length;
             return (
               <button
@@ -1364,32 +1478,45 @@ function VenuePanel({ venue, onClose }: { venue: Venue; onClose: () => void }) {
         </button>
       </div>
 
-      <div className="mt-3 flex flex-wrap gap-1.5 px-4">
-        {venue.moods.slice(0, 3).map((m) => (
-          <span key={m} className="rounded-full bg-paper px-3 py-1 text-[12px] font-medium text-ink-2">
-            {moodMeta[m].label}
-          </span>
-        ))}
-      </div>
-
-      <p className="mt-3 px-4 text-[14px] leading-relaxed text-ink-2">{venue.why}</p>
-
-      <div className="rail mt-4 gap-3 pb-1">
+      {/* Акции места — главное, ради чего нажимают на точку */}
+      <h3 className="mt-4 px-4 pb-2 text-[14px] font-semibold tracking-[-0.012em] text-ink-2">
+        {plural(list.length, ["акция", "акции", "акций"])}
+      </h3>
+      <div className="rail gap-3 pb-1">
         {list.map((p) => (
           <PromoMini key={p.id} promo={p} />
         ))}
       </div>
 
-      <div className="mt-4 flex gap-2.5 px-4">
-        <SubscribeButton venue={venue} />
-        <button
-          type="button"
-          onClick={() => open.venue(venue)}
-          className="press h-[50px] flex-1 rounded-[16px] bg-stone text-[14.5px] font-semibold text-ink"
+      <div className="mt-4 flex gap-2 px-4">
+        <a
+          href={`https://2gis.kz/astana/geo/${venue.coords.lng},${venue.coords.lat}`}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => {
+            haptic(6);
+            track("outbound_click", venue.id);
+          }}
+          className="press flex h-[50px] flex-1 items-center justify-center gap-2 rounded-[16px] bg-ink text-[14px] font-semibold text-white"
         >
-          О заведении
-        </button>
+          <Route className="size-4" strokeWidth={2} /> Маршрут
+        </a>
+        <SubscribeButton venue={venue} />
       </div>
+
+      <button
+        type="button"
+        onClick={() => open.venue(venue)}
+        className="press mt-4 flex w-full items-center gap-3 px-4 text-left"
+      >
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 block text-[13.5px] leading-snug text-ink-2">{venue.why}</span>
+          <span className="mt-1 block truncate text-[12.5px] text-ink-3">
+            {venue.address} · {venue.hours}
+          </span>
+        </span>
+        <ChevronRight className="size-4 shrink-0 text-ink-3" />
+      </button>
     </div>
   );
 }
@@ -1503,10 +1630,6 @@ function AiPanel({
   const [thinking, setThinking] = useState(-1);
   const input = useRef<HTMLInputElement>(null);
 
-  useEffect(() => {
-    if (!answer) setTimeout(() => input.current?.focus(), 260);
-  }, [answer]);
-
   function submit(text: string) {
     const t = text.trim();
     if (!t) return;
@@ -1531,7 +1654,7 @@ function AiPanel({
           <AiMark size={19} tone="dark" thinking={thinking >= 0} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="t-headline">{answer || thinking >= 0 ? "Консьерж Hostess" : "Куда отправимся?"}</div>
+          <div className="t-headline">Hostess AI</div>
           <div className="text-[12px] text-ink-3">Подбираю по акциям, бюджету и маршруту</div>
         </div>
         <button
@@ -1655,22 +1778,7 @@ function AiPanel({
         )}
 
         {!answer && thinking < 0 && (
-          <div className="mt-5 space-y-2">
-            {AI_SUGGESTIONS.map((s, i) => (
-              <motion.button
-                key={s}
-                type="button"
-                initial={{ opacity: 0, y: 8 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: i * 0.04, duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
-                onClick={() => submit(s)}
-                className="press flex w-full items-center justify-between gap-3 rounded-[18px] bg-paper px-4 py-3 text-left text-[14px] leading-snug text-ink shadow-[var(--shadow-hairline)]"
-              >
-                <span>{s}</span>
-                <ArrowUp className="size-3.5 shrink-0 rotate-45 text-ink-3" />
-              </motion.button>
-            ))}
-          </div>
+          <AiWelcome skills={GUEST_SKILLS} onPick={(s) => submit(s.query)} />
         )}
       </div>
 

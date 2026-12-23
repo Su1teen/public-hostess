@@ -2,9 +2,10 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, Bookmark, Map, RotateCcw, Send, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router";
-import { AI_SUGGESTIONS, askConcierge, type ConciergeAnswer } from "@/lib/ai";
+import { askConcierge, type ConciergeAnswer } from "@/lib/ai";
 import { actions } from "@/lib/store";
 import { cx, haptic, shareLink, tenge } from "@/lib/utils";
+import { AiWelcome, GUEST_SKILLS } from "./AiWelcome";
 import { AiMark, AppPortal, ICON_STROKE, Img, LiveChip, spring, toast, useOpen } from "./ui";
 
 const THINKING = ["Анализирую акции и бюджет…", "Подбираю лучшие места в Астане…"];
@@ -51,9 +52,6 @@ export function AiSheet({
     if (!open) return;
     if (initialQuery && initialQuery.trim()) {
       submit(initialQuery);
-    } else if (!answer) {
-      const t = setTimeout(() => inputRef.current?.focus(), 240);
-      return () => clearTimeout(t);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialQuery]);
@@ -82,13 +80,19 @@ export function AiSheet({
 
               {/* Шапка */}
               <div className="flex items-center gap-3 px-4 pb-3 pt-3">
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-white shadow-[0_8px_20px_-8px_rgb(18_19_22/0.55)]">
-                  <AiMark size={19} tone="dark" thinking={thinking >= 0} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="t-headline">{answer || thinking >= 0 ? "ИИ-подбор Hostess" : "Куда пойдём сегодня?"}</div>
-                  <div className="text-[12px] text-ink-3">Подберу места по бюджету, поводу и скидкам</div>
-                </div>
+                {answer || asked ? (
+                  <>
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-white shadow-[0_8px_20px_-8px_rgb(18_19_22/0.55)]">
+                      <AiMark size={19} tone="dark" thinking={thinking >= 0} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="t-headline">Hostess AI</div>
+                      <div className="text-[12px] text-ink-3">Подбираю по бюджету, поводу и скидкам</div>
+                    </div>
+                  </>
+                ) : (
+                  <span className="flex-1" />
+                )}
                 <button
                   type="button"
                   onClick={onClose}
@@ -236,7 +240,6 @@ export function AiSheet({
                           onClick={() => {
                             setAnswer(null);
                             setAsked("");
-                            setTimeout(() => inputRef.current?.focus(), 60);
                           }}
                           aria-label="Новый вопрос"
                           className="press grid size-10 shrink-0 place-items-center rounded-[14px] bg-paper text-ink"
@@ -249,23 +252,7 @@ export function AiSheet({
                 )}
 
                 {!answer && thinking < 0 && (
-                  <div className="mt-3 space-y-2 pb-4">
-                    <div className="text-[12.5px] font-medium text-ink-3">Например, спросите:</div>
-                    {AI_SUGGESTIONS.map((s, i) => (
-                      <motion.button
-                        key={s}
-                        type="button"
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: i * 0.035, duration: 0.2 }}
-                        onClick={() => submit(s)}
-                        className="press flex w-full items-center justify-between gap-3 rounded-[18px] bg-paper px-4 py-3 text-left text-[14px] leading-snug text-ink"
-                      >
-                        <span>{s}</span>
-                        <ArrowUp className="size-3.5 shrink-0 rotate-45 text-ink-3" />
-                      </motion.button>
-                    ))}
-                  </div>
+                  <AiWelcome skills={GUEST_SKILLS} onPick={(s) => submit(s.query)} />
                 )}
               </div>
 

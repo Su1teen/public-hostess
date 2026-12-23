@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { createStore } from "./store";
+import { createStore, userStore } from "./store";
 import type { CreativeSpec } from "@/data/creatives";
 import { photo } from "@/data/images";
 import type { Venue } from "@/data/types";
@@ -39,8 +39,13 @@ export const POST_TAGS = ["Акция дня", "Новинка", "Сет", "Бр
 /** Сколько длится модерация в демо, мс. */
 export const REVIEW_MS = 4000;
 
+/** Публикация: карточка-пост в ленте или вертикальная сторис. */
+export type PostKind = "post" | "story";
+
 export type ScheduledPost = {
   id: string;
+  /** Нет поля — обычный пост */
+  kind?: PostKind;
   venueId: string;
   spec: CreativeSpec;
   price?: number;
@@ -254,6 +259,11 @@ export const bizActions = {
       });
       return changed ? { ...s, scheduledPosts: next } : s;
     });
+    // Новая сторис снова зажигает кружок заведения у гостей, даже если старые уже просмотрены
+    const fresh = approved.filter((p) => p.kind === "story" && p.status === "live").map((p) => p.venueId);
+    if (fresh.length) {
+      userStore.set((s) => ({ ...s, seenStories: s.seenStories.filter((id) => !fresh.includes(id)) }));
+    }
     return approved;
   },
   duplicatePost: (postId: string) => {
@@ -329,4 +339,13 @@ export function applyVenueOverride(venue: Venue, overrides: Record<string, Venue
 export function useVenueScheduledPosts(venueId: string) {
   const all = businessStore.use((s) => s.scheduledPosts);
   return useMemo(() => all.filter((p) => p.venueId === venueId), [all, venueId]);
+}
+
+/** Опубликованные сторис бизнеса, у которых ещё не вышло время показа. */
+export function liveStories(posts: ScheduledPost[], now = Date.now()): ScheduledPost[] {
+  return posts.filter((p) => {
+    if (p.kind !== "story" || p.status !== "live") return false;
+    const start = new Date(`${p.dateIso}T${p.startTime}:00`).getTime();
+    return now < start + p.durationHours * 3600000;
+  });
 }

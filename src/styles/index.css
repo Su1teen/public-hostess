@@ -105,6 +105,11 @@ body,
   height: 100%;
 }
 
+/* Горизонтальные свайпы внутри приложения не должны листать историю браузера */
+html {
+  overscroll-behavior: none;
+}
+
 body {
   margin: 0;
   background: #eceae4;
@@ -642,12 +647,6 @@ input:focus-visible {
   transform: translateY(0) scale(1);
 }
 
-/* Приглушение остальных пинов при фокусе на одном */
-.av-pin--dim {
-  opacity: 0.48;
-  transform: scale(0.86);
-}
-
 /* Номер ИИ-подборки (1, 2, 3) */
 .av-pin__num {
   position: absolute;
@@ -694,68 +693,70 @@ input:focus-visible {
   pointer-events: none;
 }
 
-/* Веерный фото-кластер вместо уродливых чёрных точек */
-.av-cluster {
-  position: relative;
-  width: 52px;
-  height: 52px;
+/* Подписанное место: круглый логотип, справа название и выгода (как в 2ГИС) */
+.gp-pin {
+  display: flex;
+  align-items: center;
+  gap: 5px;
   cursor: pointer;
-  transition: transform 300ms var(--ease-spring);
-}
-.av-cluster:active {
-  transform: scale(0.92);
-}
-.av-cluster__back {
-  position: absolute;
-  top: -2px;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  object-fit: cover;
-  border: 2px solid #ffffff;
-  box-shadow: 0 3px 10px -3px rgb(18 19 22 / 0.28);
-  pointer-events: none;
-}
-.av-cluster__back--l {
-  left: -10px;
-  transform: rotate(-12deg);
-}
-.av-cluster__back--r {
-  right: -10px;
-  transform: rotate(12deg);
-}
-.av-cluster__main {
-  position: relative;
+  text-align: left;
   z-index: 2;
-  width: 48px;
-  height: 48px;
-  margin: 2px auto 0;
-  padding: 2.5px;
-  border-radius: 15px;
-  background: #ffffff;
-  box-shadow: 0 6px 18px -5px rgb(18 19 22 / 0.36);
+  animation: gp-in 220ms var(--ease-out-quint);
 }
-.av-cluster__main img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: 12px;
+@keyframes gp-in {
+  from {
+    opacity: 0;
+  }
 }
-.av-cluster__count {
-  position: absolute;
-  z-index: 3;
-  bottom: -6px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 2px 7px;
+.gp-pin__mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
   border-radius: 999px;
-  background: var(--color-ink);
-  color: #ffffff;
-  font: 600 10.5px/1.1 var(--font-sans);
-  border: 1.5px solid #ffffff;
+  background: #ffffff;
+  border: 2px solid var(--color-burgundy);
+  box-shadow:
+    0 0 0 1.5px #ffffff,
+    0 5px 14px -5px rgb(18 19 22 / 0.4);
+}
+.gp-pin__mark img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  border-radius: 6px;
+}
+.gp-pin__mark .gp-pin__art {
+  width: 27px;
+  height: 27px;
+  border-radius: 0;
+}
+.gp-pin__text {
+  display: flex;
+  flex-direction: column;
+  max-width: 116px;
+  font: 600 12px/1.2 var(--font-sans);
+  letter-spacing: -0.012em;
   white-space: nowrap;
-  box-shadow: 0 3px 8px -2px rgb(18 19 22 / 0.35);
+  text-shadow:
+    0 0 2px #faf9f5,
+    0 0 3px #faf9f5,
+    0 0 5px #faf9f5;
+}
+.gp-pin__text b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.gp-pin__text i {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-style: normal;
+  font-size: 11px;
+  color: var(--color-burgundy);
 }
 
 /* Точка пользователя */
@@ -935,6 +936,53 @@ input:focus-visible {
 }
 @media (prefers-reduced-motion: reduce) {
   .border-beam::after {
+    animation: none;
+  }
+}
+
+/* ── Плитки категорий: снег ───────────────────────────────
+   Маленькая повторяющаяся текстура едет ровно на свой размер одним transform:
+   работает на композиторе, без canvas и JS. Вне экрана анимация на паузе. */
+.snow {
+  position: absolute;
+  inset: -96px -8px 0;
+  pointer-events: none;
+  animation: snow-fall 9s linear infinite;
+  animation-delay: var(--snow-shift, 0s);
+}
+.snow--back {
+  opacity: 0.75;
+  background-size: 96px 96px;
+  background-image:
+    radial-gradient(circle at 14px 18px, #fff 1.3px, transparent 1.9px),
+    radial-gradient(circle at 58px 34px, #fff 1px, transparent 1.6px),
+    radial-gradient(circle at 82px 70px, #fff 1.5px, transparent 2.1px),
+    radial-gradient(circle at 34px 80px, #fff 1.1px, transparent 1.7px);
+}
+.snow--front {
+  animation-duration: 5.5s;
+  background-size: 96px 96px;
+  background-image:
+    radial-gradient(circle at 24px 50px, #fff 1.9px, transparent 2.7px),
+    radial-gradient(circle at 74px 12px, rgb(255 255 255 / 0.9) 2.3px, transparent 3.4px);
+}
+.snow-drift {
+  position: absolute;
+  inset: auto -4px -1px;
+  height: 17px;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 20' preserveAspectRatio='none'><path d='M0 20V11C18 3 38 3 62 10s44 5 66-2 50-6 72 5v7z' fill='white'/></svg>")
+    center / 100% 100% no-repeat;
+}
+@keyframes snow-fall {
+  to {
+    transform: translate3d(0, 96px, 0);
+  }
+}
+[data-snow="off"] .snow {
+  animation-play-state: paused;
+}
+@media (prefers-reduced-motion: reduce) {
+  .snow {
     animation: none;
   }
 }

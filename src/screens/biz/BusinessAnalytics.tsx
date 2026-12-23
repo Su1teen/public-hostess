@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { venueById, venues } from "@/data/venues";
 import { DAYS, DISH_CLASS, HOURS, studioFor, WORDS } from "@/data/studio";
 import { useEvents, venueStats } from "@/lib/analytics";
@@ -7,13 +7,16 @@ import { applyVenueOverride, businessStore } from "@/lib/businessStore";
 import { Columns, Delta, Heatmap, Panel, PanelHead, Segmented, fmt, kzt, mln, pct } from "@/components/studio/kit";
 import { Funnel } from "@/screens/Business";
 import { ProgressiveBlur, RollNumber, VenueAvatar } from "@/components/ui";
-import { compact } from "@/lib/utils";
+import { useHideOnScroll } from "@/lib/useHideOnScroll";
+import { compact, cx } from "@/lib/utils";
 
 /**
  * Раздел «Аналитика» для бизнеса (вместо Кошелька в нижнем баре):
  * выручка, доля Hostess, подписчики, воронка просмотров, загрузка по часам и каналы.
  */
 export function BusinessAnalytics() {
+  const scroller = useRef<HTMLDivElement>(null);
+  const headerHidden = useHideOnScroll(scroller);
   const activeVenueId = businessStore.use((s) => s.activeVenueId);
   const overrides = businessStore.use((s) => s.overrides);
   const subs = userStore.use((s) => s.subscriptions);
@@ -38,8 +41,13 @@ export function BusinessAnalytics() {
   const outbound = sum("outbound");
 
   return (
-    <div className="scroll-y no-scrollbar h-full bg-canvas pb-nav">
-      <header className="sticky top-0 z-20">
+    <div ref={scroller} className="scroll-y no-scrollbar h-full bg-canvas pb-nav">
+      <header
+        className={cx(
+          "sticky top-0 z-20 transition-transform duration-300 ease-[var(--ease-out-quint)]",
+          headerHidden && "-translate-y-[130%]",
+        )}
+      >
         <ProgressiveBlur edge="top" height={88} tint="#faf9f6" />
         <div className="relative flex items-center justify-between gap-2 px-5 pb-3 pt-safe">
           <div>

@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, Check, Image as ImageIcon, Sparkles, X } from "lucide-react";
+import { ArrowUp, CalendarCheck, Check, Clock, Image as ImageIcon, Layers, PieChart, PlusCircle, Sparkles, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { venueById, venues } from "@/data/venues";
 import { DAYS, DAYS_FULL, DISH_CLASS, HOURS, WORDS, promoMath, studioFor, type PromoMath, type ScenarioId, type StudioData } from "@/data/studio";
+import { AiWelcome, type AiSkill } from "@/components/AiWelcome";
 import { AiMark, AppPortal, VenueAvatar, spring, toast } from "@/components/ui";
 import { Bars, Delta, Heatmap, fmt, kzt, mln, pct } from "@/components/studio/kit";
 import { UnitEconomics } from "@/components/studio/UnitEconomics";
@@ -16,6 +17,15 @@ type Block =
   | { k: "heat" }
   | { k: "unit"; title: string; init: PromoMath; badge: string }
   | { k: "trend"; rows: { label: string; value: number; note: string }[] };
+
+/** Что умеет Hostess AI для бизнеса. «create» ведёт в редактор, остальное — разбор на данных. */
+const BIZ_SKILLS: (AiSkill & { id: ScenarioId | "create"; chip: string })[] = [
+  { id: "slot", label: "Найти пустые часы и потери", chip: "Пустые часы", Icon: Clock },
+  { id: "combo", label: "Собрать комбо из слабых позиций", chip: "Комбо", Icon: Layers },
+  { id: "unit", label: "Посчитать юнит-экономику", chip: "Юнит-экономика", Icon: PieChart },
+  { id: "season", label: "Подсказать акцию на неделю", chip: "Акция недели", Icon: CalendarCheck },
+  { id: "create", label: "Создать пост или сторис", chip: "Создать пост", Icon: PlusCircle },
+];
 
 type Msg = { id: string; role: "user" | "ai"; blocks: Block[] };
 
@@ -147,11 +157,13 @@ export function BusinessAiSheet({
   initialScenario,
   onClose,
   onCreateCreative,
+  onOpenComposer,
 }: {
   open: boolean;
   initialScenario?: string;
   onClose: () => void;
   onCreateCreative: (headline: string, badge: string) => void;
+  onOpenComposer: () => void;
 }) {
   const activeVenueId = businessStore.use((s) => s.activeVenueId);
   const overrides = businessStore.use((s) => s.overrides);
@@ -177,19 +189,8 @@ export function BusinessAiSheet({
   };
 
   useEffect(() => {
-    setMessages([
-      {
-        id: "intro",
-        role: "ai",
-        blocks: [
-          {
-            k: "text",
-            text: `Привет! Я ИИ-аналитик «${venue.name}». Проанализировал выручку (${mln(d.kpi.revenueMonth)}), загрузку по часам и матрицу позиций. С чего начнём?`,
-          },
-        ],
-      },
-    ]);
-  }, [venue.id, venue.name, d.kpi.revenueMonth]);
+    setMessages([]);
+  }, [venue.id]);
 
   useEffect(() => {
     if (open && initialScenario) {
@@ -199,6 +200,12 @@ export function BusinessAiSheet({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, initialScenario]);
+
+  const pickSkill = (id: ScenarioId | "create") => {
+    if (id !== "create") return runScenario(id);
+    onClose();
+    onOpenComposer();
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -245,7 +252,7 @@ export function BusinessAiSheet({
                   </span>
                   <div className="min-w-0">
                     <div className="truncate text-[15.5px] font-semibold tracking-[-0.015em] text-ink">
-                      ИИ-аналитик
+                      Hostess AI
                     </div>
                     <div className="flex items-center gap-1.5 text-[12px] text-ink-3">
                       <VenueAvatar venue={venue} size={14} />
@@ -264,33 +271,35 @@ export function BusinessAiSheet({
               </div>
 
               {/* Быстрые аналитические запросы */}
-              <div className="rail gap-1.5 border-b border-line px-5 py-2.5">
-                {(
-                  [
-                    { id: "slot", label: "Пустые часы" },
-                    { id: "combo", label: "Слабые позиции и комбо" },
-                    { id: "unit", label: "Юнит-экономика" },
-                    { id: "season", label: "Что запустить на неделе" },
-                  ] as const
-                ).map((chip) => (
-                  <button
-                    key={chip.id}
-                    type="button"
-                    disabled={thinking}
-                    onClick={() => {
-                      haptic(5);
-                      runScenario(chip.id);
-                    }}
-                    className="press inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-surface px-3 text-[12px] font-semibold text-ink shadow-[var(--shadow-hairline)]"
-                  >
-                    <Sparkles className="size-3 text-[#800020]" />
-                    {chip.label}
-                  </button>
-                ))}
-              </div>
+              {messages.length > 0 && (
+                <div className="rail gap-1.5 border-b border-line px-5 py-2.5">
+                  {BIZ_SKILLS.map((sk) => (
+                    <button
+                      key={sk.id}
+                      type="button"
+                      disabled={thinking}
+                      onClick={() => {
+                        haptic(5);
+                        pickSkill(sk.id);
+                      }}
+                      className="press inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-surface px-3 text-[12px] font-semibold text-ink shadow-[var(--shadow-hairline)]"
+                    >
+                      <Sparkles className="size-3 text-[#800020]" />
+                      {sk.chip}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               {/* Сообщения */}
               <div ref={scroller} className="scroll-y no-scrollbar flex-1 space-y-3.5 px-4 py-4">
+                {messages.length === 0 && (
+                  <AiWelcome
+                    skills={BIZ_SKILLS}
+                    note={`Уже изучил «${venue.name}»: выручка ${mln(d.kpi.revenueMonth)} за месяц, загрузка по часам и все позиции.`}
+                    onPick={(s) => pickSkill(s.id)}
+                  />
+                )}
                 {messages.map((m) => (
                   <div key={m.id} className={cx("flex flex-col gap-2", m.role === "user" ? "items-end" : "items-start")}>
                     {m.blocks.map((b, i) => {

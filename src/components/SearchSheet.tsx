@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router";
 import { venues, venueById } from "@/data/venues";
 import { promos, promosOfVenue } from "@/data/promos";
-import { cityEvents, eveningDrops } from "@/data/experiences";
+import { eveningDrops, upcomingEvents } from "@/data/experiences";
 import { categoryById, districtById, moodMeta } from "@/data/meta";
 import type { CityEvent, EveningDrop, Promo, Venue } from "@/data/types";
 import { cx, distanceKm, haptic, kmLabel, plural, tenge } from "@/lib/utils";
@@ -136,7 +136,7 @@ export function SearchSheet({
       return matchText(d.title) || matchText(d.contentsHint) || matchText(v?.name);
     });
 
-    const matchedEvents: CityEvent[] = cityEvents
+    const matchedEvents: CityEvent[] = upcomingEvents
       .filter((e) => matchText(e.title) || matchText(e.subtitle) || matchText(e.category) || matchText(e.venueName))
       .slice(0, 4);
 

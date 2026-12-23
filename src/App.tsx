@@ -243,6 +243,7 @@ export default function App() {
             setCreativeSeed({ headline, badge });
             navigate("/biz/creatives");
           }}
+          onOpenComposer={() => navigate("/biz/creatives?create=post")}
         />
 
         <AnimatePresence>

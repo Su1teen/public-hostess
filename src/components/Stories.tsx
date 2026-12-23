@@ -6,10 +6,12 @@ import { useNavigate } from "react-router";
 import { venues } from "@/data/venues";
 import { promosOfVenue } from "@/data/promos";
 import { sized } from "@/data/images";
-import type { Venue } from "@/data/types";
+import type { Promo, Venue } from "@/data/types";
 import { track } from "@/lib/analytics";
 import { actions, liveFollowersCount, userStore } from "@/lib/store";
+import { businessStore, liveStories, type ScheduledPost } from "@/lib/businessStore";
 import { compact, cx, haptic, quoteText } from "@/lib/utils";
+import { CreativeCanvas } from "./studio/CreativeCanvas";
 import { ICON_STROKE, SaveButton, SubscribeButton, VenueAvatar, spring } from "./ui";
 
 const STORY_MS = 5200;
@@ -24,16 +26,35 @@ const allStoryVenues: Venue[] = [
   ...venues.filter((v) => promosOfVenue(v.id).length > 0 && !v.logoDomain),
 ].slice(0, 20);
 
+type Slide = { img: string; promo?: Promo; post?: ScheduledPost };
+
+/** Слайды заведения: сначала сторис, которые выложил сам бизнес, затем акции и визитка места. */
+function slidesOf(v: Venue, stories: ScheduledPost[]): Slide[] {
+  return [
+    ...stories.filter((p) => p.venueId === v.id).map((p) => ({ img: p.spec.photo, post: p })),
+    ...promosOfVenue(v.id).map((p) => ({ img: p.photo, promo: p })),
+    { img: v.photos[1] ?? v.photos[0] },
+  ];
+}
+
+function useLiveStories() {
+  const posts = businessStore.use((s) => s.scheduledPosts);
+  return useMemo(() => liveStories(posts), [posts]);
+}
+
 export function StoriesRow() {
   const seen = userStore.use((s) => s.seenStories);
   const subs = userStore.use((s) => s.subscriptions);
+  const stories = useLiveStories();
   const [viewerQueue, setViewerQueue] = useState<Venue[] | null>(null);
   const [startIdx, setStartIdx] = useState(0);
 
   const visibleVenues = useMemo(() => {
     // Подписки попадают в сторис всегда (даже если не в топ-20), затем остальные
     const subVenues = subs.map((id) => venues.find((v) => v.id === id)).filter((v): v is Venue => Boolean(v) && promosOfVenue(v!.id).length > 0);
-    const pool = [...subVenues, ...allStoryVenues.filter((v) => !subs.includes(v.id))];
+    // Свежие сторис от бизнеса показываем, даже если места нет в топ-20
+    const posted = venues.filter((v) => stories.some((p) => p.venueId === v.id));
+    const pool = [...new Set([...subVenues, ...posted, ...allStoryVenues])];
     const unseen = pool.filter((v) => !seen.includes(v.id));
     // Подписки всегда первыми в ряду сторис
     return [...unseen].sort((a, b) => {
@@ -41,7 +62,7 @@ export function StoriesRow() {
       const bSub = subs.includes(b.id) ? 1 : 0;
       return bSub - aSub;
     });
-  }, [seen, subs]);
+  }, [seen, subs, stories]);
 
   const markSeen = useCallback((id: string) => {
     actions.markStorySeen(id);
@@ -133,11 +154,8 @@ function StoryFace({
 }) {
   const navigate = useNavigate();
   const subs = userStore.use((s) => s.subscriptions);
-  const promos = promosOfVenue(v.id);
-  const slides = [
-    ...promos.map((p) => ({ img: p.photo, promo: p })),
-    { img: v.photos[1] ?? v.photos[0], promo: undefined },
-  ];
+  const stories = useLiveStories();
+  const slides = slidesOf(v, stories);
   const slide = slides[Math.min(si, slides.length - 1)];
   const vi = v.id;
   return (
@@ -147,7 +165,7 @@ function StoryFace({
           key={`${vi}-${si}`}
           src={sized(slide.img, 900, 1600)}
           alt=""
-          className="absolute inset-0 size-full object-cover"
+          className={cx("absolute inset-0 size-full object-cover", slide.post && "scale-110 blur-2xl")}
           initial={{ opacity: 0, scale: 1.04 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0 }}
@@ -156,6 +174,14 @@ function StoryFace({
         />
       </AnimatePresence>
       <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-black/80" />
+      {/* Макет бизнеса показываем целиком — между шапкой и кнопкой */}
+      {slide.post && (
+        <div className="pointer-events-none absolute inset-x-4 bottom-[124px] top-[calc(var(--sat)+78px)] grid place-items-center [container-type:size]">
+          <div style={{ width: "min(100cqw, 56.25cqh)" }}>
+            <CreativeCanvas spec={slide.post.spec} />
+          </div>
+        </div>
+      )}
 
       <div className="absolute inset-x-0 top-0 px-3" style={{ paddingTop: "calc(var(--sat) + 10px)" }}>
         <div className="flex gap-1">
@@ -218,7 +244,19 @@ function StoryFace({
             exit={{ opacity: 0 }}
             transition={spring.base}
           >
-            {slide.promo ? (
+            {slide.post ? (
+              <button
+                type="button"
+                onClick={guard(() => {
+                  onClose();
+                  track("details_click", v.id);
+                  navigate(`/venue/${v.id}`);
+                })}
+                className="press flex h-[50px] w-full items-center justify-center gap-2 rounded-[16px] bg-white text-[14.5px] font-semibold text-ink"
+              >
+                Открыть заведение <ArrowUpRight className="size-4" strokeWidth={2} />
+              </button>
+            ) : slide.promo ? (
               <>
                 <span className="inline-block rounded-full bg-white px-3.5 py-1.5 text-[18px] font-semibold leading-none tracking-[-0.02em] text-ink t-num">
                   {slide.promo.badge}
@@ -281,7 +319,8 @@ function StoryViewer({
   const [paused, setPaused] = useState(false);
   const [progress, setProgress] = useState(0);
   const v: Venue = queue[vi];
-  const slideCount = promosOfVenue(v.id).length + 1;
+  const stories = useLiveStories();
+  const slideCount = slidesOf(v, stories).length;
   const raf = useRef(0);
   const startT = useRef(performance.now());
   const acc = useRef(0);

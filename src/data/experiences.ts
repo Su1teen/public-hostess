@@ -140,6 +140,32 @@ export const timeYieldOffers: TimeYieldOffer[] = [
  */
 export const cityEvents: CityEvent[] = [...wave2CityEvents, ...sxodimAstanaEvents];
 
+const MONTHS = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+const WEEKDAYS = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+
+/** «15 дек» → дата. Афиша собрана на сезон ноябрь 2026 — январь 2027. */
+function eventDate(e: CityEvent): Date | null {
+  const [d, m] = e.dateNum.split(" ");
+  const month = MONTHS.indexOf(m);
+  if (month < 0 || !Number(d)) return null;
+  return new Date(month >= 6 ? 2026 : 2027, month, Number(d));
+}
+
+/** Предстоящие события: прошедшие скрыты, подписи дней посчитаны от сегодняшней даты. */
+export const upcomingEvents: CityEvent[] = (() => {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  return cityEvents
+    .map((e) => ({ e, at: eventDate(e) }))
+    .filter((x): x is { e: CityEvent; at: Date } => x.at !== null && x.at >= today)
+    .sort((a, b) => a.at.getTime() - b.at.getTime())
+    .map(({ e, at }) => {
+      const days = Math.round((at.getTime() - today.getTime()) / 86400000);
+      const dayLabel = days === 0 ? "Сегодня" : days === 1 ? "Завтра" : `${WEEKDAYS[at.getDay()]}, ${e.dateNum}`;
+      return { ...e, dayKey: e.dateNum, dayLabel };
+    });
+})();
+
 /**
  * Интерактивные нативные промо-истории (формат Fever × Apple Today × Monocle):
  * красиво продаются брендам и заведениям вместо баннеров.

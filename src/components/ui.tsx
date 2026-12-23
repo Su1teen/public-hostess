@@ -257,7 +257,7 @@ export function ToastHost() {
 
 /** 1–2 буквы бренда для монограммы (Qazaq Republic → QR, Zara → Z). */
 function monogram(name: string) {
-  const words = name.replace(/[«»"'&+]/g, " ").split(/\s+/).filter(Boolean);
+  const words = name.replace(/\(.*?\)|[«»"'&+]/g, " ").split(/\s+/).filter(Boolean);
   if (words.length >= 2 && words[1].length > 1) return (words[0][0] + words[1][0]).toUpperCase();
   return (words[0]?.slice(0, 2) ?? "·").replace(/^(.)(.)$/, (_, a, b) => a.toUpperCase() + b.toLowerCase());
 }

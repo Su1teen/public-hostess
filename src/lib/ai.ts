@@ -164,12 +164,3 @@ export function askConcierge(q: string): ConciergeAnswer {
     : "";
   return { intent, intro, picks, outro };
 }
-
-export const AI_SUGGESTIONS = [
-  "Свидание на двоих, бюджет 10 тыс, где красиво?",
-  "Компанией из 6 недорого поесть мяса",
-  "Тихий бизнес-ланч рядом",
-  "Куда пойти после полуночи?",
-  "Завтрак с ребёнком на выходных",
-  "Коктейли с видом на город",
-];
